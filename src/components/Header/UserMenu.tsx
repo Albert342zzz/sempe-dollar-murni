@@ -115,7 +115,7 @@ export default function UserMenu() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Akun"
-        className="group flex h-full flex-col items-start justify-center gap-0.5 border-l border-brown/20 bg-cream px-5 transition-all duration-200 hover:bg-terracotta/10"
+        className="group flex h-full cursor-pointer flex-col items-start justify-center gap-0.5 border-l border-brown/20 bg-cream px-5 transition-all duration-200 hover:bg-terracotta/10 active:bg-terracotta/20"
       >
         <span className="text-[10px] leading-none text-ink/50 transition-colors duration-200 group-hover:text-terracotta/70">
           {greeting} kak,
@@ -155,7 +155,7 @@ export default function UserMenu() {
           )}
           <button
             onClick={logout}
-            className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm text-ink/80 transition hover:bg-cream-soft"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-sm text-ink/80 transition hover:bg-cream-soft"
           >
             <FiLogOut /> Keluar
           </button>

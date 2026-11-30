@@ -1,0 +1,304 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { isAdmin } from "@/lib/require-admin";
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  MATERIAL_UNITS,
+  formatDay,
+  isIsoDate,
+  replayMovements,
+  toMovement,
+  todayWib,
+  type MaterialCategory,
+  type MovementType,
+} from "@/lib/materials";
+
+export type MaterialResult = { ok: boolean; error?: string };
+
+export type MaterialInput = {
+  name: string;
+  category: MaterialCategory;
+  unit: string;
+  minStock: number;
+};
+
+export type OpeningStock = { qty: number; totalPrice: number | null };
+
+export type MovementInput = {
+  type: MovementType;
+  date: string;
+  qty: number;
+  totalPrice: number | null;
+  brand: string;
+  supplier: string;
+  note: string;
+};
+
+const DENIED: MaterialResult = { ok: false, error: "Tidak diizinkan." };
+const FAILED: MaterialResult = { ok: false, error: "Gagal menyimpan. Coba lagi." };
+const MAX_QTY = 1_000_000_000;
+const MAX_PRICE = 2_000_000_000; // fits a Postgres integer
+const CATEGORIES = ["BAHAN", "KEMASAN"];
+const TYPES = ["BELI", "PAKAI", "RUSAK", "OPNAME"];
+
+// Thrown inside transactions to roll back with a message for the admin.
+class UserError extends Error {}
+
+function fail(e: unknown): MaterialResult {
+  if (e instanceof UserError) return { ok: false, error: e.message };
+  console.error("[materials]", e);
+  return FAILED;
+}
+
+function revalidate(id?: number) {
+  revalidatePath("/admin/materials");
+  if (id) revalidatePath(`/admin/materials/${id}`);
+}
+
+const validQty = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= MAX_QTY;
+
+const validPrice = (n: unknown): n is number =>
+  typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_PRICE;
+
+const text = (v: unknown) => String(v ?? "").trim().slice(0, 120) || null;
+
+function checkMaterial(input: MaterialInput): string | null {
+  const name = String(input.name ?? "").trim();
+  if (!name) return "Nama wajib diisi.";
+  if (name.length > 60) return "Nama terlalu panjang.";
+  if (!CATEGORIES.includes(input.category)) return "Kategori tidak valid.";
+  if (!MATERIAL_UNITS.includes(input.unit)) return "Satuan tidak valid.";
+  if (!validQty(input.minStock)) return "Stok minimum tidak valid.";
+  return null;
+}
+
+function checkMovement(input: MovementInput): string | null {
+  if (!TYPES.includes(input.type)) return "Jenis catatan tidak valid.";
+  if (!isIsoDate(String(input.date))) return "Tanggal tidak valid.";
+  if (input.date > todayWib()) return "Tanggal tidak boleh di masa depan.";
+  if (!validQty(input.qty)) return "Jumlah tidak valid.";
+  if (input.type !== "OPNAME" && input.qty < 0.001) {
+    return "Jumlah harus lebih dari 0.";
+  }
+  if (input.type === "BELI" && input.totalPrice === null) {
+    return "Total harga wajib diisi.";
+  }
+  if (input.totalPrice !== null && !validPrice(input.totalPrice)) {
+    return "Total harga tidak valid.";
+  }
+  return null;
+}
+
+async function nameTaken(name: string, exceptId?: number) {
+  return prisma.material.findFirst({
+    where: {
+      name: { equals: name, mode: "insensitive" },
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+    select: { id: true },
+  });
+}
+
+// Runs a ledger change while holding a lock on the material, then rejects it
+// if stock would be negative at any point in the timeline.
+async function changeLedger(
+  materialId: number,
+  change: (tx: Prisma.TransactionClient) => Promise<unknown>
+) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
+    await change(tx);
+    const rows = await tx.materialMovement.findMany({ where: { materialId } });
+    const { negativeOn } = replayMovements(rows.map(toMovement));
+    if (negativeOn) {
+      throw new UserError(
+        `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
+      );
+    }
+  });
+}
+
+function movementData(input: MovementInput) {
+  const isBuy = input.type === "BELI";
+  return {
+    type: input.type,
+    date: new Date(`${input.date}T00:00:00Z`),
+    qty: input.qty,
+    note: text(input.note),
+    brand: isBuy ? text(input.brand) : null,
+    supplier: isBuy ? text(input.supplier) : null,
+    totalPrice: isBuy || input.type === "OPNAME" ? input.totalPrice : null,
+  };
+}
+
+export async function addMaterial(
+  input: MaterialInput,
+  opening: OpeningStock | null
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  const error = checkMaterial(input);
+  if (error) return { ok: false, error };
+  if (opening && (!validQty(opening.qty) || opening.qty < 0.001)) {
+    return { ok: false, error: "Stok awal tidak valid." };
+  }
+  if (opening && opening.totalPrice !== null && !validPrice(opening.totalPrice)) {
+    return { ok: false, error: "Nilai stok awal tidak valid." };
+  }
+
+  try {
+    const name = input.name.trim();
+    if (await nameTaken(name)) return { ok: false, error: "Nama sudah dipakai." };
+    await prisma.material.create({
+      data: {
+        name,
+        category: input.category,
+        unit: input.unit,
+        minStock: input.minStock,
+        ...(opening
+          ? {
+              movements: {
+                create: {
+                  type: "OPNAME" as const,
+                  date: new Date(`${todayWib()}T00:00:00Z`),
+                  qty: opening.qty,
+                  totalPrice: opening.totalPrice,
+                  note: "Stok awal",
+                },
+              },
+            }
+          : {}),
+      },
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+export async function updateMaterial(
+  id: number,
+  input: MaterialInput
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  const error = checkMaterial(input);
+  if (error) return { ok: false, error };
+
+  try {
+    const name = input.name.trim();
+    if (await nameTaken(name, id)) return { ok: false, error: "Nama sudah dipakai." };
+    const current = await prisma.material.findUniqueOrThrow({
+      where: { id },
+      include: { _count: { select: { movements: true } } },
+    });
+    if (current.unit !== input.unit && current._count.movements > 0) {
+      return {
+        ok: false,
+        error: "Satuan tidak bisa diubah karena sudah ada riwayat stok.",
+      };
+    }
+    await prisma.material.update({
+      where: { id },
+      data: {
+        name,
+        category: input.category,
+        unit: input.unit,
+        minStock: input.minStock,
+      },
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate(id);
+  return { ok: true };
+}
+
+export async function setMaterialArchived(
+  id: number,
+  archived: boolean
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    await prisma.material.update({ where: { id }, data: { archived } });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate(id);
+  return { ok: true };
+}
+
+// Only materials without history can be deleted; the rest are archived.
+export async function deleteMaterial(id: number): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    const used = await prisma.materialMovement.count({ where: { materialId: id } });
+    if (used > 0) {
+      return { ok: false, error: "Bahan sudah punya riwayat. Arsipkan saja." };
+    }
+    await prisma.material.delete({ where: { id } });
+  } catch (e) {
+    return fail(e);
+  }
+  // The detail page is left out on purpose: it no longer exists.
+  revalidate();
+  return { ok: true };
+}
+
+export async function addMovement(
+  materialId: number,
+  input: MovementInput
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  const error = checkMovement(input);
+  if (error) return { ok: false, error };
+  try {
+    await changeLedger(materialId, (tx) =>
+      tx.materialMovement.create({ data: { materialId, ...movementData(input) } })
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate(materialId);
+  return { ok: true };
+}
+
+export async function updateMovement(
+  materialId: number,
+  id: number,
+  input: MovementInput
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  const error = checkMovement(input);
+  if (error) return { ok: false, error };
+  try {
+    await changeLedger(materialId, (tx) =>
+      tx.materialMovement.update({
+        where: { id, materialId },
+        data: movementData(input),
+      })
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate(materialId);
+  return { ok: true };
+}
+
+export async function deleteMovement(
+  materialId: number,
+  id: number
+): Promise<MaterialResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    await changeLedger(materialId, (tx) =>
+      tx.materialMovement.delete({ where: { id, materialId } })
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate(materialId);
+  return { ok: true };
+}
