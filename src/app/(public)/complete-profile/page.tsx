@@ -1,5 +1,6 @@
 "use client";
 
+import { refreshAccount } from "@/lib/use-account";
 import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -60,6 +61,7 @@ function CompleteProfileContent() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? "Gagal menyimpan profil.");
       }
+      void refreshAccount();
       router.push(next);
       router.refresh();
     } catch (err) {

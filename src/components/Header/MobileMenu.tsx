@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,10 +14,9 @@ import {
 } from "react-icons/fi";
 import { BiLogIn } from "react-icons/bi";
 import { createClient } from "@/lib/supabase/client";
+import { useAccount } from "@/lib/use-account";
 import { useCart } from "@/context/CartContext";
 import { eloquia } from "@/lib/fonts";
-
-type UserInfo = { email: string; name: string };
 
 type Props = {
   menuOpen: boolean;
@@ -38,52 +36,8 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
   const router = useRouter();
   const { totalCount } = useCart();
 
-  const [user, setUser] = useState<UserInfo | null>(null);
-  const [nickname, setNickname] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-
-  useEffect(() => {
-    const supabase = createClient();
-
-    const toInfo = (u: {
-      email?: string;
-      user_metadata?: Record<string, unknown>;
-    }): UserInfo => ({
-      email: u.email ?? "",
-      name:
-        (u.user_metadata?.full_name as string) ??
-        (u.user_metadata?.name as string) ??
-        u.email ??
-        "Akun",
-    });
-
-    supabase.auth
-      .getUser()
-      .then(({ data }) => setUser(data.user ? toInfo(data.user) : null));
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setUser(session?.user ? toInfo(session.user) : null);
-    });
-
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!user) {
-      /* eslint-disable react-hooks/set-state-in-effect */
-      setNickname(null);
-      setIsAdmin(false);
-      /* eslint-enable react-hooks/set-state-in-effect */
-      return;
-    }
-    fetch("/api/profile")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => {
-        setNickname(p?.nickname ?? null);
-        setIsAdmin(p?.role === "ADMIN");
-      })
-      .catch(() => {});
-  }, [user]);
+  const account = useAccount();
+  const isAdmin = account.status === "user" && account.isAdmin;
 
   function close() {
     setMenuOpen(false);
@@ -93,15 +47,10 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
     const supabase = createClient();
     await supabase.auth.signOut();
     await fetch("/api/admin/logout").catch(() => {});
-    setUser(null);
-    setNickname(null);
-    setIsAdmin(false);
     close();
     router.push("/");
     router.refresh();
   }
-
-  const displayName = user ? (nickname ?? user.name.split(" ")[0]) : null;
 
   function navClass(href: string) {
     const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -200,18 +149,20 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
             Akun
           </p>
 
-          {user && displayName ? (
+          {account.status === "loading" ? (
+            <div className="mx-4 my-3 h-9 animate-pulse rounded-xl bg-cream/10" />
+          ) : account.status === "user" ? (
             <>
               {/* User info */}
               <div className="mb-1 flex items-center gap-3 rounded-xl px-4 py-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta text-sm font-bold text-white">
-                  {displayName[0].toUpperCase()}
+                  {account.displayName[0].toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-cream">
-                    {displayName}
+                    {account.displayName}
                   </p>
-                  <p className="truncate text-xs text-cream/40">{user.email}</p>
+                  <p className="truncate text-xs text-cream/40">{account.email}</p>
                 </div>
               </div>
 

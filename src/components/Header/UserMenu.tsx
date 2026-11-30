@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { BiLogIn } from "react-icons/bi";
 import { FiLogOut, FiShoppingBag, FiGrid } from "react-icons/fi";
 import { createClient } from "@/lib/supabase/client";
-
-type UserInfo = { email: string; name: string };
+import { useAccount } from "@/lib/use-account";
 
 function getGreeting(): string {
   const h = new Date().getHours();
@@ -19,54 +18,9 @@ function getGreeting(): string {
 
 export default function UserMenu() {
   const router = useRouter();
-  const [user, setUser] = useState<UserInfo | null>(null);
-  const [nickname, setNickname] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const account = useAccount();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const supabase = createClient();
-
-    const toInfo = (u: {
-      email?: string;
-      user_metadata?: Record<string, unknown>;
-    }): UserInfo => ({
-      email: u.email ?? "",
-      name:
-        (u.user_metadata?.full_name as string) ??
-        (u.user_metadata?.name as string) ??
-        u.email ??
-        "Akun",
-    });
-
-    supabase.auth
-      .getUser()
-      .then(({ data }) => setUser(data.user ? toInfo(data.user) : null));
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ? toInfo(session.user) : null);
-    });
-
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!user) {
-      /* eslint-disable react-hooks/set-state-in-effect */
-      setNickname(null);
-      setIsAdmin(false);
-      /* eslint-enable react-hooks/set-state-in-effect */
-      return;
-    }
-    fetch("/api/profile")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => {
-        setNickname(p?.nickname ?? null);
-        setIsAdmin(p?.role === "ADMIN");
-      })
-      .catch(() => {});
-  }, [user]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -83,15 +37,25 @@ export default function UserMenu() {
     await supabase.auth.signOut();
     // Also clear admin JWT cookie so /admin is no longer accessible.
     await fetch("/api/admin/logout").catch(() => {});
-    setUser(null);
-    setNickname(null);
-    setIsAdmin(false);
     setOpen(false);
     router.refresh();
   }
 
+  // Account not known yet: hold the space so nothing flashes or shifts
+  if (account.status === "loading") {
+    return (
+      <div
+        aria-hidden
+        className="flex h-full min-w-[60px] flex-col justify-center gap-2 border-l border-brown/20 bg-cream px-5"
+      >
+        <span className="h-2 w-20 animate-pulse rounded bg-brown/10" />
+        <span className="h-3 w-14 animate-pulse rounded bg-brown/10" />
+      </div>
+    );
+  }
+
   // Not logged in — icon-only box in the corner
-  if (!user) {
+  if (account.status === "guest") {
     return (
       <Link
         href="/login"
@@ -106,7 +70,7 @@ export default function UserMenu() {
     );
   }
 
-  const displayName = nickname ?? user.name.split(" ")[0];
+  const { displayName, email, isAdmin } = account;
   const greeting = getGreeting();
 
   return (
@@ -130,7 +94,7 @@ export default function UserMenu() {
           <p className="truncate px-2 text-sm font-medium text-ink">
             {displayName}
           </p>
-          <p className="truncate px-2 text-xs text-ink/50">{user.email}</p>
+          <p className="truncate px-2 text-xs text-ink/50">{email}</p>
 
           <div className="my-2 border-t border-brown/10" />
 
