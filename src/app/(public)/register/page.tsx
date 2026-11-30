@@ -61,9 +61,9 @@ export default function RegisterPage() {
             <button
               onClick={handleRegister}
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-brown/20 px-6 py-3 text-sm text-ink transition hover:bg-cream-soft disabled:cursor-not-allowed disabled:opacity-60"
+              className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-brown/20 px-6 py-3 text-sm text-ink transition-all duration-200 enabled:hover:border-terracotta enabled:hover:bg-terracotta enabled:hover:text-white enabled:hover:shadow-md enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <FaGoogle className="text-base text-terracotta" />
+              <FaGoogle className="text-base text-terracotta transition-colors duration-200 group-enabled:group-hover:text-white" />
               {loading ? "Mengalihkan ke Google..." : "Daftar dengan Google"}
             </button>
           </div>
