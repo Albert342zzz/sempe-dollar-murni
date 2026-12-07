@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import LoginForm from "@/components/Auth/LoginForm";
 import { eloquia } from "@/lib/fonts";
+import { isDemoMode } from "@/lib/demo/guard";
 
 export const metadata: Metadata = {
   title: "Masuk",
@@ -36,6 +37,20 @@ export default function LoginPage() {
               bisa pesan langsung via WhatsApp.
             </p>
           </div>
+
+          {isDemoMode() && (
+            <form action="/api/demo/login" method="post" className="mt-8">
+              <button
+                type="submit"
+                className="w-full rounded-full bg-terracotta px-6 py-3 text-sm font-semibold text-cream shadow-sm transition-colors hover:bg-brown focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+              >
+                Masuk sebagai Admin Demo
+              </button>
+              <p className="mt-2 text-center text-xs text-ink/50">
+                Tanpa daftar. Semua data di sini contoh dan direset setiap malam.
+              </p>
+            </form>
+          )}
 
           <div className="mt-8">
             <LoginForm />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminShell from "@/components/Admin/AdminShell";
+import { isDemoMode } from "@/lib/demo/guard";
 
 export const metadata: Metadata = {
   title: "Admin - Sempe Dollar Murni",
@@ -11,5 +12,5 @@ export default function AdminLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <AdminShell>{children}</AdminShell>;
+  return <AdminShell demo={isDemoMode()}>{children}</AdminShell>;
 }
