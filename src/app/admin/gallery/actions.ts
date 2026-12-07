@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { readImageFile } from "@/lib/gallery-upload";
 
 export type GalleryState = { ok: boolean; error?: string };
@@ -17,6 +18,7 @@ export async function replaceGalleryImage(
   formData: FormData
 ): Promise<GalleryState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
+  if (isDemoMode()) return { ok: false, error: DEMO_LOCKED_MESSAGE };
 
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id)) return { ok: false, error: "ID tidak valid." };
@@ -39,6 +41,7 @@ export async function updateGalleryAlt(
   alt: string
 ): Promise<GalleryState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
+  if (isDemoMode()) return { ok: false, error: DEMO_LOCKED_MESSAGE };
   const clean = alt.trim();
   if (!clean) return { ok: false, error: "Deskripsi tidak boleh kosong." };
   await prisma.galleryImage.update({ where: { id }, data: { alt: clean } });
@@ -49,6 +52,7 @@ export async function updateGalleryAlt(
 // Delete a photo.
 export async function deleteGalleryImage(id: number): Promise<GalleryState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
+  if (isDemoMode()) return { ok: false, error: DEMO_LOCKED_MESSAGE };
   await prisma.galleryImage.delete({ where: { id } });
   revalidate();
   return { ok: true };
@@ -60,6 +64,7 @@ export async function reorderGalleryImages(
   ids: number[]
 ): Promise<GalleryState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
+  if (isDemoMode()) return { ok: false, error: DEMO_LOCKED_MESSAGE };
   const clean = ids.filter((id) => Number.isInteger(id));
   if (clean.length === 0) return { ok: true };
 

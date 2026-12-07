@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { readImageFile } from "@/lib/gallery-upload";
 
 export const runtime = "nodejs";
@@ -10,6 +11,9 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Tidak diizinkan." }, { status: 403 });
+  }
+  if (isDemoMode()) {
+    return NextResponse.json({ error: DEMO_LOCKED_MESSAGE }, { status: 403 });
   }
 
   let form: FormData;

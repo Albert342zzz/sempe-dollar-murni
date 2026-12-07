@@ -81,6 +81,37 @@ describe("computeProductionPlan — trend forecast", () => {
   });
 });
 
+describe("computeProductionPlan — per product", () => {
+  it("matches actual sales with a single report", () => {
+    const p = computeProductionPlan([
+      report(2026, 7, [rec("Keju", "350gr", 12), rec("Keju", "230gr", 3)]),
+    ]);
+    expect(p.byProduct).toEqual([
+      { flavor: "Keju", size: "350gr", recommended: 12 },
+      { flavor: "Keju", size: "230gr", recommended: 3 },
+    ]);
+  });
+
+  it("splits by the recent size mix and adds up to the flavor forecast", () => {
+    const p = computeProductionPlan([
+      report(2026, 1, [rec("Keju", "700gr", 100)]), // too old to affect the mix
+      report(2026, 2, [rec("Keju", "350gr", 20), rec("Keju", "230gr", 10)]),
+      report(2026, 3, [rec("Keju", "350gr", 20), rec("Keju", "230gr", 10)]),
+      report(2026, 4, [rec("Keju", "350gr", 70), rec("Keju", "230gr", 30)]),
+    ]);
+    const keju = p.byFlavor.find((i) => i.name === "Keju")!;
+    expect(keju.recommended).toBeGreaterThan(0);
+    const sum = p.byProduct.reduce((s, i) => s + i.recommended, 0);
+    expect(sum).toBe(keju.recommended);
+    expect(p.byProduct.map((i) => i.size).sort()).toEqual(["230gr", "350gr"]);
+    // Average of the last 3 months only: (20+20+70)/3 and (10+10+30)/3.
+    expect(p.recentByProduct).toEqual([
+      { flavor: "Keju", size: "350gr", recommended: 37 },
+      { flavor: "Keju", size: "230gr", recommended: 17 },
+    ]);
+  });
+});
+
 describe("computeProductionPlan — aggregation & sorting", () => {
   it("forecasts per size independently of flavor", () => {
     const p = computeProductionPlan([

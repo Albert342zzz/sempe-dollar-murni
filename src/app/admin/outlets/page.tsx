@@ -7,7 +7,7 @@ export default async function OutletsPage() {
   const outlets = await prisma.outlet.findMany({ orderBy: { id: "asc" } });
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Cabang &amp; Toko</h1>
         <p className="text-sm text-ink/60">

@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
       {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
     </div>
   );
@@ -59,7 +59,7 @@ export default async function MaterialsPage() {
   const toBuy = active.filter((r) => r.status !== "AMAN").length;
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Bahan Baku</h1>
         <p className="text-sm text-ink/60">
@@ -67,7 +67,7 @@ export default async function MaterialsPage() {
         </p>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total Bahan" value={String(active.length)} />
         <StatCard
           label="Nilai Stok"

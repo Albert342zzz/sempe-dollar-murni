@@ -19,10 +19,10 @@ function StatCard({
   tone?: "up" | "down";
 }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
       <p
-        className={`mt-2 text-2xl font-semibold ${
+        className={`mt-1 text-base font-semibold sm:mt-2 sm:text-2xl ${
           tone === "up" ? "text-olive" : tone === "down" ? "text-red-600" : "text-ink"
         }`}
       >
@@ -37,7 +37,7 @@ export default async function AnalyticsPage() {
   const a = await getSalesAnalytics();
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Analitik Penjualan</h1>
         <p className="text-sm text-ink/60">
@@ -65,7 +65,7 @@ export default async function AnalyticsPage() {
       ) : (
         <>
           {/* Stat cards */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
             <StatCard
               label="Pertumbuhan Bulan Terakhir"
               value={
@@ -95,7 +95,7 @@ export default async function AnalyticsPage() {
           </div>
 
           {/* Trend line */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Tren Penjualan</h2>
             <p className="mb-5 text-sm text-ink/50">
               Total penjualan tiap bulan ({a.monthCount} periode)
@@ -106,7 +106,7 @@ export default async function AnalyticsPage() {
           </div>
 
           {/* Anomalies */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Anomali Menonjol</h2>
             <p className="mb-4 text-sm text-ink/50">
               Bulan yang jauh dari rata-rata (≥30% &amp; signifikan secara statistik)
@@ -159,7 +159,7 @@ export default async function AnalyticsPage() {
           </div>
 
           {/* AI narrative */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Analisis AI</h2>
             <p className="mb-4 text-sm text-ink/50">
               Ringkasan naratif dari tren &amp; anomali (angka agregat saja).

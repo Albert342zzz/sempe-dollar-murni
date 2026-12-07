@@ -16,9 +16,9 @@ export const dynamic = "force-dynamic";
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
       {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
     </div>
   );
@@ -54,7 +54,7 @@ export default async function ReportDetailPage({
   const period = monthLabel(report.periodMonth, report.periodYear);
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <Link
         href="/admin/reports"
         className="inline-flex items-center gap-2 text-sm text-ink/60 transition hover:text-terracotta"
@@ -82,14 +82,14 @@ export default async function ReportDetailPage({
       </div>
 
       {/* Stats */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
         <StatCard label="Total Penjualan" value={formatRupiah(a.totalAmount)} />
         <StatCard label="Total Terjual" value={`${a.totalQty} pcs`} />
         <StatCard label="Jenis Produk" value={String(a.byProduct.length)} sub="kombinasi rasa × ukuran" />
       </div>
 
       {/* AI insight */}
-      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-ink">Ringkasan Insight</h2>
           <RegenerateInsightButton id={report.id} />
@@ -101,12 +101,12 @@ export default async function ReportDetailPage({
 
       {/* Breakdown charts */}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+        <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Penjualan per Rasa</h2>
           <p className="mb-5 text-sm text-ink/50">Total per rasa</p>
           <BreakdownChart data={a.byFlavor} />
         </div>
-        <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+        <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Penjualan per Ukuran</h2>
           <p className="mb-5 text-sm text-ink/50">Total per varian ukuran</p>
           <BreakdownChart data={a.bySize} />
@@ -114,7 +114,7 @@ export default async function ReportDetailPage({
       </div>
 
       {/* Product table */}
-      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold text-ink">
           Rincian per Produk ({a.byProduct.length})
         </h2>

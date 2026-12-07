@@ -51,7 +51,7 @@ function OrderRow({ order }: { order: Order }) {
     <div className="rounded-2xl border border-brown/15 bg-cream p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2">
             <span className="font-semibold text-ink">#{order.id}</span>
             <span className="text-xs text-ink/50">
               {tanggalFmt.format(new Date(order.createdAt))}
@@ -73,9 +73,14 @@ function OrderRow({ order }: { order: Order }) {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 border-t border-brown/10 pt-3">
-        <span className="text-xs text-ink/50">Status:</span>
-        <div className="flex gap-1">
+      <div className="mt-3 border-t border-brown/10 pt-3 sm:flex sm:items-center sm:gap-2">
+        <div className="mb-2 flex items-center justify-between sm:mb-0">
+          <span className="text-xs text-ink/50">Status:</span>
+          {pending && (
+            <span className="text-xs text-ink/40 sm:hidden">menyimpan...</span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1">
           {STATUSES.map((s) => {
             const isCurrent = s === order.status;
             return (
@@ -83,7 +88,7 @@ function OrderRow({ order }: { order: Order }) {
                 key={s}
                 onClick={() => changeStatus(s)}
                 disabled={pending || isCurrent}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition sm:py-1 ${
                   isCurrent
                     ? activeStyle[s]
                     : "border border-brown/20 text-ink/50 hover:bg-cream-soft disabled:opacity-60"
@@ -94,7 +99,9 @@ function OrderRow({ order }: { order: Order }) {
             );
           })}
         </div>
-        {pending && <span className="text-xs text-ink/40">menyimpan...</span>}
+        {pending && (
+          <span className="hidden text-xs text-ink/40 sm:inline">menyimpan...</span>
+        )}
       </div>
     </div>
   );
@@ -144,7 +151,7 @@ export default function OrderManager({ orders }: { orders: Order[] }) {
           <button
             key={t.key}
             onClick={() => changeFilter(t.key)}
-            className={`rounded-full px-4 py-1.5 text-sm transition ${
+            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm transition ${
               filter === t.key
                 ? "bg-ink text-cream"
                 : "border border-brown/20 text-ink/70 hover:bg-cream-soft"

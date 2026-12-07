@@ -48,9 +48,9 @@ const thClass = "px-4 py-3 font-medium";
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
-      <div className="mt-2 text-xl font-semibold text-ink">{value}</div>
+      <div className="mt-1 text-base font-semibold sm:mt-2 sm:text-xl text-ink">{value}</div>
     </div>
   );
 }
@@ -150,7 +150,7 @@ export default function MaterialDetail({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat
           label="Sisa Stok"
           value={
@@ -219,8 +219,79 @@ export default function MaterialDetail({
             {tab === "stock" ? "Belum ada riwayat stok." : "Belum ada pembelian."}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
-            <table className="w-full min-w-[760px] text-left text-sm">
+          <>
+          {/* Phones: one card per entry */}
+          <ul className="space-y-2 md:hidden">
+            {rows.map((m) => (
+              <li
+                key={m.id}
+                className="rounded-2xl border border-brown/15 bg-cream p-4 text-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">
+                      {tab === "purchases"
+                        ? m.brand ?? "Tanpa merek"
+                        : MOVEMENT_LABEL[m.type]}
+                    </p>
+                    <p className="text-xs text-ink/50">
+                      {formatDay(m.date)}
+                      {tab === "purchases" && m.supplier && ` · ${m.supplier}`}
+                    </p>
+                  </div>
+                  {tab === "purchases" ? (
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-ink">
+                        {formatRupiah(m.totalPrice ?? 0)}
+                      </p>
+                      <p className="text-xs text-ink/50">
+                        {formatQty(m.qty)} {unit} ·{" "}
+                        {formatRupiah(Math.round((m.totalPrice ?? 0) / m.qty))}/{unit}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="text-right tabular-nums">
+                      <p
+                        className={`font-semibold ${
+                          m.delta < 0 ? "text-red-600" : "text-olive"
+                        }`}
+                      >
+                        {m.delta > 0 ? "+" : ""}
+                        {formatQty(m.delta)} {unit}
+                      </p>
+                      <p className="text-xs text-ink/50">
+                        Sisa {formatQty(m.balance)} {unit}
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-brown/10 pt-2">
+                  <p className="min-w-0 truncate text-xs text-ink/60">
+                    {m.note ?? ""}
+                  </p>
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      onClick={() => open(m.type, m)}
+                      disabled={pending}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-ink/70 transition hover:bg-cream-soft"
+                    >
+                      <FiEdit2 /> Edit
+                    </button>
+                    <button
+                      onClick={() => removeMovement(m)}
+                      disabled={pending}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-ink/70 transition hover:bg-red-50 hover:text-red-500"
+                    >
+                      <FiTrash2 /> Hapus
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-2xl border border-brown/15 bg-cream md:block">
+            <table className="w-full text-left text-sm">
               <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
                 <tr>
                   <th className={thClass}>Tanggal</th>
@@ -308,6 +379,7 @@ export default function MaterialDetail({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

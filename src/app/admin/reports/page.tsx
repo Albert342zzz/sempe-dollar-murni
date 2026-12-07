@@ -22,7 +22,7 @@ export default async function ReportsPage() {
   });
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Laporan Penjualan</h1>
         <p className="text-sm text-ink/60">
@@ -42,20 +42,20 @@ export default async function ReportsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
-            <table className="w-full min-w-[560px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
                 <tr>
                   <th className="px-4 py-3 font-medium">Periode</th>
-                  <th className="px-4 py-3 font-medium">File</th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">File</th>
                   <th className="px-4 py-3 font-medium text-right">Total</th>
-                  <th className="px-4 py-3 font-medium text-right">Terjual</th>
+                  <th className="hidden px-4 py-3 font-medium text-right sm:table-cell">Terjual</th>
                   <th className="px-4 py-3 font-medium" />
                 </tr>
               </thead>
               <tbody>
                 {reports.map((r) => (
                   <ReportRow key={r.id} href={`/admin/reports/${r.id}`}>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 sm:px-4">
                       <Link
                         href={`/admin/reports/${r.id}`}
                         className="font-medium text-ink hover:text-terracotta"
@@ -65,15 +65,16 @@ export default async function ReportsPage() {
                       <p className="text-xs text-ink/40">
                         diunggah {fmtDate(r.uploadedAt)}
                       </p>
+                      <p className="text-xs text-ink/50 sm:hidden">{r.totalQty} pcs</p>
                     </td>
-                    <td className="px-4 py-3 text-ink/60">{r.filename}</td>
-                    <td className="px-4 py-3 text-right font-medium text-ink">
+                    <td className="hidden px-4 py-3 text-ink/60 md:table-cell">{r.filename}</td>
+                    <td className="whitespace-nowrap px-2 py-3 text-right font-medium text-ink sm:px-4">
                       {formatRupiah(r.totalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-right text-ink/60">
+                    <td className="hidden px-4 py-3 text-right text-ink/60 sm:table-cell">
                       {r.totalQty} pcs
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-2 py-3 text-right sm:px-4">
                       <DeleteReportButton
                         id={r.id}
                         filename={monthLabel(r.periodMonth, r.periodYear)}

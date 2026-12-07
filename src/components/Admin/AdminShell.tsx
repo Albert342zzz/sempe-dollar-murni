@@ -13,6 +13,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",
   "/admin/materials": "Bahan Baku",
+  "/admin/recipes": "Resep & HPP",
+  "/admin/shopping": "Daftar Belanja",
   "/admin/insights": "Insight Web",
   "/admin/gallery": "Galeri",
   "/admin/outlets": "Cabang & Toko",
@@ -20,7 +22,13 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/users": "Pengguna",
 };
 
-export default function AdminShell({ children }: { children: React.ReactNode }) {
+export default function AdminShell({
+  children,
+  demo = false,
+}: {
+  children: React.ReactNode;
+  demo?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const title = PAGE_TITLES[pathname] ?? "Admin";
@@ -51,6 +59,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       {/* Page content — pt-14 clears the fixed mobile topbar */}
       <main className="flex-1 overflow-x-hidden pt-14 md:pt-0">
+        {demo && (
+          <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">
+            <strong>Mode demo</strong> — semua data di sini contoh dan direset setiap malam.
+          </div>
+        )}
         {children}
       </main>
     </div>

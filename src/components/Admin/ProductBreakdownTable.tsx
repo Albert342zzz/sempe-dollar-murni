@@ -50,16 +50,22 @@ function SortHeader({
   active,
   direction,
   align = "left",
+  className = "",
   onClick,
 }: {
   label: string;
   active: boolean;
   direction: Direction;
   align?: "left" | "right";
+  className?: string;
   onClick: () => void;
 }) {
   return (
-    <th className={`px-3 py-2 font-medium ${align === "right" ? "text-right" : ""}`}>
+    <th
+      className={`px-2 py-2 font-medium sm:px-3 ${
+        align === "right" ? "text-right" : ""
+      } ${className}`}
+    >
       <button
         onClick={onClick}
         className={`inline-flex cursor-pointer items-center gap-1 transition hover:text-terracotta ${
@@ -168,6 +174,7 @@ export default function ProductBreakdownTable({ rows }: { rows: ProductRow[] }) 
               )}
               {showSize && (
                 <SortHeader
+                  className={showFlavor ? "hidden sm:table-cell" : ""}
                   label="Berat"
                   active={sortKey === "size"}
                   direction={direction}
@@ -188,7 +195,7 @@ export default function ProductBreakdownTable({ rows }: { rows: ProductRow[] }) 
                 direction={direction}
                 onClick={() => sortBy("amount")}
               />
-              <th className="px-3 py-2 text-right font-medium">Kontribusi</th>
+              <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Kontribusi</th>
             </tr>
           </thead>
           <tbody>
@@ -200,16 +207,29 @@ export default function ProductBreakdownTable({ rows }: { rows: ProductRow[] }) 
                   className="border-b border-brown/5 last:border-0 hover:bg-cream-soft"
                 >
                   {showFlavor && (
-                    <td className="px-3 py-2 text-ink/80">{p.flavor}</td>
+                    <td className="px-2 py-2 text-ink/80 sm:px-3">
+                      {p.flavor}
+                      {showSize && (
+                        <span className="block text-xs text-ink/50 sm:hidden">
+                          {p.size}
+                        </span>
+                      )}
+                    </td>
                   )}
                   {showSize && (
-                    <td className="px-3 py-2 text-ink/60">{p.size}</td>
+                    <td
+                      className={`px-2 py-2 text-ink/60 sm:px-3 ${
+                        showFlavor ? "hidden sm:table-cell" : ""
+                      }`}
+                    >
+                      {p.size}
+                    </td>
                   )}
-                  <td className="px-3 py-2 text-right text-ink/70">{p.qty}</td>
-                  <td className="px-3 py-2 text-right font-medium text-ink">
+                  <td className="px-2 py-2 text-right text-ink/70 sm:px-3">{p.qty}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right font-medium text-ink sm:px-3">
                     {formatRupiah(p.amount)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="hidden px-3 py-2 sm:table-cell">
                     <div className="flex items-center justify-end gap-2">
                       <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-brown/10 sm:block">
                         <span
@@ -228,19 +248,25 @@ export default function ProductBreakdownTable({ rows }: { rows: ProductRow[] }) 
           </tbody>
           <tfoot className="border-t border-brown/15 text-sm">
             <tr>
-              <td
-                className="px-3 py-2 font-medium text-ink/60"
-                colSpan={(showFlavor ? 1 : 0) + (showSize ? 1 : 0)}
-              >
-                Total
-              </td>
-              <td className="px-3 py-2 text-right font-medium text-ink">
+              {showFlavor && (
+                <td className="px-2 py-2 font-medium text-ink/60 sm:px-3">Total</td>
+              )}
+              {showSize && (
+                <td
+                  className={`px-2 py-2 font-medium text-ink/60 sm:px-3 ${
+                    showFlavor ? "hidden sm:table-cell" : ""
+                  }`}
+                >
+                  {showFlavor ? "" : "Total"}
+                </td>
+              )}
+              <td className="px-2 py-2 text-right font-medium text-ink sm:px-3">
                 {totalQty}
               </td>
-              <td className="px-3 py-2 text-right font-semibold text-ink">
+              <td className="whitespace-nowrap px-2 py-2 text-right font-semibold text-ink sm:px-3">
                 {formatRupiah(totalAmount)}
               </td>
-              <td className="px-3 py-2 text-right text-xs text-ink/40">100%</td>
+              <td className="hidden px-3 py-2 text-right text-xs text-ink/40 sm:table-cell">100%</td>
             </tr>
           </tfoot>
         </table>

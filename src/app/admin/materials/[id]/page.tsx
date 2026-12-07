@@ -30,7 +30,7 @@ export default async function MaterialDetailPage({
   const minStock = Number(m.minStock);
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <Link
         href="/admin/materials"
         className="mb-4 inline-flex items-center gap-2 text-sm text-ink/60 transition hover:text-terracotta"
