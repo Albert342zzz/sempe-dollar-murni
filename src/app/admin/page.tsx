@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { flavors, formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
+import StatCard from "@/components/Admin/StatCard";
 
 // Render on each request to read fresh data from the DB; never prerender at
 // build time (the build has no database connection).
@@ -26,16 +27,6 @@ const namaBulan = [
 
 // Map flavor name → accent color (for the best-selling flavor bars).
 const accentByName = new Map(flavors.map((f) => [f.name.toLowerCase(), f.accent]));
-
-function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      <p className="mt-1 text-xs text-ink/50">{sub}</p>
-    </div>
-  );
-}
 
 function SalesBarChart({ data }: { data: { label: string; value: number }[] }) {
   const max = Math.max(...data.map((d) => d.value), 1);
