@@ -135,6 +135,25 @@ Every push and PR to `main` runs **lint → unit tests → production build** vi
 2. Add all env vars from `.env.example` (set `NEXT_PUBLIC_SITE_URL` to the Vercel URL).
 3. Deploy. Migrations run against Supabase; `sharp` and the Gemini/Prisma routes run on the Node runtime.
 
+### Demo environment
+
+The same repo runs a second deployment for showcasing the admin panel with **fake data**:
+
+| | Production | Demo |
+|---|---|---|
+| Vercel project | `sempe-dollar-murni` (branch `main`) | `sempe-dollar-murni-demo` (branch `demo`) |
+| Database | real Supabase project | separate Supabase project, seeded by `pnpm db:seed-demo` |
+| Extras | — | `DEMO_MODE=true`: one‑click **"Masuk sebagai Admin Demo"**, banner, nightly reset (Vercel Cron → `/api/demo/reset`) |
+
+Demo‑only features need **both** `DEMO_MODE=true` and a marker that only the demo seed writes to the database, so they can never run against production data.
+
+**Workflow:** new features land on `demo` first, then get merged into `main`. Locally, `.env` points at the demo database (safe to break); production credentials stay in a gitignored `.env.prod`. Schema changes must be applied to both databases:
+
+```bash
+pnpm db:deploy        # demo database (.env)
+pnpm db:deploy:prod   # production database (.env.prod)
+```
+
 ---
 
 ## 📁 Project structure (key parts)
