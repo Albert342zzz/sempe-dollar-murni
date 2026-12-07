@@ -36,7 +36,7 @@ export default function Modal({
       aria-modal="true"
     >
       <div
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-brown/15 bg-cream p-6 shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-brown/15 bg-cream p-5 shadow-2xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">

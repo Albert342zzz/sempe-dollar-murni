@@ -29,9 +29,9 @@ const accentByName = new Map(flavors.map((f) => [f.name.toLowerCase(), f.accent]
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
       <p className="mt-1 text-xs text-ink/50">{sub}</p>
     </div>
   );
@@ -162,7 +162,7 @@ export default async function AdminDashboard() {
     .slice(0, 5);
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -198,7 +198,7 @@ export default async function AdminDashboard() {
       ) : (
         <>
           {/* Stat cards */}
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard
               label="Total Penjualan"
               value={formatRupiah(totalRevenue)}
@@ -223,7 +223,7 @@ export default async function AdminDashboard() {
 
           {/* Charts */}
           <div className="mt-6 grid gap-6 lg:grid-cols-3">
-            <div className="rounded-2xl border border-brown/15 bg-cream p-6 lg:col-span-2">
+            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6 lg:col-span-2">
               <h2 className="text-lg font-semibold text-ink">Penjualan per Bulan</h2>
               <p className="mb-6 text-sm text-ink/50">
                 Total penjualan tiap periode laporan
@@ -231,7 +231,7 @@ export default async function AdminDashboard() {
               <SalesBarChart data={monthlySales} />
             </div>
 
-            <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Rasa Terlaris</h2>
               <p className="mb-6 text-sm text-ink/50">Jumlah terjual per rasa</p>
               <FlavorBars data={flavorSales} />
@@ -240,7 +240,7 @@ export default async function AdminDashboard() {
 
           {/* Sales composition per size (pie chart) */}
           {sizeComposition.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+            <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">
                 Komposisi Penjualan per Ukuran
               </h2>
@@ -282,7 +282,7 @@ export default async function AdminDashboard() {
           )}
 
           {/* Recent reports */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-6">
+          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Laporan Terbaru</h2>
             <p className="mb-4 text-sm text-ink/50">Diurutkan dari yang terbaru</p>
             <div className="overflow-x-auto">
@@ -290,8 +290,8 @@ export default async function AdminDashboard() {
                 <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
                   <tr>
                     <th className="px-3 py-2 font-medium">Periode</th>
-                    <th className="px-3 py-2 font-medium">File</th>
-                    <th className="px-3 py-2 font-medium text-right">Terjual</th>
+                    <th className="hidden px-3 py-2 font-medium sm:table-cell">File</th>
+                    <th className="hidden px-3 py-2 font-medium text-right sm:table-cell">Terjual</th>
                     <th className="px-3 py-2 font-medium text-right">Total</th>
                   </tr>
                 </thead>
@@ -305,9 +305,10 @@ export default async function AdminDashboard() {
                         >
                           {monthLabel(r.periodMonth, r.periodYear)}
                         </Link>
+                        <p className="text-xs text-ink/50 sm:hidden">{r.totalQty} pcs</p>
                       </td>
-                      <td className="px-3 py-2 text-ink/60">{r.filename}</td>
-                      <td className="px-3 py-2 text-right text-ink/70">
+                      <td className="hidden px-3 py-2 text-ink/60 sm:table-cell">{r.filename}</td>
+                      <td className="hidden px-3 py-2 text-right text-ink/70 sm:table-cell">
                         {r.totalQty} pcs
                       </td>
                       <td className="px-3 py-2 text-right font-medium text-ink">

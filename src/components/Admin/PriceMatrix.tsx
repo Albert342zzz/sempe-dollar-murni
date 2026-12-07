@@ -26,7 +26,7 @@ export default function PriceMatrix({
   const [state, action, pending] = useActionState(updateFlavorPrices, initial);
 
   return (
-    <div className="mb-8 rounded-2xl border border-brown/15 bg-cream p-6">
+    <div className="mb-8 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
       <h2 className="text-lg font-semibold text-ink">Harga per Rasa</h2>
       <p className="mb-5 text-sm text-ink/50">
         Atur harga tiap rasa untuk masing-masing ukuran. Harga ini dipakai di
@@ -34,41 +34,36 @@ export default function PriceMatrix({
       </p>
 
       <form action={action}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-sm">
-            <thead>
-              <tr className="border-b border-brown/10 text-left text-xs font-medium uppercase tracking-wider text-ink/40">
-                <th className="py-2 pr-4">Rasa</th>
+        <div className="divide-y divide-brown/10">
+          {flavors.map((f) => (
+            <div
+              key={f.id}
+              role="group"
+              aria-label={`Harga ${f.name}`}
+              className="py-4 first:pt-0"
+            >
+              <p className="mb-2 font-medium text-ink">{f.name}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
                 {sizes.map((s) => (
-                  <th key={s.id} className="px-3 py-2">
-                    {s.label}
-                  </th>
+                  <label key={s.id} className="block min-w-0">
+                    <span className="mb-1 block text-xs text-ink/50">{s.label}</span>
+                    <span className="flex items-center gap-1 rounded-lg border border-brown/20 bg-cream-soft px-2 transition focus-within:border-terracotta">
+                      <span className="text-xs text-ink/40">Rp</span>
+                      <input
+                        name={`price_${f.id}_${s.id}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={500}
+                        defaultValue={matrix[f.id]?.[s.id] ?? 0}
+                        className="w-full min-w-0 bg-transparent py-1.5 text-sm text-ink outline-none"
+                      />
+                    </span>
+                  </label>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-brown/10">
-              {flavors.map((f) => (
-                <tr key={f.id}>
-                  <td className="py-2 pr-4 font-medium text-ink">{f.name}</td>
-                  {sizes.map((s) => (
-                    <td key={s.id} className="px-3 py-2">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs text-ink/40">Rp</span>
-                        <input
-                          name={`price_${f.id}_${s.id}`}
-                          type="number"
-                          min={0}
-                          step={500}
-                          defaultValue={matrix[f.id]?.[s.id] ?? 0}
-                          className="w-28 rounded-lg border border-brown/20 px-2 py-1.5 text-sm text-ink outline-none transition focus:border-terracotta"
-                        />
-                      </div>
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="mt-5 flex items-center gap-3">

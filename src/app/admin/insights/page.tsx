@@ -27,9 +27,9 @@ function metaStr(meta: unknown, key: string): string | undefined {
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-5">
+    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
       <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
       <p className="mt-1 text-xs text-ink/50">{sub}</p>
     </div>
   );
@@ -85,7 +85,12 @@ function TrendBars({ data }: { data: { label: string; value: number }[] }) {
       </div>
       <div className="mt-2 flex gap-1.5">
         {data.map((d, i) => (
-          <span key={`${d.label}-${i}`} className="flex-1 text-center text-[10px] text-ink/40">
+          <span
+            key={`${d.label}-${i}`}
+            className={`min-w-0 flex-1 overflow-hidden text-center text-[10px] text-ink/40 ${
+              i % 2 ? "invisible sm:visible" : ""
+            }`}
+          >
             {d.label}
           </span>
         ))}
@@ -148,7 +153,7 @@ export default async function InsightsPage() {
   const topFlavor = popularRows[0]?.label ?? "—";
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Insight Web</h1>
         <p className="text-sm text-ink/60">
@@ -168,7 +173,7 @@ export default async function InsightsPage() {
       ) : (
         <div className="space-y-6">
           {/* Stat cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard
               label="Total Klik WhatsApp"
               value={String(waClicks.length)}
@@ -185,7 +190,7 @@ export default async function InsightsPage() {
 
           {/* Breakdown */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Klik WhatsApp per Sumber</h2>
               <p className="mb-5 text-sm text-ink/50">
                 Dari halaman/tombol mana pengunjung menghubungi WhatsApp
@@ -193,7 +198,7 @@ export default async function InsightsPage() {
               <BarList data={waSourceRows} unit="klik" />
             </div>
 
-            <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Produk Terpopuler</h2>
               <p className="mb-5 text-sm text-ink/50">Rasa yang paling sering dilihat</p>
               <BarList data={popularRows} unit="lihat" />
@@ -201,7 +206,7 @@ export default async function InsightsPage() {
           </div>
 
           {/* Trend */}
-          <div className="rounded-2xl border border-brown/15 bg-cream p-6">
+          <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Tren Klik WhatsApp</h2>
             <p className="mb-5 text-sm text-ink/50">14 hari terakhir</p>
             <TrendBars data={trend} />

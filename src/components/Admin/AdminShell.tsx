@@ -13,6 +13,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",
   "/admin/materials": "Bahan Baku",
+  "/admin/recipes": "Resep & HPP",
+  "/admin/shopping": "Daftar Belanja",
   "/admin/insights": "Insight Web",
   "/admin/gallery": "Galeri",
   "/admin/outlets": "Cabang & Toko",

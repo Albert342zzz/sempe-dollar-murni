@@ -20,15 +20,17 @@ model Flavor {
   createdAt   DateTime      @default(now())
   orderItems  OrderItem[]
   prices      FlavorPrice[]
+  recipe      Recipe?
 }
 
 // Ukuran kemasan. `price` dipakai sebagai harga default/awal saat
 // membuat harga per rasa. Harga sebenarnya ada di FlavorPrice.
 model Size {
-  id     Int           @id @default(autoincrement())
-  label  String        @unique // "250gr", "500gr", "1kg"
-  price  Int
-  prices FlavorPrice[]
+  id        Int             @id @default(autoincrement())
+  label     String          @unique // "250gr", "500gr", "1kg"
+  price     Int
+  prices    FlavorPrice[]
+  packaging PackagingItem[]
 }
 
 // Harga per kombinasi rasa + ukuran (dalam Rupiah).
@@ -183,14 +185,16 @@ model SiteEvent {
 // Raw material or packaging tracked by the admin. Stock and average price are
 // never stored: both are derived by replaying `movements` (src/lib/materials.ts).
 model Material {
-  id        Int                @id @default(autoincrement())
-  name      String             @unique
-  category  MaterialCategory   @default(BAHAN)
-  unit      String // "kg", "liter", "pcs", ... locked once movements exist
-  minStock  Decimal            @default(0) @db.Decimal(14, 3)
-  archived  Boolean            @default(false)
-  createdAt DateTime           @default(now())
-  movements MaterialMovement[]
+  id             Int                @id @default(autoincrement())
+  name           String             @unique
+  category       MaterialCategory   @default(BAHAN)
+  unit           String // "kg", "liter", "pcs", ... locked once movements exist
+  minStock       Decimal            @default(0) @db.Decimal(14, 3)
+  archived       Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  movements      MaterialMovement[]
+  recipeItems    RecipeItem[]
+  packagingItems PackagingItem[]
 }
 
 // Stock ledger. `qty` is always >= 0: the amount bought/used/wasted, or for
@@ -209,6 +213,44 @@ model MaterialMovement {
   createdAt  DateTime             @default(now())
 
   @@index([materialId, date])
+}
+
+// Ingredients for one batch of a flavor. HPP is derived (src/lib/hpp.ts).
+model Recipe {
+  id        Int          @id @default(autoincrement())
+  flavor    Flavor       @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId  String       @unique
+  yieldKg   Decimal      @db.Decimal(14, 3) // finished product from one batch
+  otherCost Int          @default(0) // labour, gas, etc. per batch (IDR)
+  updatedAt DateTime     @updatedAt
+  items     RecipeItem[]
+}
+
+// `unit` is the unit typed by the admin; it may differ from the material's
+// stock unit as long as both convert (gram/kg, ml/liter).
+model RecipeItem {
+  id         Int      @id @default(autoincrement())
+  recipe     Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  recipeId   Int
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  materialId Int
+  qty        Decimal  @db.Decimal(14, 3)
+  unit       String
+
+  @@unique([recipeId, materialId])
+}
+
+// Packaging used per piece of a size.
+model PackagingItem {
+  id         Int      @id @default(autoincrement())
+  size       Size     @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId     Int
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  materialId Int
+  qty        Decimal  @db.Decimal(14, 3)
+  unit       String
+
+  @@unique([sizeId, materialId])
 }
 
 enum MaterialCategory {

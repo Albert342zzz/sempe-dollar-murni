@@ -19,12 +19,19 @@ export type PlanItem = {
   average: number; // mean monthly qty (rounded)
 };
 
+// Planned quantity of one product (flavor + size).
+export type ProductPlanItem = { flavor: string; size: string; recommended: number };
+
+const RECENT_MONTHS = 3;
+
 export type ProductionPlan = {
   monthCount: number;
   nextLabel: string | null; // e.g. "Agustus 2026"
   basis: "trend" | "single-month" | "none";
   byFlavor: PlanItem[];
   bySize: PlanItem[];
+  byProduct: ProductPlanItem[]; // each flavor's forecast split by size
+  recentByProduct: ProductPlanItem[]; // plain monthly average of recent months
   totalRecommended: number; // total pieces for next month
   totalLastMonth: number;
 };
@@ -77,6 +84,39 @@ function buildItems(
     .sort((a, b) => b.recommended - a.recommended || b.average - a.average);
 }
 
+// Split a whole number by weight so the parts add up exactly to `total`
+// (largest remainder).
+function allocate(total: number, weights: Map<string, number>) {
+  const entries = [...weights].filter(([, w]) => w > 0);
+  const sum = entries.reduce((s, [, w]) => s + w, 0);
+  if (sum === 0) return [];
+  const parts = entries.map(([key, w]) => {
+    const exact = (total * w) / sum;
+    return { key, qty: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  let left = total - parts.reduce((s, p) => s + p.qty, 0);
+  for (const p of [...parts].sort((a, b) => b.rest - a.rest)) {
+    if (left <= 0) break;
+    p.qty++;
+    left--;
+  }
+  return parts;
+}
+
+// Size mix of a flavor over the given months.
+function sizeMix(
+  months: { byProduct: Map<string, Map<string, number>> }[],
+  flavor: string
+) {
+  const mix = new Map<string, number>();
+  for (const m of months) {
+    for (const [size, qty] of m.byProduct.get(flavor) ?? []) {
+      mix.set(size, (mix.get(size) ?? 0) + qty);
+    }
+  }
+  return mix;
+}
+
 export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
   // Aggregate quantity per month, per flavor, and per size.
   const monthMap = new Map<
@@ -86,6 +126,7 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
       month: number;
       byFlavor: Map<string, number>;
       bySize: Map<string, number>;
+      byProduct: Map<string, Map<string, number>>; // flavor -> size -> qty
     }
   >();
 
@@ -98,12 +139,19 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
         month: r.periodMonth,
         byFlavor: new Map(),
         bySize: new Map(),
+        byProduct: new Map(),
       };
       monthMap.set(key, m);
     }
     for (const rec of r.records) {
       m.byFlavor.set(rec.flavor, (m.byFlavor.get(rec.flavor) ?? 0) + rec.qty);
       m.bySize.set(rec.size, (m.bySize.get(rec.size) ?? 0) + rec.qty);
+      let mix = m.byProduct.get(rec.flavor);
+      if (!mix) {
+        mix = new Map();
+        m.byProduct.set(rec.flavor, mix);
+      }
+      mix.set(rec.size, (mix.get(rec.size) ?? 0) + rec.qty);
     }
   }
 
@@ -116,6 +164,8 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
     basis: "none",
     byFlavor: [],
     bySize: [],
+    byProduct: [],
+    recentByProduct: [],
     totalRecommended: 0,
     totalLastMonth: 0,
   };
@@ -148,6 +198,27 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
   const byFlavor = buildItems([...flavorNames], flavorSeries);
   const bySize = buildItems([...sizeNames], sizeSeries);
 
+  // Split each flavor's forecast using its size mix in the recent months, or in
+  // all months when it wasn't sold recently.
+  const months = monthKeys.map((k) => monthMap.get(k)!);
+  const recentMonths = months.slice(-RECENT_MONTHS);
+  const recentByProduct = byFlavor.flatMap(({ name }) =>
+    [...sizeMix(recentMonths, name)].map(([size, qty]) => ({
+      flavor: name,
+      size,
+      recommended: Math.max(0, Math.round(qty / recentMonths.length)),
+    }))
+  );
+  const byProduct = byFlavor.flatMap(({ name, recommended }) => {
+    const recent = allocate(recommended, sizeMix(recentMonths, name));
+    const parts = recent.length
+      ? recent
+      : allocate(recommended, sizeMix(months, name));
+    return parts
+      .filter((p) => p.qty > 0)
+      .map((p) => ({ flavor: name, size: p.key, recommended: p.qty }));
+  });
+
   const last = monthMap.get(monthKeys[monthKeys.length - 1])!;
   const np = nextPeriod(last.year, last.month);
 
@@ -157,6 +228,8 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
     basis: monthCount >= 2 ? "trend" : "single-month",
     byFlavor,
     bySize,
+    byProduct,
+    recentByProduct,
     totalRecommended: byFlavor.reduce((s, i) => s + i.recommended, 0),
     totalLastMonth: byFlavor.reduce((s, i) => s + i.lastMonth, 0),
   };

@@ -1,0 +1,21 @@
+import { loadHppData } from "@/lib/hpp-data";
+import RecipeManager from "@/components/Admin/RecipeManager";
+
+export const dynamic = "force-dynamic";
+
+export default async function RecipesPage() {
+  const data = await loadHppData();
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold text-ink">Resep &amp; HPP</h1>
+        <p className="text-sm text-ink/60">
+          Isi resep tiap rasa dan kemasan tiap ukuran. HPP dan margin dihitung
+          otomatis dari harga rata-rata bahan.
+        </p>
+      </div>
+      <RecipeManager data={data} />
+    </div>
+  );
+}

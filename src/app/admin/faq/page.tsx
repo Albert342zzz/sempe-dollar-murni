@@ -9,7 +9,7 @@ export default async function FaqAdminPage() {
   });
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 sm:p-6 md:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">FAQ</h1>
         <p className="text-sm text-ink/60">

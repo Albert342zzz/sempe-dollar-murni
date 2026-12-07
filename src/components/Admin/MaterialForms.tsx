@@ -37,8 +37,8 @@ export type MaterialInfo = {
   archived: boolean;
 };
 
-const inputClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
+export const inputClass =
+  "w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
 export const primaryButton =
@@ -82,7 +82,7 @@ const MOVEMENT_FORM: Record<
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
-function Field({
+export function Field({
   label,
   hint,
   children,
@@ -100,7 +100,7 @@ function Field({
   );
 }
 
-function Footer({
+export function Footer({
   pending,
   error,
   onClose,
@@ -130,7 +130,7 @@ function Footer({
   );
 }
 
-function useSave(onClose: () => void) {
+export function useSave(onClose: () => void) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -369,7 +369,7 @@ export function MovementModal({
               </select>
             </Field>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label={isBuy ? "Tanggal Beli" : "Tanggal"}>
               <input
                 type="date"

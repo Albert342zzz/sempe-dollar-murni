@@ -13,6 +13,8 @@ import {
   FiPackage,
   FiLayers,
   FiClipboard,
+  FiBookOpen,
+  FiShoppingCart,
   FiImage,
   FiMapPin,
   FiHelpCircle,
@@ -47,8 +49,10 @@ const nav: (NavItem | NavGroup)[] = [
     label: "Produksi",
     items: [
       { icon: FiBox, label: "Produk", href: "/admin/products" },
-      { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
+      { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
+      { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
+      { icon: FiShoppingCart, label: "Daftar Belanja", href: "/admin/shopping" },
     ],
   },
   {

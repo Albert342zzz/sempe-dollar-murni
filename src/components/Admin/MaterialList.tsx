@@ -110,8 +110,50 @@ export default function MaterialList({
             : "Tidak ada bahan yang cocok."}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
-          <table className="w-full min-w-[820px] text-left text-sm">
+        <>
+        {/* Phones: one card per material */}
+        <ul className="space-y-2 md:hidden">
+          {visible.map((r) => (
+            <li key={r.id}>
+              <Link
+                href={`/admin/materials/${r.id}`}
+                className="block rounded-2xl border border-brown/15 bg-cream p-4 transition active:bg-cream-soft"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink">{r.name}</p>
+                    <p className="text-xs text-ink/50">
+                      {r.category === "BAHAN" ? "Bahan" : "Kemasan"}
+                      {r.lastBrand && ` · ${r.lastBrand}`}
+                    </p>
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+                <div className="mt-3 flex items-end justify-between gap-3 text-sm">
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums text-ink">
+                      {formatQty(r.stock)} {r.unit}
+                    </p>
+                    <p className="text-xs text-ink/50">
+                      Minimum {formatQty(r.minStock)} {r.unit}
+                    </p>
+                  </div>
+                  <div className="text-right text-xs text-ink/60">
+                    <p className="tabular-nums">
+                      {r.avgPrice === null
+                        ? "Belum ada harga"
+                        : `${formatRupiah(Math.round(r.avgPrice))}/${r.unit}`}
+                    </p>
+                    {r.lastPurchase && <p>Beli {formatDay(r.lastPurchase)}</p>}
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-x-auto rounded-2xl border border-brown/15 bg-cream md:block">
+          <table className="w-full text-left text-sm">
             <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
               <tr>
                 <th className="px-4 py-3 font-medium">Bahan</th>
@@ -163,6 +205,7 @@ export default function MaterialList({
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {modal === "add" && <MaterialModal onClose={() => setModal(null)} />}

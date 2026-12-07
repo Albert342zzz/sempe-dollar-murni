@@ -192,12 +192,18 @@ export async function updateMaterial(
     if (await nameTaken(name, id)) return { ok: false, error: "Nama sudah dipakai." };
     const current = await prisma.material.findUniqueOrThrow({
       where: { id },
-      include: { _count: { select: { movements: true } } },
+      include: {
+        _count: {
+          select: { movements: true, recipeItems: true, packagingItems: true },
+        },
+      },
     });
-    if (current.unit !== input.unit && current._count.movements > 0) {
+    const { movements, recipeItems, packagingItems } = current._count;
+    const inUse = movements + recipeItems + packagingItems > 0;
+    if (current.unit !== input.unit && inUse) {
       return {
         ok: false,
-        error: "Satuan tidak bisa diubah karena sudah ada riwayat stok.",
+        error: "Satuan tidak bisa diubah: bahan sudah punya riwayat stok atau dipakai di resep/kemasan.",
       };
     }
     await prisma.material.update({
@@ -237,6 +243,13 @@ export async function deleteMaterial(id: number): Promise<MaterialResult> {
     const used = await prisma.materialMovement.count({ where: { materialId: id } });
     if (used > 0) {
       return { ok: false, error: "Bahan sudah punya riwayat. Arsipkan saja." };
+    }
+    const [recipes, packaging] = await Promise.all([
+      prisma.recipeItem.count({ where: { materialId: id } }),
+      prisma.packagingItem.count({ where: { materialId: id } }),
+    ]);
+    if (recipes + packaging > 0) {
+      return { ok: false, error: "Bahan masih dipakai di resep atau kemasan." };
     }
     await prisma.material.delete({ where: { id } });
   } catch (e) {

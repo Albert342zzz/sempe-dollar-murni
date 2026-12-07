@@ -1,0 +1,140 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { isAdmin } from "@/lib/require-admin";
+import { convertQty, type Ingredient } from "@/lib/hpp";
+
+export type RecipeResult = { ok: boolean; error?: string };
+
+export type RecipeInput = {
+  yieldKg: number;
+  otherCost: number;
+  items: Ingredient[];
+};
+
+const DENIED: RecipeResult = { ok: false, error: "Tidak diizinkan." };
+const MAX_ITEMS = 50;
+const MAX_QTY = 1_000_000;
+const MAX_COST = 2_000_000_000; // fits a Postgres integer
+
+function fail(e: unknown): RecipeResult {
+  console.error("[recipes]", e);
+  return { ok: false, error: "Gagal menyimpan. Coba lagi." };
+}
+
+function revalidate() {
+  revalidatePath("/admin/recipes");
+  revalidatePath("/admin/shopping");
+}
+
+const validQty = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0.001 && n <= MAX_QTY;
+
+async function checkItems(items: Ingredient[]): Promise<string | null> {
+  if (!Array.isArray(items) || items.length > MAX_ITEMS) {
+    return "Daftar bahan tidak valid.";
+  }
+  const ids = items.map((i) => i.materialId);
+  if (!ids.every(Number.isInteger)) return "Pilih bahan di setiap baris.";
+  if (new Set(ids).size !== ids.length) return "Ada bahan yang dipilih dua kali.";
+
+  const materials = await prisma.material.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, unit: true },
+  });
+  const byId = new Map(materials.map((m) => [m.id, m]));
+  for (const i of items) {
+    const m = byId.get(i.materialId);
+    if (!m) return "Pilih bahan di setiap baris.";
+    if (!validQty(i.qty)) return `Jumlah ${m.name} harus lebih dari 0.`;
+    if (convertQty(1, String(i.unit), m.unit) === null) {
+      return `Satuan ${m.name} tidak cocok.`;
+    }
+  }
+  return null;
+}
+
+const toRow = (i: Ingredient) => ({
+  materialId: i.materialId,
+  qty: i.qty,
+  unit: i.unit,
+});
+
+export async function saveRecipe(
+  flavorId: string,
+  input: RecipeInput
+): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  if (!validQty(input.yieldKg)) {
+    return { ok: false, error: "Hasil per adonan harus lebih dari 0." };
+  }
+  if (
+    !Number.isInteger(input.otherCost) ||
+    input.otherCost < 0 ||
+    input.otherCost > MAX_COST
+  ) {
+    return { ok: false, error: "Biaya lain tidak valid." };
+  }
+
+  try {
+    const error = await checkItems(input.items);
+    if (error) return { ok: false, error };
+    if (input.items.length === 0) {
+      return { ok: false, error: "Isi minimal satu bahan." };
+    }
+
+    const values = { yieldKg: input.yieldKg, otherCost: input.otherCost };
+    await prisma.$transaction(async (tx) => {
+      // The upsert locks the recipe row, so concurrent saves can't interleave.
+      const recipe = await tx.recipe.upsert({
+        where: { flavorId },
+        create: { flavorId, ...values },
+        update: values,
+      });
+      await tx.recipeItem.deleteMany({ where: { recipeId: recipe.id } });
+      await tx.recipeItem.createMany({
+        data: input.items.map((i) => ({ recipeId: recipe.id, ...toRow(i) })),
+      });
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+export async function deleteRecipe(flavorId: string): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    await prisma.recipe.deleteMany({ where: { flavorId } });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// Replaces the packaging of a size; an empty list clears it.
+export async function savePackaging(
+  sizeId: number,
+  items: Ingredient[]
+): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    const error = await checkItems(items);
+    if (error) return { ok: false, error };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Size" WHERE id = ${sizeId} FOR UPDATE`;
+      await tx.packagingItem.deleteMany({ where: { sizeId } });
+      await tx.packagingItem.createMany({
+        data: items.map((i) => ({ sizeId, ...toRow(i) })),
+      });
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}

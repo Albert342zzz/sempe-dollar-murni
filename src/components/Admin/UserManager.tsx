@@ -46,7 +46,7 @@ const dateFmt = new Intl.DateTimeFormat("id-ID", {
 });
 
 const inputClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-2 py-1 text-sm text-ink outline-none focus:border-terracotta";
+  "w-full rounded-lg border border-brown/20 bg-cream-soft px-2 py-1.5 text-sm text-ink outline-none focus:border-terracotta";
 
 function RoleEditor({ user }: { user: UserProfile }) {
   const [pending, startTransition] = useTransition();
@@ -117,51 +117,49 @@ function UserRow({ user }: { user: UserProfile }) {
   }
 
   return (
-    <tr className="hover:bg-cream-soft/50">
-      <td className="px-5 py-3 text-sm text-ink/70">{user.email}</td>
-
-      <td className="px-5 py-3">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-cream-soft/50 sm:px-5">
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
         {editing ? (
-          <input
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            className={inputClass}
-            autoFocus
-          />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              aria-label="Nama panggilan"
+              className={inputClass}
+              autoFocus
+            />
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              aria-label="No. HP"
+              className={inputClass}
+              type="tel"
+            />
+          </div>
         ) : (
-          <span className="text-sm text-ink">{user.nickname}</span>
+          <>
+            <p className="truncate text-sm font-medium text-ink">{user.nickname}</p>
+            <p className="truncate text-xs text-ink/50">
+              {user.email} · {user.phone}
+            </p>
+          </>
         )}
-      </td>
+      </div>
 
-      <td className="hidden px-5 py-3 md:table-cell">
-        {editing ? (
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className={inputClass}
-            type="tel"
-          />
-        ) : (
-          <span className="text-sm text-ink/60">{user.phone}</span>
-        )}
-      </td>
-
-      <td className="hidden px-5 py-3 text-sm text-ink/50 lg:table-cell">
+      <span className="hidden w-24 shrink-0 text-xs text-ink/50 lg:block">
         {dateFmt.format(new Date(user.createdAt))}
-      </td>
+      </span>
 
-      <td className="px-5 py-3">
-        <RoleEditor user={user} />
-      </td>
+      <RoleEditor user={user} />
 
-      <td className="px-5 py-3 text-right">
+      <div className="ml-auto">
         {editing ? (
           <div className="inline-flex items-center gap-1">
             <button
               onClick={handleSave}
               disabled={pending}
               title="Simpan"
-              className="rounded-lg p-1.5 text-olive transition hover:bg-olive/10 disabled:opacity-50"
+              className="cursor-pointer rounded-lg p-2 text-olive transition hover:bg-olive/10 disabled:opacity-50"
             >
               <FiCheck />
             </button>
@@ -169,7 +167,7 @@ function UserRow({ user }: { user: UserProfile }) {
               onClick={handleCancel}
               disabled={pending}
               title="Batal"
-              className="rounded-lg p-1.5 text-ink/40 transition hover:bg-ink/10"
+              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-ink/10"
             >
               <FiX />
             </button>
@@ -179,7 +177,7 @@ function UserRow({ user }: { user: UserProfile }) {
             <button
               onClick={() => setEditing(true)}
               title="Edit"
-              className="rounded-lg p-1.5 text-ink/40 transition hover:bg-ink/10 hover:text-ink"
+              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-ink/10 hover:text-ink"
             >
               <FiEdit2 />
             </button>
@@ -187,38 +185,24 @@ function UserRow({ user }: { user: UserProfile }) {
               onClick={handleDelete}
               disabled={pending}
               title="Hapus"
-              className="rounded-lg p-1.5 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
+              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
             >
               <FiTrash2 />
             </button>
           </div>
         )}
-      </td>
-    </tr>
+      </div>
+    </li>
   );
 }
 
 function UserTable({ users }: { users: UserProfile[] }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
-      <table className="w-full min-w-[520px] text-sm">
-        <thead>
-          <tr className="border-b border-brown/10 text-left text-xs font-medium uppercase tracking-wider text-ink/40">
-            <th className="px-5 py-3">Email</th>
-            <th className="px-5 py-3">Nama Panggilan</th>
-            <th className="hidden px-5 py-3 md:table-cell">No. HP</th>
-            <th className="hidden px-5 py-3 lg:table-cell">Terdaftar</th>
-            <th className="px-5 py-3">Role</th>
-            <th className="px-5 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-brown/10">
-          {users.map((u) => (
-            <UserRow key={u.id} user={u} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-brown/10 rounded-2xl border border-brown/15 bg-cream">
+      {users.map((u) => (
+        <UserRow key={u.id} user={u} />
+      ))}
+    </ul>
   );
 }
 
@@ -310,7 +294,7 @@ function InviteRow({ invite }: { invite: UserInvite }) {
   }
 
   return (
-    <li className="flex items-center gap-3 px-5 py-3">
+    <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink/5 text-ink/40">
         <FiMail />
       </span>
@@ -333,7 +317,7 @@ function InviteRow({ invite }: { invite: UserInvite }) {
         onClick={handleDelete}
         disabled={pending}
         title="Batalkan undangan"
-        className="shrink-0 rounded-lg p-1.5 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
+        className="shrink-0 cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
       >
         <FiTrash2 />
       </button>
