@@ -27,6 +27,8 @@ import {
 } from "@/lib/materials";
 import Modal from "@/components/Modal";
 import Spinner from "@/components/Spinner";
+import Select from "@/components/Select";
+import DatePicker from "@/components/DatePicker";
 
 export type MaterialInfo = {
   id: number;
@@ -38,7 +40,7 @@ export type MaterialInfo = {
 };
 
 export const inputClass =
-  "w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
+  "min-h-11 w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
 export const primaryButton =
@@ -211,29 +213,27 @@ export function MaterialModal({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Kategori">
-              <select
+              <Select
+                label="Kategori"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as MaterialCategory)}
-                className={inputClass}
-              >
-                <option value="BAHAN">Bahan</option>
-                <option value="KEMASAN">Kemasan</option>
-              </select>
+                onChange={(v) => setCategory(v as MaterialCategory)}
+                options={[
+                  { value: "BAHAN", label: "Bahan" },
+                  { value: "KEMASAN", label: "Kemasan" },
+                ]}
+              />
             </Field>
             <Field
               label="Satuan"
               hint={unitLocked ? "Terkunci, sudah ada riwayat" : undefined}
             >
-              <select
+              <Select
+                label="Satuan"
                 value={unit}
-                onChange={(e) => setUnit(e.target.value)}
+                onChange={setUnit}
                 disabled={unitLocked}
-                className={inputClass}
-              >
-                {MATERIAL_UNITS.map((u) => (
-                  <option key={u}>{u}</option>
-                ))}
-              </select>
+                options={MATERIAL_UNITS.map((u) => ({ value: u, label: u }))}
+              />
             </Field>
           </div>
           <Field
@@ -352,32 +352,25 @@ export function MovementModal({
         <fieldset disabled={pending} className="space-y-4">
           {materials.length > 1 && (
             <Field label="Bahan">
-              <select
+              <Select
+                label="Bahan"
                 required
-                value={materialId || ""}
-                onChange={(e) => setMaterialId(Number(e.target.value))}
-                className={inputClass}
-              >
-                <option value="" disabled>
-                  Pilih bahan
-                </option>
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Pilih bahan"
+                value={materialId ? String(materialId) : ""}
+                onChange={(v) => setMaterialId(Number(v))}
+                options={materials.map((m) => ({ value: String(m.id), label: m.name }))}
+              />
             </Field>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={isBuy ? "Tanggal Beli" : "Tanggal"}>
-              <input
-                type="date"
-                required
-                max={today}
+              <DatePicker
+                label={isBuy ? "Tanggal Beli" : "Tanggal"}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={inputClass}
+                onChange={setDate}
+                max={today}
+                minYear={+today.slice(0, 4) - 5}
+                maxYear={+today.slice(0, 4)}
               />
             </Field>
             <Field label={unit ? `${form.qty} (${unit})` : form.qty}>

@@ -3,16 +3,15 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiUploadCloud, FiFile } from "react-icons/fi";
-import { uploadReport } from "@/app/admin/reports/actions";
+import { uploadReport, type UploadState } from "@/app/admin/reports/actions";
 import { MONTH_NAMES } from "@/lib/months";
+import { formatRupiah } from "@/lib/flavors";
 import Spinner from "@/components/Spinner";
 import Modal from "@/components/Modal";
+import Select from "@/components/Select";
 
 const now = new Date();
 const YEARS = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
-
-const selectClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta";
 
 export default function ReportUploader() {
   const router = useRouter();
@@ -22,22 +21,29 @@ export default function ReportUploader() {
   const [file, setFile] = useState<File | null>(null);
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
+  const [conflict, setConflict] = useState<UploadState["conflict"] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function submit() {
+  function submit(mode?: "replace") {
     if (!file) return;
     setError(null);
     const formData = new FormData();
     formData.append("file", file);
     formData.append("month", String(month));
     formData.append("year", String(year));
+    if (mode) formData.append("mode", mode);
 
     startTransition(async () => {
       const res = await uploadReport(formData);
+      if (res.conflict) {
+        setConflict(res.conflict);
+        return;
+      }
       if (!res.ok) {
         setError(res.error ?? "Gagal mengunggah.");
         return;
       }
+      setConflict(null);
       router.push(`/admin/reports/${res.reportId}`);
     });
   }
@@ -64,34 +70,24 @@ export default function ReportUploader() {
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-ink/60">Bulan</label>
-              <select
-                value={month}
-                onChange={(e) => setMonth(Number(e.target.value))}
+              <span className="mb-1 block text-xs font-medium text-ink/60">Bulan</span>
+              <Select
+                label="Bulan"
+                value={String(month)}
+                onChange={(v) => { setMonth(Number(v)); setConflict(null); }}
                 disabled={pending}
-                className={selectClass}
-              >
-                {MONTH_NAMES.map((name, i) => (
-                  <option key={name} value={i + 1}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                options={MONTH_NAMES.map((name, i) => ({ value: String(i + 1), label: name }))}
+              />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-ink/60">Tahun</label>
-              <select
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
+              <span className="mb-1 block text-xs font-medium text-ink/60">Tahun</span>
+              <Select
+                label="Tahun"
+                value={String(year)}
+                onChange={(v) => { setYear(Number(v)); setConflict(null); }}
                 disabled={pending}
-                className={selectClass}
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
+                options={YEARS.map((y) => ({ value: String(y), label: String(y) }))}
+              />
             </div>
           </div>
 
@@ -110,6 +106,7 @@ export default function ReportUploader() {
               disabled={pending}
               onChange={(e) => {
                 setError(null);
+                setConflict(null);
                 setFile(e.target.files?.[0] ?? null);
               }}
             />
@@ -122,6 +119,35 @@ export default function ReportUploader() {
           )}
           {error && <p className="mt-3 text-sm text-terracotta">{error}</p>}
 
+          {conflict ? (
+            <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-4 text-sm text-ink">
+              <p className="font-medium">{conflict.label} sudah punya data penjualan.</p>
+              <p className="mt-1 text-ink/70">
+                Tersimpan {formatRupiah(conflict.totalAmount)} dari {conflict.totalQty} pcs
+                (sumber: {conflict.sources.join(", ")}). Mau diganti dengan isi file ini?
+              </p>
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <button
+                  onClick={() => {
+                    setConflict(null);
+                    setOpen(false);
+                  }}
+                  disabled={pending}
+                  className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-50"
+                >
+                  Simpan yang lama
+                </button>
+                <button
+                  onClick={() => submit("replace")}
+                  disabled={pending}
+                  className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown disabled:opacity-50"
+                >
+                  {pending && <Spinner className="h-4 w-4" />}
+                  Ganti dengan yang baru
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="mt-6 flex justify-end gap-2">
             <button
               onClick={() => !pending && setOpen(false)}
@@ -130,7 +156,7 @@ export default function ReportUploader() {
               Batal
             </button>
             <button
-              onClick={submit}
+              onClick={() => submit()}
               disabled={!file || pending}
               className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -138,6 +164,7 @@ export default function ReportUploader() {
               {pending ? "Memproses..." : "Unggah"}
             </button>
           </div>
+          )}
         </Modal>
       )}
     </>

@@ -20,6 +20,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
   await db.salesRecord.deleteMany();
+  await db.salesReceipt.deleteMany();
   await db.salesReport.deleteMany();
   await db.siteEvent.deleteMany();
   await db.userInvite.deleteMany();
@@ -61,7 +62,19 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
         aiSummary: r.aiSummary,
       },
     });
-    await db.salesRecord.createMany({ data: r.records.map((rec) => ({ ...rec, reportId: report.id })) });
+    const receipts = r.receipts.length
+      ? await db.salesReceipt.createManyAndReturn({
+          data: r.receipts.map((rc) => ({ reportId: report.id, date: rc.date ? asDate(rc.date) : null, customer: rc.customer })),
+          select: { id: true },
+        })
+      : [];
+    await db.salesRecord.createMany({
+      data: r.records.map(({ receipt, ...rec }) => ({
+        ...rec,
+        reportId: report.id,
+        receiptId: receipt !== undefined ? receipts[receipt]?.id ?? null : null,
+      })),
+    });
   }
 
   await db.userProfile.createMany({ data: data.users });

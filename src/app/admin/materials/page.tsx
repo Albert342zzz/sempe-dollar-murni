@@ -7,18 +7,9 @@ import {
   todayWib,
 } from "@/lib/materials";
 import MaterialList, { type MaterialRow } from "@/components/Admin/MaterialList";
+import StatCard from "@/components/Admin/StatCard";
 
 export const dynamic = "force-dynamic";
-
-function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
-    </div>
-  );
-}
 
 export default async function MaterialsPage() {
   const materials = await prisma.material.findMany({

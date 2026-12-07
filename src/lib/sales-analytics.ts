@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { monthLabel } from "@/lib/months";
+import { currentYearMonth } from "@/lib/sales-month";
 
 // =============================================================================
 // CROSS-REPORT ANALYTICS — deterministic, does NOT use AI.
@@ -205,8 +206,16 @@ export function computeAnalytics(reports: InputReport[]): Analytics {
 
 // Load all sales reports mapped to the InputReport shape. Shared by the
 // analytics and production-plan loaders so the query/mapping lives in one place.
-export async function loadInputReports(): Promise<InputReport[]> {
+//
+// The current month (and anything later) is left out: with daily entry it is
+// still filling up, and a half-month would look like a sales drop, skewing
+// anomalies, the forecast and the production plan.
+export async function loadInputReports(now = new Date()): Promise<InputReport[]> {
+  const { year, month } = currentYearMonth(now);
   const reports = await prisma.salesReport.findMany({
+    where: {
+      OR: [{ periodYear: { lt: year } }, { periodYear: year, periodMonth: { lt: month } }],
+    },
     include: { records: true },
   });
   return reports.map((r) => ({

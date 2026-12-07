@@ -25,6 +25,7 @@ import {
   FiChevronDown,
   FiGlobe,
   FiDollarSign,
+  FiEdit3,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -40,6 +41,7 @@ const nav: (NavItem | NavGroup)[] = [
     label: "Penjualan",
     items: [
       { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" },
+      { icon: FiEdit3, label: "Catat Penjualan", href: "/admin/sales" },
       { icon: FiFileText, label: "Laporan", href: "/admin/reports" },
       { icon: FiTrendingUp, label: "Analitik", href: "/admin/analytics" },
     ],

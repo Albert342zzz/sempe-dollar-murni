@@ -13,6 +13,7 @@ import {
   type RecipeData,
 } from "@/lib/hpp";
 import Modal from "@/components/Modal";
+import Select from "@/components/Select";
 import { Field, Footer, inputClass, useSave } from "./MaterialForms";
 
 type Row = { key: number; materialId: number; qty: string; unit: string };
@@ -61,24 +62,17 @@ function IngredientRows({
             key={r.key}
             className="flex flex-wrap items-center gap-2 border-b border-brown/10 pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
           >
-            <select
-              aria-label="Bahan"
-              value={r.materialId || ""}
-              onChange={(e) => {
-                const m = materials.find((x) => x.id === Number(e.target.value));
+            <Select
+              label="Bahan"
+              placeholder="Pilih bahan"
+              value={r.materialId ? String(r.materialId) : ""}
+              onChange={(v) => {
+                const m = materials.find((x) => x.id === Number(v));
                 if (m) update(r.key, { materialId: m.id, unit: m.unit });
               }}
-              className={`${inputClass} basis-full sm:basis-0 sm:flex-1`}
-            >
-              <option value="" disabled>
-                Pilih bahan
-              </option>
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+              options={options.map((m) => ({ value: String(m.id), label: m.name }))}
+              className="basis-full sm:basis-0 sm:flex-1"
+            />
             <input
               aria-label="Jumlah"
               type="number"
@@ -89,17 +83,15 @@ function IngredientRows({
               onChange={(e) => update(r.key, { qty: e.target.value })}
               className={`${inputClass} flex-1 sm:!w-20 sm:flex-none`}
             />
-            <select
-              aria-label="Satuan"
+            <Select
+              label="Satuan"
+              placeholder="—"
               value={r.unit}
               disabled={!selected}
-              onChange={(e) => update(r.key, { unit: e.target.value })}
-              className={`${inputClass} !w-24 shrink-0 sm:!w-20`}
-            >
-              {(selected ? compatibleUnits(selected.unit) : [""]).map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
+              onChange={(v) => update(r.key, { unit: v })}
+              options={(selected ? compatibleUnits(selected.unit) : []).map((u) => ({ value: u, label: u }))}
+              className="w-24 shrink-0"
+            />
             <button
               type="button"
               aria-label="Hapus baris"
@@ -213,18 +205,13 @@ export function RecipeModal({
               label="Salin dari rasa lain"
               hint="Isi form di bawah diganti dengan resep rasa itu, lalu bisa diubah."
             >
-              <select
+              <Select
+                label="Salin dari rasa lain"
+                placeholder="Pilih rasa"
                 value=""
-                onChange={(e) => copyFrom(e.target.value)}
-                className={inputClass}
-              >
-                <option value="">Pilih rasa</option>
-                {others.map((o) => (
-                  <option key={o.recipe.flavorId} value={o.recipe.flavorId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                onChange={copyFrom}
+                options={others.map((o) => ({ value: o.recipe.flavorId, label: o.name }))}
+              />
             </Field>
           )}
 

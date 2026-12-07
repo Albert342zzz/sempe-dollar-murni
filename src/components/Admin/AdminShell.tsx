@@ -9,6 +9,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/products": "Produk",
   "/admin/orders": "Pesanan",
+  "/admin/sales": "Catat Penjualan",
   "/admin/reports": "Laporan",
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",

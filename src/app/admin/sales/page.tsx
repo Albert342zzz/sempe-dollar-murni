@@ -1,0 +1,127 @@
+import { prisma } from "@/lib/prisma";
+import { SIZE_CODES } from "@/lib/sales-codes";
+import { ALLOW_FUTURE_ENTRY, currentYearMonth, isDateInMonth, isFutureMonth, isValidYearMonth } from "@/lib/sales-month";
+import { monthReports } from "@/lib/sales-entries";
+import SalesEntryManager, { type Receipt, type ReceiptLine } from "@/components/Admin/SalesEntryManager";
+import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
+import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
+import { isDemoMode } from "@/lib/demo/guard";
+
+export const dynamic = "force-dynamic";
+
+export default async function SalesEntryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ y?: string; m?: string; d?: string }>;
+}) {
+  const params = await searchParams;
+  const year = Number(params.y);
+  const month = Number(params.m);
+  const requested = isValidYearMonth(year, month) ? { year, month } : currentYearMonth();
+  // Sales can't be recorded ahead of time (unless temporarily allowed for testing).
+  const ym = !ALLOW_FUTURE_ENTRY && isFutureMonth(requested) ? currentYearMonth() : requested;
+  const initialDate = params.d && isDateInMonth(params.d, ym) ? params.d : undefined;
+
+  const [flavors, sizes, prices, reports, customers, sheet] = await Promise.all([
+    prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
+    prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
+    prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
+    monthReports(ym),
+    prisma.salesReceipt.findMany({
+      where: { customer: { not: "" } },
+      distinct: ["customer"],
+      select: { customer: true },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    }),
+    prisma.salesSpreadsheet.findUnique({ where: { year: ym.year } }),
+  ]);
+
+  const reportIds = reports.map((r) => r.id);
+  const [receiptRows, looseRows] = reportIds.length
+    ? await Promise.all([
+        prisma.salesReceipt.findMany({
+          where: { reportId: { in: reportIds } },
+          include: { records: { orderBy: { id: "asc" } } },
+          orderBy: [{ date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+        }),
+        prisma.salesRecord.findMany({
+          where: { reportId: { in: reportIds }, receiptId: null },
+          orderBy: { id: "asc" },
+        }),
+      ])
+    : [[], []];
+
+  const flavorIdByName = new Map(flavors.map((f) => [f.name, f.id]));
+  const toLine = (r: { id: number; flavor: string; size: string; qty: number; unitPrice: number; amount: number }): ReceiptLine => ({
+    id: r.id,
+    flavor: r.flavor,
+    flavorId: flavorIdByName.get(r.flavor) ?? null,
+    size: r.size,
+    qty: r.qty,
+    unitPrice: r.unitPrice,
+    amount: r.amount,
+  });
+
+  // Numbered 1..n by date, like the "No." column in the owner's sheet.
+  const receipts: Receipt[] = receiptRows.map((r, i) => ({
+    id: r.id,
+    no: i + 1,
+    date: r.date ? r.date.toISOString().slice(0, 10) : null,
+    customer: r.customer,
+    lines: r.records.map(toLine),
+  }));
+
+  const priceMap: Record<string, number> = {};
+  for (const p of prices) priceMap[`${p.flavorId}|${p.size.label}`] = p.price;
+
+  // Catalog sizes first, then packagings that are only sold (e.g. "FBM").
+  const sizeLabels = sizes.map((s) => s.label);
+  for (const c of SIZE_CODES) if (!sizeLabels.includes(c.label)) sizeLabels.push(c.label);
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold text-ink">Catat Penjualan</h1>
+        <p className="text-sm text-ink/60">
+          Catat penjualan per nota langsung di web. Semua nota satu bulan menjadi laporan bulan itu.
+        </p>
+      </div>
+
+      <SalesEntryManager
+        key={`${ym.year}-${ym.month}`}
+        year={ym.year}
+        month={ym.month}
+        receipts={receipts}
+        looseLines={looseRows.map(toLine)}
+        flavors={flavors}
+        sizes={sizeLabels}
+        prices={priceMap}
+        customers={customers.map((c) => c.customer)}
+        reportId={reports[0]?.id ?? null}
+        extraReports={Math.max(0, reports.length - 1)}
+        autoSync={!!sheet && isSheetsConfigured()}
+        initialDate={initialDate}
+        sheetPanel={
+          <SheetSyncPanel
+            key="sheets"
+            year={ym.year}
+            month={ym.month}
+            configured={isSheetsConfigured()}
+            serviceEmail={serviceAccountEmail()}
+            sheet={
+              sheet
+                ? {
+                    url: spreadsheetUrl(sheet.spreadsheetId),
+                    lastPushedAt: sheet.lastPushedAt?.toISOString() ?? null,
+                    lastPushError: sheet.lastPushError,
+                  }
+                : null
+            }
+            demo={isDemoMode()}
+          />
+        }
+      />
+    </div>
+  );
+}

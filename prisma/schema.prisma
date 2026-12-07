@@ -116,6 +116,7 @@ model SalesReport {
   skippedRowNums Int[] // Excel row numbers that were skipped
   aiSummary      String? // narrative summary (Gemini or template fallback)
   records        SalesRecord[]
+  receipts       SalesReceipt[]
 
   @@index([periodYear, periodMonth])
 }
@@ -130,8 +131,35 @@ model SalesRecord {
   qty       Int
   unitPrice Int
   amount    Int
+  receipt   SalesReceipt? @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receiptId Int? // null for older monthly uploads without receipts
 
   @@index([reportId])
+  @@index([receiptId])
+}
+
+// One "nota": a sale to one customer on one day, with one or more lines
+// (SalesRecord). Numbered 1..n per month by date at display/export time.
+model SalesReceipt {
+  id        Int           @id @default(autoincrement())
+  report    SalesReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  reportId  Int
+  date      DateTime?     @db.Date // null when the source sheet had no date
+  customer  String        @default("") // "Nama Toko"
+  createdAt DateTime      @default(now())
+  records   SalesRecord[]
+
+  @@index([reportId, date])
+}
+
+// The Google Sheets file that holds a year's sales (one file per year, shared
+// with the app's service account as Editor). The app builds its tabs.
+model SalesSpreadsheet {
+  year          Int       @id
+  spreadsheetId String
+  lastPushedAt  DateTime?
+  lastPushError String? // why the last automatic push failed; cleared on success
+  updatedAt     DateTime  @updatedAt
 }
 
 // Admin-managed gallery photos. Image bytes are stored directly in the DB
