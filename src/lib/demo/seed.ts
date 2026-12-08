@@ -19,9 +19,12 @@ export async function wipeDemo(db: PrismaClient) {
   await db.material.deleteMany();
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
+  await db.salesPayment.deleteMany();
+  await db.salesOpeningDebt.deleteMany();
   await db.salesRecord.deleteMany();
   await db.salesReceipt.deleteMany();
   await db.salesReport.deleteMany();
+  await db.salesCustomer.deleteMany();
   await db.siteEvent.deleteMany();
   await db.userInvite.deleteMany();
   await db.userProfile.deleteMany();
@@ -47,6 +50,16 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     data: flavors.flatMap((f) => sizeRows.map((s) => ({ flavorId: f.id, sizeId: s.id, price: s.price }))),
   });
 
+  // Shop list from the names on the demo receipts.
+  const shopNames = [...new Set(data.salesReports.flatMap((r) => r.receipts.map((rc) => rc.customer)).filter(Boolean))];
+  const shops = await db.salesCustomer.createManyAndReturn({
+    data: shopNames.map((name) => ({ name, key: name.toLowerCase() })),
+    select: { id: true, name: true },
+  });
+  const shopId = new Map(shops.map((s) => [s.name, s.id]));
+  const today = now.toISOString().slice(0, 10);
+  let receiptNo = 0;
+
   for (const r of data.salesReports) {
     const report = await db.salesReport.create({
       data: {
@@ -62,18 +75,50 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
         aiSummary: r.aiSummary,
       },
     });
+    // Every 6th receipt is left unpaid (fully or 60%), like shops that pay later.
+    const totals = r.receipts.map((_, i) => r.records.filter((x) => x.receipt === i).reduce((s, x) => s + x.amount, 0));
+    const debts = r.receipts.map((_, i) => (++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
+    const prefix = `${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}-`;
     const receipts = r.receipts.length
       ? await db.salesReceipt.createManyAndReturn({
-          data: r.receipts.map((rc) => ({ reportId: report.id, date: rc.date ? asDate(rc.date) : null, customer: rc.customer })),
-          select: { id: true },
+          data: r.receipts.map((rc, i) => ({
+            reportId: report.id,
+            code: prefix + String(i + 1).padStart(3, "0"),
+            date: rc.date ? asDate(rc.date) : null,
+            customer: rc.customer,
+            customerId: shopId.get(rc.customer) ?? null,
+            debt: debts[i],
+            note: debts[i] ? "Bayar tempo" : "",
+          })),
+          select: { id: true, date: true, debt: true },
         })
       : [];
+    // Older unpaid receipts got paid since: in full, or half as an installment.
+    const payments = receipts
+      .filter((rc) => rc.debt > 0 && rc.date && rc.date.getTime() < now.getTime() - 14 * 86_400_000)
+      .map((rc, i) => {
+        const date = new Date(Math.min(rc.date!.getTime() + 10 * 86_400_000, asDate(today).getTime()));
+        return { receiptId: rc.id, date, amount: i % 2 === 0 ? rc.debt : Math.round(rc.debt / 2), method: i % 3 === 0 ? "Transfer" : "Tunai" };
+      });
+    if (payments.length) await db.salesPayment.createMany({ data: payments });
     await db.salesRecord.createMany({
       data: r.records.map(({ receipt, ...rec }) => ({
         ...rec,
         reportId: report.id,
         receiptId: receipt !== undefined ? receipts[receipt]?.id ?? null : null,
       })),
+    });
+  }
+
+  // One shop still owed money from before the year started.
+  const firstShop = shops[0];
+  if (firstShop) {
+    const year = now.getUTCFullYear();
+    const opening = await db.salesOpeningDebt.create({
+      data: { year, customerId: firstShop.id, date: asDate(`${year - 1}-12-15`), amount: 750_000, note: "Nota lama dari buku tahun lalu" },
+    });
+    await db.salesPayment.create({
+      data: { openingDebtId: opening.id, date: asDate(`${year}-01-01` > today ? today : `${year}-01-01`), amount: 250_000, method: "Tunai" },
     });
   }
 

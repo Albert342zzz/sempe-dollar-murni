@@ -4,6 +4,7 @@ import { ALLOW_FUTURE_ENTRY, currentYearMonth, isDateInMonth, isFutureMonth, isV
 import { monthReports } from "@/lib/sales-entries";
 import SalesEntryManager, { type Receipt, type ReceiptLine } from "@/components/Admin/SalesEntryManager";
 import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
+import SalesTabs from "@/components/Admin/SalesTabs";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
 
@@ -27,13 +28,7 @@ export default async function SalesEntryPage({
     prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
     monthReports(ym),
-    prisma.salesReceipt.findMany({
-      where: { customer: { not: "" } },
-      distinct: ["customer"],
-      select: { customer: true },
-      orderBy: { createdAt: "desc" },
-      take: 300,
-    }),
+    prisma.salesCustomer.findMany({ select: { name: true }, orderBy: { name: "asc" }, take: 1000 }),
     prisma.salesSpreadsheet.findUnique({ where: { year: ym.year } }),
   ]);
 
@@ -42,7 +37,10 @@ export default async function SalesEntryPage({
     ? await Promise.all([
         prisma.salesReceipt.findMany({
           where: { reportId: { in: reportIds } },
-          include: { records: { orderBy: { id: "asc" } } },
+          include: {
+            records: { orderBy: { id: "asc" } },
+            payments: { orderBy: [{ date: "asc" }, { id: "asc" }] },
+          },
           orderBy: [{ date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
         }),
         prisma.salesRecord.findMany({
@@ -67,8 +65,18 @@ export default async function SalesEntryPage({
   const receipts: Receipt[] = receiptRows.map((r, i) => ({
     id: r.id,
     no: i + 1,
+    code: r.code,
     date: r.date ? r.date.toISOString().slice(0, 10) : null,
     customer: r.customer,
+    note: r.note,
+    debt: r.debt,
+    payments: r.payments.map((p) => ({
+      id: p.id,
+      date: p.date.toISOString().slice(0, 10),
+      amount: p.amount,
+      method: p.method,
+      note: p.note,
+    })),
     lines: r.records.map(toLine),
   }));
 
@@ -81,12 +89,13 @@ export default async function SalesEntryPage({
 
   return (
     <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
+      <div className="mb-4">
         <h1 className="text-2xl font-semibold text-ink">Catat Penjualan</h1>
         <p className="text-sm text-ink/60">
           Catat penjualan per nota langsung di web. Semua nota satu bulan menjadi laporan bulan itu.
         </p>
       </div>
+      <SalesTabs />
 
       <SalesEntryManager
         key={`${ym.year}-${ym.month}`}
@@ -97,7 +106,7 @@ export default async function SalesEntryPage({
         flavors={flavors}
         sizes={sizeLabels}
         prices={priceMap}
-        customers={customers.map((c) => c.customer)}
+        customers={customers.map((c) => c.name)}
         reportId={reports[0]?.id ?? null}
         extraReports={Math.max(0, reports.length - 1)}
         autoSync={!!sheet && isSheetsConfigured()}

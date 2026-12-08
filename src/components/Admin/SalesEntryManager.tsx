@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiChevronLeft, FiChevronRight, FiEdit2, FiFileText, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
+import { FiChevronLeft, FiChevronRight, FiCreditCard, FiEdit2, FiFileText, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { MONTH_NAMES, monthLabel } from "@/lib/months";
 import {
@@ -18,6 +18,7 @@ import {
   shiftMonth,
 } from "@/lib/sales-month";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
+import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
 import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
@@ -37,10 +38,17 @@ export type ReceiptLine = {
 export type Receipt = {
   id: number;
   no: number;
+  code: string; // "ID Nota"
   date: string | null;
   customer: string;
+  note: string; // "Keterangan"
+  debt: number; // "Piutang awal": left unpaid at the sale
+  payments: PaymentView[]; // paid towards it since
   lines: ReceiptLine[];
 };
+
+const paidOf = (r: Receipt) => r.payments.reduce((s, p) => s + p.amount, 0);
+const owedOf = (r: Receipt) => Math.max(0, r.debt - paidOf(r));
 
 type Props = {
   year: number;
@@ -113,10 +121,17 @@ export default function SalesEntryManager(props: Props) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [date, setDate] = useState(() => initialDate ?? defaultEntryDate(ym));
   const [customer, setCustomer] = useState("");
+  const [note, setNote] = useState("");
+  // Piutang: off = paid in full. While on, the amount follows the receipt
+  // total until it is typed by hand (partial payment).
+  const [unpaid, setUnpaid] = useState(false);
+  const [debtText, setDebtText] = useState("");
+  const [debtTouched, setDebtTouched] = useState(false);
   const [lines, setLines] = useState<DraftLine[]>(() => [newLine()]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [payingId, setPayingId] = useState<number | null>(null);
 
   // A date picked in another month opens that month, keeping the date.
   function pickDate(value: string) {
@@ -152,6 +167,10 @@ export default function SalesEntryManager(props: Props) {
   function resetForm() {
     setEditingId(null);
     setCustomer("");
+    setNote("");
+    setUnpaid(false);
+    setDebtText("");
+    setDebtTouched(false);
     setLines([newLine()]);
     setError(null);
   }
@@ -160,6 +179,10 @@ export default function SalesEntryManager(props: Props) {
     setEditingId(r.id);
     setDate(r.date ?? defaultEntryDate(ym));
     setCustomer(r.customer);
+    setNote(r.note);
+    setUnpaid(r.debt > 0);
+    setDebtText(r.debt > 0 ? String(r.debt) : "");
+    setDebtTouched(r.debt > 0);
     setLines(
       r.lines.map((l) => ({
         key: nextKey++,
@@ -186,6 +209,8 @@ export default function SalesEntryManager(props: Props) {
           month,
           date,
           customer,
+          note,
+          debt: debtAmount,
           lines: lines.map((l) => ({ flavorId: l.flavorId, sizeLabel: l.size, qty: Number(l.qty), unitPrice: Number(l.price) })),
         });
         if (!res.ok) {
@@ -221,6 +246,8 @@ export default function SalesEntryManager(props: Props) {
     amount: sum(allLines),
     qty: allLines.reduce((s, l) => s + l.qty, 0),
     receipts: receipts.length,
+    owed: receipts.reduce((s, r) => s + owedOf(r), 0),
+    unpaid: receipts.filter((r) => owedOf(r) > 0).length,
   };
 
   // Newest day first; receipts without a date last.
@@ -231,7 +258,9 @@ export default function SalesEntryManager(props: Props) {
   }, [receipts]);
 
   const draftTotal = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
-  const editingNo = receipts.find((r) => r.id === editingId)?.no;
+  const debtAmount = !unpaid ? 0 : debtTouched ? Number(debtText) || 0 : draftTotal;
+  const editing = receipts.find((r) => r.id === editingId);
+  const editingPaid = editing ? paidOf(editing) : 0;
 
   return (
     <div className="space-y-6">
@@ -275,10 +304,17 @@ export default function SalesEntryManager(props: Props) {
 
       {/* Totals */}
       {/* On a phone the total gets its own row; the counts share the next one. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Total penjualan" value={formatRupiah(totals.amount)} className="col-span-2 sm:col-span-1" />
         <StatCard label="Terjual" value={`${totals.qty.toLocaleString("id-ID")} pcs`} />
         <StatCard label="Nota" value={`${totals.receipts} nota`} />
+        <StatCard
+          label="Sisa piutang"
+          value={formatRupiah(totals.owed)}
+          sub={totals.unpaid ? `${totals.unpaid} nota belum lunas` : "Semua lunas"}
+          tone={totals.owed > 0 ? "down" : undefined}
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {sheetPanel}
@@ -287,7 +323,7 @@ export default function SalesEntryManager(props: Props) {
       <form onSubmit={submit} className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">
-            {editingId ? `Ubah nota No. ${editingNo ?? ""}` : `Nota baru · ${monthLabel(month, year)}`}
+            {editing ? `Ubah nota ${editing.code || `No. ${editing.no}`}` : `Nota baru · ${monthLabel(month, year)}`}
           </h2>
           {editingId && (
             <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-sm text-ink/60 hover:text-ink">
@@ -406,9 +442,71 @@ export default function SalesEntryManager(props: Props) {
           </button>
         </div>
 
+        {/* Keterangan + Piutang, like the owner's sheet */}
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_16rem]">
+          <label className="block">
+            <span className={labelClass}>Keterangan</span>
+            <input
+              type="text"
+              maxLength={200}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Opsional, mis. titip jual, diantar kurir"
+              className={inputClass}
+            />
+          </label>
+          <div>
+            <span className={labelClass}>Pembayaran</span>
+            <div className="flex min-h-11 items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={unpaid}
+                onClick={() => {
+                  setUnpaid((u) => !u);
+                  setDebtTouched(false);
+                  setDebtText("");
+                }}
+                className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm transition ${
+                  unpaid ? "border-rose-300 bg-rose-50 text-rose-700" : "border-brown/20 bg-cream-soft text-ink/70 hover:border-brown/40"
+                }`}
+              >
+                <span className={`relative h-5 w-9 rounded-full transition ${unpaid ? "bg-rose-500" : "bg-brown/25"}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${unpaid ? "left-4.5" : "left-0.5"}`} />
+                </span>
+                {unpaid ? "Belum lunas" : "Lunas"}
+              </button>
+              {unpaid && (
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={draftTotal}
+                  step={1}
+                  aria-label="Nominal piutang"
+                  title="Yang belum dibayar saat transaksi"
+                  value={debtTouched ? debtText : String(draftTotal)}
+                  onChange={(e) => {
+                    setDebtTouched(true);
+                    setDebtText(e.target.value);
+                  }}
+                  className={inputClass}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {editingPaid > 0 && (
+          <p className="mt-2 text-xs text-ink/60">
+            Sudah ada pembayaran piutang {formatRupiah(editingPaid)} untuk nota ini; piutang awal tidak bisa lebih kecil dari itu.
+          </p>
+        )}
+
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-brown/10 pt-4">
           <p className="text-sm text-ink/60">
             Total nota <span className="text-base font-semibold text-ink">{formatRupiah(draftTotal)}</span>
+            {debtAmount > 0 && <span className="ml-2 text-rose-700">· piutang {formatRupiah(debtAmount)}</span>}
           </p>
           <button type="submit" disabled={pending} className={primaryButton}>
             {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />}
@@ -435,7 +533,9 @@ export default function SalesEntryManager(props: Props) {
                 {items.map((r) => (
                   <article key={r.id} className={`overflow-hidden rounded-2xl border bg-cream ${editingId === r.id ? "border-terracotta" : "border-brown/15"}`}>
                     <header className="flex items-center gap-2 border-b border-brown/10 bg-cream-soft px-4 py-2.5">
-                      <span className="shrink-0 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-semibold text-cream">No. {r.no}</span>
+                      <span className="shrink-0 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-semibold text-cream" title={r.code ? `ID Nota ${r.code}` : undefined}>
+                        No. {r.no}
+                      </span>
                       <span className={`min-w-0 flex-1 truncate text-sm font-medium ${r.customer ? "text-ink" : "italic text-ink/40"}`}>
                         {r.customer || "Tanpa nama toko"}
                       </span>
@@ -447,6 +547,49 @@ export default function SalesEntryManager(props: Props) {
                         {busyId === r.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
                       </button>
                     </header>
+                    {(r.note || r.debt > 0) && (
+                      <div className="space-y-2 border-b border-brown/10 px-4 py-2">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                          {r.debt > 0 &&
+                            (owedOf(r) > 0 ? (
+                              <span className="inline-flex flex-wrap items-center gap-1.5">
+                                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                  Sisa piutang {formatRupiah(owedOf(r))}
+                                </span>
+                                {paidOf(r) > 0 && <span className="text-xs text-ink/50">dari {formatRupiah(r.debt)}</span>}
+                                {payingId !== r.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPayingId(r.id)}
+                                    disabled={pending}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-olive transition hover:bg-olive/10 disabled:opacity-40"
+                                  >
+                                    <FiCreditCard /> Catat pembayaran
+                                  </button>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-olive/15 px-2.5 py-0.5 text-xs font-semibold text-olive">
+                                Piutang {formatRupiah(r.debt)} lunas
+                              </span>
+                            ))}
+                          {r.note && <p className="min-w-0 flex-1 text-xs text-ink/70 [overflow-wrap:anywhere]">{r.note}</p>}
+                        </div>
+                        <PaymentList payments={r.payments} onChanged={refreshAfterSync} />
+                        {payingId === r.id && (
+                          <PaymentForm
+                            target={{ receiptId: r.id }}
+                            remaining={owedOf(r)}
+                            minDate={r.date}
+                            onCancel={() => setPayingId(null)}
+                            onDone={() => {
+                              setPayingId(null);
+                              refreshAfterSync();
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
                     <ul className="divide-y divide-brown/10">
                       {r.lines.map((l) => (
                         <li key={l.id} className="flex items-center gap-3 px-4 py-2">

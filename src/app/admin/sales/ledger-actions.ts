@@ -1,0 +1,211 @@
+"use server";
+
+// Piutang payments, opening balances ("saldo awal") and the shop list.
+
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { isAdmin } from "@/lib/require-admin";
+import { asDate } from "@/lib/sales-entries";
+import { cleanCustomerName, customerIdFor, customerKey } from "@/lib/sales-customers";
+import { checkPayment, paidSum, PAYMENT_METHODS } from "@/lib/sales-ledger";
+import { isValidYearMonth, maxEntryDate } from "@/lib/sales-month";
+import { autoPushYears } from "@/lib/sales-sheet-sync";
+
+export type LedgerState = { ok: boolean; error?: string };
+
+const denied: LedgerState = { ok: false, error: "Tidak diizinkan." };
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const isIsoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+function done(...years: number[]): LedgerState {
+  revalidatePath("/admin/sales", "layout");
+  revalidatePath("/admin");
+  after(() => autoPushYears(...years));
+  return { ok: true };
+}
+
+// ---- payments ----------------------------------------------------------------
+
+export type PaymentInput = {
+  receiptId?: number;
+  openingDebtId?: number;
+  date: string;
+  amount: number;
+  method: string;
+  note?: string;
+};
+
+export async function addPayment(input: PaymentInput): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const date = String(input.date ?? "");
+  const amount = Number(input.amount);
+  const method = PAYMENT_METHODS.includes(input.method as (typeof PAYMENT_METHODS)[number]) ? input.method : "Lainnya";
+  const note = String(input.note ?? "").trim().slice(0, 200);
+
+  let target: { receiptId?: number; openingDebtId?: number };
+  let debt: number, paid: number, earliest: string | null, ownYear: number;
+  if (input.receiptId) {
+    const r = await prisma.salesReceipt.findUnique({
+      where: { id: Number(input.receiptId) },
+      include: { payments: { select: { amount: true } }, report: { select: { periodYear: true } } },
+    });
+    if (!r) return { ok: false, error: "Nota sudah tidak ada. Muat ulang halaman." };
+    target = { receiptId: r.id };
+    debt = r.debt;
+    paid = paidSum(r.payments);
+    earliest = iso(r.date);
+    ownYear = r.report.periodYear;
+  } else if (input.openingDebtId) {
+    const o = await prisma.salesOpeningDebt.findUnique({
+      where: { id: Number(input.openingDebtId) },
+      include: { payments: { select: { amount: true } } },
+    });
+    if (!o) return { ok: false, error: "Saldo awal sudah tidak ada. Muat ulang halaman." };
+    target = { openingDebtId: o.id };
+    debt = o.amount;
+    paid = paidSum(o.payments);
+    earliest = iso(o.date);
+    ownYear = o.year;
+  } else {
+    return { ok: false, error: "Pilih nota yang dibayar." };
+  }
+
+  const error = checkPayment({ amount, date }, Math.max(0, debt - paid), earliest, maxEntryDate());
+  if (error) return { ok: false, error };
+
+  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note } });
+  return done(ownYear, Number(date.slice(0, 4)));
+}
+
+export async function deletePayment(id: number): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const p = await prisma.salesPayment.findUnique({
+    where: { id: Number(id) },
+    include: { receipt: { select: { report: { select: { periodYear: true } } } }, openingDebt: { select: { year: true } } },
+  });
+  if (!p) return { ok: false, error: "Pembayaran sudah tidak ada." };
+  await prisma.salesPayment.delete({ where: { id: p.id } });
+  return done(p.receipt?.report.periodYear ?? p.openingDebt?.year ?? p.date.getUTCFullYear(), p.date.getUTCFullYear());
+}
+
+// ---- opening balances ----------------------------------------------------------
+
+export type OpeningDebtInput = {
+  id?: number;
+  year: number;
+  customer: string;
+  date?: string; // original receipt date, optional
+  amount: number;
+  note?: string;
+};
+
+export async function saveOpeningDebt(input: OpeningDebtInput): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const year = Number(input.year);
+  if (!isValidYearMonth(year, 1)) return { ok: false, error: "Tahun tidak valid." };
+  const customerId = await customerIdFor(String(input.customer ?? ""));
+  if (!customerId) return { ok: false, error: "Isi nama toko." };
+  const amount = Number(input.amount);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 10_000_000_000) return { ok: false, error: "Nominal harus angka bulat lebih dari 0." };
+  const date = String(input.date ?? "").trim();
+  if (date && !isIsoDate(date)) return { ok: false, error: "Tanggal nota tidak valid." };
+  // It is owed when the year starts, so the receipt is from before that.
+  if (date && date >= `${year}-01-01`) return { ok: false, error: `Tanggal nota harus sebelum 1 Januari ${year}.` };
+  const note = String(input.note ?? "").trim().slice(0, 200);
+  const data = { year, customerId, amount, date: date ? asDate(date) : null, note };
+
+  if (input.id) {
+    const existing = await prisma.salesOpeningDebt.findUnique({
+      where: { id: Number(input.id) },
+      include: { payments: { select: { amount: true } } },
+    });
+    if (!existing) return { ok: false, error: "Saldo awal sudah tidak ada." };
+    const paid = paidSum(existing.payments);
+    if (amount < paid) return { ok: false, error: `Sudah dibayar ${paid.toLocaleString("id-ID")}; nominal tidak boleh kurang dari itu.` };
+    await prisma.salesOpeningDebt.update({ where: { id: existing.id }, data });
+    return done(year, existing.year);
+  }
+  await prisma.salesOpeningDebt.create({ data });
+  return done(year);
+}
+
+export async function deleteOpeningDebt(id: number): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const o = await prisma.salesOpeningDebt.findUnique({ where: { id: Number(id) }, include: { payments: { select: { date: true } } } });
+  if (!o) return { ok: false, error: "Saldo awal sudah tidak ada." };
+  await prisma.salesOpeningDebt.delete({ where: { id: o.id } }); // payments cascade
+  return done(o.year, ...o.payments.map((p) => p.date.getUTCFullYear()));
+}
+
+// ---- shop list -------------------------------------------------------------
+
+// Years whose book shows the shop (its receipts and opening balances).
+async function shopYears(customerId: number): Promise<number[]> {
+  const [reports, openings] = await Promise.all([
+    prisma.salesReport.findMany({ where: { receipts: { some: { customerId } } }, select: { periodYear: true }, distinct: ["periodYear"] }),
+    prisma.salesOpeningDebt.findMany({ where: { customerId }, select: { year: true }, distinct: ["year"] }),
+  ]);
+  return [...reports.map((r) => r.periodYear), ...openings.map((o) => o.year)];
+}
+
+export type CustomerInput = { id?: number; name: string; contact?: string; note?: string };
+
+export async function saveCustomer(input: CustomerInput): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const name = cleanCustomerName(String(input.name ?? ""));
+  if (!name) return { ok: false, error: "Isi nama toko." };
+  const key = customerKey(name);
+  const contact = String(input.contact ?? "").trim().slice(0, 200);
+  const note = String(input.note ?? "").trim().slice(0, 300);
+  const clash = await prisma.salesCustomer.findUnique({ where: { key }, select: { id: true } });
+  if (clash && clash.id !== Number(input.id)) {
+    return { ok: false, error: `Toko "${name}" sudah ada di daftar. Pakai "Gabungkan" kalau keduanya toko yang sama.` };
+  }
+
+  if (input.id) {
+    const id = Number(input.id);
+    const existing = await prisma.salesCustomer.findUnique({ where: { id } });
+    if (!existing) return { ok: false, error: "Toko sudah tidak ada." };
+    // A rename also updates the name written on its receipts.
+    await prisma.$transaction([
+      prisma.salesCustomer.update({ where: { id }, data: { name, key, contact, note } }),
+      prisma.salesReceipt.updateMany({ where: { customerId: id }, data: { customer: name } }),
+    ]);
+    return done(...(existing.name !== name ? await shopYears(id) : []));
+  }
+  await prisma.salesCustomer.create({ data: { name, key, contact, note } });
+  return done();
+}
+
+// Two entries for the same shop (typo, old name): move everything to one.
+export async function mergeCustomer(sourceId: number, targetId: number): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  if (Number(sourceId) === Number(targetId)) return { ok: false, error: "Pilih toko lain sebagai tujuan." };
+  const [source, target] = await Promise.all([
+    prisma.salesCustomer.findUnique({ where: { id: Number(sourceId) } }),
+    prisma.salesCustomer.findUnique({ where: { id: Number(targetId) } }),
+  ]);
+  if (!source || !target) return { ok: false, error: "Toko sudah tidak ada. Muat ulang halaman." };
+  const years = await shopYears(source.id);
+  await prisma.$transaction([
+    prisma.salesReceipt.updateMany({ where: { customerId: source.id }, data: { customerId: target.id, customer: target.name } }),
+    prisma.salesOpeningDebt.updateMany({ where: { customerId: source.id }, data: { customerId: target.id } }),
+    prisma.salesCustomer.delete({ where: { id: source.id } }),
+  ]);
+  return done(...years);
+}
+
+export async function deleteCustomer(id: number): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const c = await prisma.salesCustomer.findUnique({
+    where: { id: Number(id) },
+    include: { _count: { select: { receipts: true, openingDebts: true } } },
+  });
+  if (!c) return { ok: false, error: "Toko sudah tidak ada." };
+  if (c._count.receipts || c._count.openingDebts) {
+    return { ok: false, error: "Toko ini sudah punya nota atau saldo awal. Gabungkan ke toko lain kalau ingin menghapusnya." };
+  }
+  await prisma.salesCustomer.delete({ where: { id: c.id } });
+  return done();
+}

@@ -9,16 +9,19 @@ import {
   asDate,
   ensureMonthReport,
   monthReports,
+  nextReceiptCode,
   refreshReport,
   replaceMonth,
   SHEETS_FILENAME,
 } from "@/lib/sales-entries";
+import { cleanCustomerName, customerIdFor } from "@/lib/sales-customers";
+import { paidSum } from "@/lib/sales-ledger";
 import { isDateInMonth, isValidYearMonth, maxEntryDate } from "@/lib/sales-month";
 import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
 import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { getSheets, isSheetsConfigured, parseSpreadsheetId, SheetsError } from "@/lib/google-sheets";
-import { autoPushMonth, pullMonth, pushMonth } from "@/lib/sales-sheet-sync";
+import { autoPushYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
 
 export type ReceiptState = { ok: boolean; error?: string };
 
@@ -35,13 +38,15 @@ export type ReceiptInput = {
   month: number;
   date: string; // YYYY-MM-DD
   customer: string; // "Nama Toko"
+  note?: string; // "Keterangan"
+  debt?: number; // "Piutang awal": left unpaid at the sale, 0..receipt total
   lines: ReceiptLineInput[];
 };
 
 const MAX_LINES = 50;
 
 function revalidate() {
-  revalidatePath("/admin/sales");
+  revalidatePath("/admin/sales", "layout");
   revalidatePath("/admin/reports", "layout");
   revalidatePath("/admin");
   revalidatePath("/admin/analytics");
@@ -55,7 +60,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   if (!isDateInMonth(String(input.date), ym)) return { ok: false, error: "Tanggal harus di bulan yang dipilih." };
   const latest = maxEntryDate();
   if (latest && String(input.date) > latest) return { ok: false, error: "Tanggal tidak boleh melewati hari ini." };
-  const customer = String(input.customer ?? "").trim().slice(0, 100);
+  const customer = cleanCustomerName(String(input.customer ?? ""));
 
   const lines = Array.isArray(input.lines) ? input.lines : [];
   if (lines.length === 0) return { ok: false, error: "Isi minimal satu baris penjualan." };
@@ -82,18 +87,32 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   }
 
   const date = asDate(String(input.date));
+  const note = String(input.note ?? "").trim().slice(0, 200);
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  const debt = Number(input.debt ?? 0);
+  if (!Number.isInteger(debt) || debt < 0) return { ok: false, error: "Piutang tidak valid." };
+  if (debt > total) return { ok: false, error: "Piutang tidak boleh lebih dari total nota." };
+  const customerId = await customerIdFor(customer);
 
   if (input.id) {
     const existing = await prisma.salesReceipt.findUnique({
       where: { id: Number(input.id) },
-      include: { report: true },
+      include: { report: true, payments: { select: { amount: true } } },
     });
     if (!existing || existing.report.periodYear !== ym.year || existing.report.periodMonth !== ym.month) {
       return { ok: false, error: "Nota tidak ditemukan. Muat ulang halaman." };
     }
+    const paid = paidSum(existing.payments);
+    if (debt < paid) {
+      return {
+        ok: false,
+        error: `Sudah ada pembayaran piutang ${paid.toLocaleString("id-ID")} untuk nota ini. Piutang awal tidak boleh kurang dari itu; hapus pembayarannya dulu kalau salah catat.`,
+      };
+    }
+    const code = existing.code || (await nextReceiptCode(ym));
     // Replace the receipt's lines in one go.
     await prisma.$transaction([
-      prisma.salesReceipt.update({ where: { id: existing.id }, data: { date, customer } }),
+      prisma.salesReceipt.update({ where: { id: existing.id }, data: { code, date, customer, customerId, note, debt } }),
       prisma.salesRecord.deleteMany({ where: { receiptId: existing.id } }),
       prisma.salesRecord.createMany({
         data: rows.map((r) => ({ ...r, reportId: existing.reportId, receiptId: existing.id })),
@@ -102,28 +121,39 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
     await refreshReport(existing.reportId);
   } else {
     const reportId = await ensureMonthReport(ym);
+    const code = await nextReceiptCode(ym);
     await prisma.salesReceipt.create({
-      data: { reportId, date, customer, records: { create: rows.map((r) => ({ ...r, reportId })) } },
+      data: { reportId, code, date, customer, customerId, note, debt, records: { create: rows.map((r) => ({ ...r, reportId })) } },
     });
     await refreshReport(reportId);
   }
 
   revalidate();
-  after(() => autoPushMonth(ym)); // keep the month's Google Sheets tab in step
+  // Keep the Google Sheets book in step (the year's piutang list shows older
+  // years' receipts too, so later linked years are refreshed as well).
+  after(() => autoPushYears(ym.year, ...laterYears(ym.year)));
   return { ok: true };
+}
+
+// Years after `year` up to the current one: their "Piutang" tab lists
+// receipts from earlier years that are still owed.
+function laterYears(year: number): number[] {
+  const now = new Date().getUTCFullYear() + 1;
+  return Array.from({ length: Math.max(0, Math.min(now, year + 5) - year) }, (_, i) => year + 1 + i);
 }
 
 export async function deleteReceipt(id: number): Promise<ReceiptState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
   const receipt = await prisma.salesReceipt.findUnique({
     where: { id: Number(id) },
-    include: { report: { select: { periodYear: true, periodMonth: true } } },
+    include: { report: { select: { periodYear: true } }, payments: { select: { date: true } } },
   });
   if (!receipt) return { ok: false, error: "Nota sudah tidak ada." };
-  await prisma.salesReceipt.delete({ where: { id: receipt.id } }); // lines cascade
+  await prisma.salesReceipt.delete({ where: { id: receipt.id } }); // lines and payments cascade
   await refreshReport(receipt.reportId);
   revalidate();
-  after(() => autoPushMonth({ year: receipt.report.periodYear, month: receipt.report.periodMonth }));
+  const year = receipt.report.periodYear;
+  after(() => autoPushYears(year, ...laterYears(year), ...receipt.payments.map((p) => p.date.getUTCFullYear())));
   return { ok: true };
 }
 
@@ -136,7 +166,7 @@ export type SheetState = {
   // Pull found data in the web for this month; nothing was changed yet.
   conflict?: { web: MonthTotals; sheet: MonthTotals };
 };
-type MonthTotals = { amount: number; qty: number; receipts: number };
+type MonthTotals = { amount: number; qty: number; receipts: number; payments?: number };
 
 const sheetError = (e: unknown): SheetState => {
   if (e instanceof SheetsError) return { ok: false, error: e.message };
@@ -174,14 +204,13 @@ export async function unlinkSpreadsheet(year: number): Promise<SheetState> {
   return { ok: true };
 }
 
-export async function pushToSheet(year: number, month: number): Promise<SheetState> {
+export async function pushToSheet(year: number): Promise<SheetState> {
   if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
-  const ym = { year: Number(year), month: Number(month) };
-  if (!isValidYearMonth(ym.year, ym.month)) return { ok: false, error: "Periode tidak valid." };
+  if (!isValidYearMonth(Number(year), 1)) return { ok: false, error: "Tahun tidak valid." };
   try {
-    const { tab, receipts } = await pushMonth(ym);
+    const { receipts } = await pushYear(Number(year));
     revalidatePath("/admin/sales");
-    return { ok: true, message: `Tab "${tab}" diperbarui (${receipts} nota).` };
+    return { ok: true, message: `Google Sheets ${year} diperbarui (${receipts} nota).` };
   } catch (e) {
     return sheetError(e);
   }
@@ -196,7 +225,11 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
     const parsed = await pullMonth(ym);
     const existing = await monthReports(ym);
     if (existing.length && !replace) {
-      const receipts = await prisma.salesReceipt.count({ where: { reportId: { in: existing.map((r) => r.id) } } });
+      const ids = existing.map((r) => r.id);
+      const [receipts, payments] = await Promise.all([
+        prisma.salesReceipt.count({ where: { reportId: { in: ids } } }),
+        prisma.salesPayment.count({ where: { receipt: { reportId: { in: ids } } } }),
+      ]);
       return {
         ok: false,
         conflict: {
@@ -204,6 +237,7 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
             amount: existing.reduce((s, r) => s + r.totalAmount, 0),
             qty: existing.reduce((s, r) => s + r.totalQty, 0),
             receipts,
+            payments,
           },
           sheet: {
             amount: parsed.aggregates.totalAmount,
@@ -220,7 +254,7 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
       ...r,
       date: r.date && isDateInMonth(r.date, ym) ? r.date : null,
     }));
-    await replaceMonth(ym, {
+    const { droppedPayments } = await replaceMonth(ym, {
       filename: SHEETS_FILENAME,
       records: parsed.records,
       receipts,
@@ -228,12 +262,14 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
       aiSummary: templateInsight(parsed.aggregates, monthLabel(ym.month, ym.year)),
     });
     revalidate();
+    after(() => autoPushYears(ym.year));
     const skipped = parsed.skippedRowNumbers.length;
     return {
       ok: true,
       message:
         `${parsed.receipts.length} nota diambil dari tab "${parsed.tab}".` +
-        (skipped ? ` ${skipped} baris dilewati (baris ${parsed.skippedRowNumbers.slice(0, 10).join(", ")}).` : ""),
+        (skipped ? ` ${skipped} baris dilewati (baris ${parsed.skippedRowNumbers.slice(0, 10).join(", ")}).` : "") +
+        (droppedPayments ? ` ${droppedPayments} pembayaran piutang ikut terhapus karena ID notanya tidak ada lagi.` : ""),
     };
   } catch (e) {
     return sheetError(e);
