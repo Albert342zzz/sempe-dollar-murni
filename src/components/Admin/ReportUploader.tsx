@@ -22,6 +22,8 @@ export default function ReportUploader() {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [conflict, setConflict] = useState<UploadState["conflict"] | null>(null);
+  // Saved, but piutang payments were deleted: say so before leaving the page.
+  const [done, setDone] = useState<{ reportId: number; dropped: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function submit(mode?: "replace") {
@@ -44,6 +46,10 @@ export default function ReportUploader() {
         return;
       }
       setConflict(null);
+      if (res.droppedPayments && res.reportId) {
+        setDone({ reportId: res.reportId, dropped: res.droppedPayments });
+        return;
+      }
       router.push(`/admin/reports/${res.reportId}`);
     });
   }
@@ -51,7 +57,10 @@ export default function ReportUploader() {
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setDone(null);
+          setOpen(true);
+        }}
         className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
       >
         <FiUploadCloud /> Unggah Laporan
@@ -119,13 +128,36 @@ export default function ReportUploader() {
           )}
           {error && <p className="mt-3 text-sm text-terracotta">{error}</p>}
 
-          {conflict ? (
+          {done ? (
+            <div className="mt-4 rounded-xl border border-terracotta/30 bg-terracotta/5 p-4 text-sm text-ink">
+              <p className="font-medium">Laporan tersimpan.</p>
+              <p className="mt-1 text-ink/70">
+                {done.dropped} pembayaran piutang ikut terhapus karena ID Nota-nya tidak ada di file ini. Catat ulang
+                pembayarannya di menu Piutang kalau masih diperlukan.
+              </p>
+              <div className="mt-4 flex justify-end">
+                <button
+                  onClick={() => router.push(`/admin/reports/${done.reportId}`)}
+                  className="rounded-lg bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown"
+                >
+                  Lihat laporan
+                </button>
+              </div>
+            </div>
+          ) : conflict ? (
             <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-4 text-sm text-ink">
               <p className="font-medium">{conflict.label} sudah punya data penjualan.</p>
               <p className="mt-1 text-ink/70">
                 Tersimpan {formatRupiah(conflict.totalAmount)} dari {conflict.totalQty} pcs
                 (sumber: {conflict.sources.join(", ")}). Mau diganti dengan isi file ini?
               </p>
+              {conflict.payments > 0 && (
+                <p className={`mt-2 ${conflict.droppedPayments > 0 ? "font-medium text-terracotta" : "text-ink/70"}`}>
+                  {conflict.droppedPayments > 0
+                    ? `${conflict.droppedPayments} dari ${conflict.payments} pembayaran piutang di bulan ini akan ikut terhapus, karena ID Nota-nya tidak ada di file ini.`
+                    : `${conflict.payments} pembayaran piutang di bulan ini tetap tersimpan, karena ID Nota-nya cocok dengan file ini.`}
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button
                   onClick={() => {

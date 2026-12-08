@@ -10,6 +10,7 @@ import {
   ensureMonthReport,
   monthReports,
   nextReceiptCode,
+  previewReplace,
   refreshReport,
   replaceMonth,
   SHEETS_FILENAME,
@@ -166,7 +167,9 @@ export type SheetState = {
   // Pull found data in the web for this month; nothing was changed yet.
   conflict?: { web: MonthTotals; sheet: MonthTotals };
 };
-type MonthTotals = { amount: number; qty: number; receipts: number; payments?: number };
+// `payments`: piutang payments recorded in the month; `droppedPayments` of them
+// would be deleted by replacing it (see previewReplace).
+type MonthTotals = { amount: number; qty: number; receipts: number; payments?: number; droppedPayments?: number };
 
 const sheetError = (e: unknown): SheetState => {
   if (e instanceof SheetsError) return { ok: false, error: e.message };
@@ -226,9 +229,9 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
     const existing = await monthReports(ym);
     if (existing.length && !replace) {
       const ids = existing.map((r) => r.id);
-      const [receipts, payments] = await Promise.all([
+      const [receipts, { payments, droppedPayments }] = await Promise.all([
         prisma.salesReceipt.count({ where: { reportId: { in: ids } } }),
-        prisma.salesPayment.count({ where: { receipt: { reportId: { in: ids } } } }),
+        previewReplace(ym, parsed),
       ]);
       return {
         ok: false,
@@ -238,6 +241,7 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
             qty: existing.reduce((s, r) => s + r.totalQty, 0),
             receipts,
             payments,
+            droppedPayments,
           },
           sheet: {
             amount: parsed.aggregates.totalAmount,

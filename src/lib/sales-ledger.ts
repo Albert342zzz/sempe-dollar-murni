@@ -71,5 +71,52 @@ export function nextReceiptSeq(codes: string[], year: number, month: number): nu
   return max + 1;
 }
 
+// IDs for a month's receipts when its data is replaced (Excel upload or
+// Sheets import). An ID from the file is kept when it belongs to the month and
+// isn't repeated; the rest get the next free number. `fromFile` marks the kept
+// ones: only those may take over payments recorded earlier.
+export function planReceiptCodes(
+  fileCodes: (string | undefined)[],
+  year: number,
+  month: number
+): { code: string; fromFile: boolean }[] {
+  const prefix = receiptCode(year, month, 0).slice(0, 8);
+  const seen = new Set<string>();
+  const kept = fileCodes.map((raw) => {
+    const c = (raw ?? "").trim();
+    if (!c.startsWith(prefix) || seen.has(c)) return "";
+    seen.add(c);
+    return c;
+  });
+  const used = kept.filter(Boolean);
+  return kept.map((c) => {
+    if (c) return { code: c, fromFile: true };
+    const code = receiptCode(year, month, nextReceiptSeq(used, year, month));
+    used.push(code);
+    return { code, fromFile: false };
+  });
+}
+
+// Which earlier payments survive a replace: each moves to the new receipt with
+// the same ID, but only when that ID came from the file (the web's own book)
+// and only up to what that receipt owes. Generated IDs never match, so a
+// payment can't land on another shop's receipt that happens to get its old
+// number. Returns the new receipt's index per payment, or null when dropped.
+export function carryPayments(
+  payments: { code: string; amount: number }[],
+  receipts: { code: string; fromFile: boolean; debt: number }[]
+): (number | null)[] {
+  const left = new Map<string, { index: number; left: number }>();
+  receipts.forEach((r, index) => {
+    if (r.fromFile) left.set(r.code, { index, left: r.debt });
+  });
+  return payments.map((p) => {
+    const target = p.code ? left.get(p.code) : undefined;
+    if (!target || p.amount > target.left) return null;
+    target.left -= p.amount;
+    return target.index;
+  });
+}
+
 // Opening balances get their own IDs so they can't clash with receipts.
 export const openingCode = (id: number) => `SA-${id}`;

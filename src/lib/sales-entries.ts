@@ -7,7 +7,7 @@ import { aggregate, type ParsedRecord, type ParsedReceipt } from "@/lib/sales-pa
 import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
 import type { YearMonth } from "@/lib/sales-month";
-import { nextReceiptSeq, receiptCode } from "@/lib/sales-ledger";
+import { carryPayments, nextReceiptSeq, planReceiptCodes, receiptCode } from "@/lib/sales-ledger";
 import { cleanCustomerName, customerIdsFor, customerKey } from "@/lib/sales-customers";
 
 export const WEB_FILENAME = "Input web";
@@ -79,48 +79,69 @@ export async function refreshReport(reportId: number): Promise<void> {
   });
 }
 
+type NewMonthData = { records: ParsedRecord[]; receipts: ParsedReceipt[] };
+
+// ID Nota and piutang awal for each incoming receipt. Piutang is capped at the
+// receipt total, since a receipt can't owe more than it costs.
+function planReceipts(ym: YearMonth, input: NewMonthData) {
+  const totals: number[] = [];
+  for (const r of input.records) {
+    if (r.receipt !== undefined) totals[r.receipt] = (totals[r.receipt] ?? 0) + r.amount;
+  }
+  const codes = planReceiptCodes(input.receipts.map((r) => r.code), ym.year, ym.month);
+  return input.receipts.map((r, i) => ({
+    ...codes[i],
+    debt: Math.min(Math.max(0, Math.round(r.debt ?? 0)), totals[i] ?? 0),
+  }));
+}
+
+const paymentsOfMonth = (ym: YearMonth) => ({
+  receipt: { report: { periodYear: ym.year, periodMonth: ym.month } },
+});
+
+// Before replacing a month: how many payments are recorded in it, and how many
+// of them would be lost because the new data has no receipt with the same ID
+// Nota (see carryPayments). Shown to the admin before they choose "replace".
+export async function previewReplace(
+  ym: YearMonth,
+  input: NewMonthData
+): Promise<{ payments: number; droppedPayments: number }> {
+  const old = await prisma.salesPayment.findMany({
+    where: paymentsOfMonth(ym),
+    select: { amount: true, receipt: { select: { code: true } } },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
+  });
+  const targets = carryPayments(
+    old.map((p) => ({ code: p.receipt?.code ?? "", amount: p.amount })),
+    planReceipts(ym, input)
+  );
+  return { payments: old.length, droppedPayments: targets.filter((t) => t === null).length };
+}
+
 // Replace everything stored for a month with a new set of receipts and records
 // (Excel upload or Sheets import after the admin chose "replace").
-// Payments recorded in the web stay with their receipt when the new data has
-// the same ID Nota (re-importing the web's own sheet); others are dropped with
-// their receipt, and the count is returned so the admin can be told.
+// A payment recorded in the web stays when the new data has a receipt with the
+// same ID Nota taken from the file (re-importing the web's own book); others
+// are dropped with their receipt, and the count is returned so the admin can
+// be told.
 export async function replaceMonth(
   ym: YearMonth,
-  input: {
+  input: NewMonthData & {
     filename: string;
-    records: ParsedRecord[];
-    receipts: ParsedReceipt[];
     skippedRowNums: number[];
     aiSummary: string;
   }
 ): Promise<{ reportId: number; droppedPayments: number }> {
   const a = aggregate(input.records, input.skippedRowNums.length);
-  // A receipt can't owe more than it costs.
-  const receiptTotals: number[] = [];
-  for (const r of input.records) {
-    if (r.receipt !== undefined) receiptTotals[r.receipt] = (receiptTotals[r.receipt] ?? 0) + r.amount;
-  }
-  // Every receipt gets an ID: the one from the file when it fits the month
-  // and isn't repeated, else the next free number.
-  const prefix = receiptCode(ym.year, ym.month, 0).slice(0, 8);
-  const seen = new Set<string>();
-  const fileCodes = input.receipts.map((r) => {
-    const c = (r.code ?? "").trim();
-    if (!c.startsWith(prefix) || seen.has(c)) return "";
-    seen.add(c);
-    return c;
-  });
-  const codes: string[] = [];
-  for (const c of fileCodes) {
-    codes.push(c || receiptCode(ym.year, ym.month, nextReceiptSeq([...fileCodes, ...codes], ym.year, ym.month)));
-  }
+  const plan = planReceipts(ym, input);
   const customerIds = await customerIdsFor(input.receipts.map((r) => r.customer));
 
   return prisma.$transaction(
     async (tx) => {
       const oldPayments = await tx.salesPayment.findMany({
-        where: { receipt: { report: { periodYear: ym.year, periodMonth: ym.month } } },
+        where: paymentsOfMonth(ym),
         select: { date: true, amount: true, method: true, note: true, createdAt: true, receipt: { select: { code: true } } },
+        orderBy: [{ date: "asc" }, { id: "asc" }],
       });
       await tx.salesReport.deleteMany({ where: { periodYear: ym.year, periodMonth: ym.month } });
       const report = await tx.salesReport.create({
@@ -141,24 +162,25 @@ export async function replaceMonth(
             data: input.receipts.map((r, i) => ({
               reportId: report.id,
               date: r.date ? asDate(r.date) : null,
-              code: codes[i],
+              code: plan[i].code,
               customer: cleanCustomerName(r.customer),
               customerId: customerIds.get(customerKey(r.customer)) ?? null,
               note: (r.note ?? "").slice(0, 200),
-              debt: Math.min(Math.max(0, Math.round(r.debt ?? 0)), receiptTotals[i] ?? 0),
+              debt: plan[i].debt,
             })),
-            select: { id: true, code: true, debt: true },
+            select: { id: true },
           })
         : [];
-      // Re-attach payments to the receipt with the same ID, up to what it owes.
-      const byCode = new Map(created.map((c) => [c.code, { id: c.id, left: c.debt }]));
-      const kept = [];
-      for (const p of oldPayments) {
-        const target = byCode.get(p.receipt?.code ?? "");
-        if (!target || p.amount > target.left) continue;
-        target.left -= p.amount;
-        kept.push({ receiptId: target.id, date: p.date, amount: p.amount, method: p.method, note: p.note, createdAt: p.createdAt });
-      }
+      // Re-attach payments to the receipt with the same ID from the file.
+      const targets = carryPayments(
+        oldPayments.map((p) => ({ code: p.receipt?.code ?? "", amount: p.amount })),
+        plan
+      );
+      const kept = oldPayments.flatMap((p, i) => {
+        const target = targets[i];
+        if (target === null) return [];
+        return [{ receiptId: created[target].id, date: p.date, amount: p.amount, method: p.method, note: p.note, createdAt: p.createdAt }];
+      });
       if (kept.length) await tx.salesPayment.createMany({ data: kept });
       await tx.salesRecord.createMany({
         data: input.records.map((r) => ({

@@ -197,7 +197,14 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
             {!!conflict.web.payments && (
               <>
                 {" "}
-                {conflict.web.payments} pembayaran piutang tetap tersimpan selama ID notanya sama; yang tidak cocok ikut terhapus.
+                {conflict.web.droppedPayments ? (
+                  <b className="text-terracotta">
+                    {conflict.web.droppedPayments} dari {conflict.web.payments} pembayaran piutang akan ikut terhapus, karena
+                    ID Nota-nya tidak ada di tab ini.
+                  </b>
+                ) : (
+                  <>{conflict.web.payments} pembayaran piutang tetap tersimpan, karena ID Nota-nya cocok.</>
+                )}
               </>
             )}
           </p>
