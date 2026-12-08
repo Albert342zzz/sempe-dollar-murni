@@ -186,6 +186,39 @@ describe("receipts (nota)", () => {
     expect(r.receipts.map((x) => x.date)).toEqual(["2026-12-05", "2026-12-06"]);
     expect(r.records.map((x) => x.receipt)).toEqual([0, 0, 1]);
   });
+
+  it("reads Keterangan and Piutang per receipt (matrix layout)", () => {
+    const r = parseSalesWorkbook(
+      workbook([
+        ["No.", "Tanggal", "Nama Toko", "Rasa", "Harga Satuan", "Quantity", "", "Jumlah", "Total", "Keterangan", "Piutang"],
+        ["", "", "", "", "", "TK", "DK"],
+        [1, 3, "toko a", "kj", 10000, 2, 0, 20000, "", "titip", 15000],
+        ["", "", "", "w", 20000, 0, 1, 20000, 40000, "", 5000],
+        [2, 5, "toko b", "p", 10000, 1, 0, 10000, 10000, "", ""],
+      ]),
+      { year: 2026, month: 12 }
+    );
+    expect(r.receipts).toEqual([
+      { date: "2026-12-03", customer: "toko a", note: "titip", debt: 20000 },
+      { date: "2026-12-05", customer: "toko b", note: "", debt: 0 },
+    ]);
+  });
+});
+
+describe("Keterangan/Piutang in the long layout", () => {
+  it("reads them per receipt; sheets without them leave them out", () => {
+    const grid = [
+      ["No.", "Tanggal", "Nama Toko", "Rasa", "Ukuran", "Jumlah", "Harga Satuan", "Catatan", "Belum dibayar"],
+      [1, "4", "Toko A", "kj", "DK", 3, 20000, "lunas sebagian", 30000],
+      ["", "", "", "w", "TK", 1, 10000, "", ""],
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid), "Maret");
+    const buf = new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })).buffer;
+    const r = parseSalesWorkbook(buf, { year: 2027, month: 3 });
+    expect(r.receipts).toEqual([{ date: "2027-03-04", customer: "Toko A", note: "lunas sebagian", debt: 30000 }]);
+    expect(r.records).toHaveLength(2);
+  });
 });
 
 describe("pickSheet", () => {

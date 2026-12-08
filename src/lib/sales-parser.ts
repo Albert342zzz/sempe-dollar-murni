@@ -23,6 +23,8 @@ const PRICE_RE = /(harga|satuan|hrg|price)/i;
 const DATE_RE = /\b(tanggal|tgl|date)\b/i;
 const NO_RE = /^\s*no\.?\s*$/i;
 const CUSTOMER_RE = /(nama\s*toko|toko|pelanggan|pembeli|konsumen|customer)/i;
+const NOTE_RE = /^\s*(keterangan|catatan|ket\.?|notes?)\s*$/i;
+const DEBT_RE = /(piutang|hutang|utang|belum\s*(di)?bayar|kurang\s*bayar)/i;
 
 export type ParsedRecord = {
   flavor: string;
@@ -37,6 +39,9 @@ export type ParsedRecord = {
 export type ParsedReceipt = {
   date: string | null; // YYYY-MM-DD
   customer: string;
+  note?: string; // "Keterangan", when the file has that column
+  debt?: number; // "Piutang" (unpaid amount), when the file has that column
+  code?: string; // "ID Nota", in the web's own yearly book
 };
 
 // The month a file belongs to; lets a bare day number ("5") become a full date.
@@ -151,6 +156,8 @@ type Layout = {
   dateCol: number; // -1 when the file has no date column
   noCol: number; // "No." (receipt number), -1 if absent
   customerCol: number; // "Nama Toko", -1 if absent
+  noteCol: number; // "Keterangan", -1 if absent
+  debtCol: number; // "Piutang", -1 if absent
   sizeCols: { col: number; label: string }[]; // wide layout: one column per size
   long?: { sizeCol: number; qtyCol: number }; // long layout: "Ukuran" + "Jumlah" columns
 };
@@ -176,6 +183,8 @@ function detectLongLayout(rows: unknown[][]): Layout | null {
       dateCol: find(DATE_RE),
       noCol: find(NO_RE),
       customerCol: find(CUSTOMER_RE),
+      noteCol: find(NOTE_RE),
+      debtCol: find(DEBT_RE),
       sizeCols: [],
       long: { sizeCol, qtyCol },
     };
@@ -217,6 +226,8 @@ function detectLayout(rows: unknown[][]): Layout | null {
   let dateCol = -1;
   let noCol = -1;
   let customerCol = -1;
+  let noteCol = -1;
+  let debtCol = -1;
   for (const r of [sizeHeaderRow - 1, sizeHeaderRow]) {
     if (r < 0) continue;
     (rows[r] ?? []).forEach((cell, c) => {
@@ -226,11 +237,13 @@ function detectLayout(rows: unknown[][]): Layout | null {
       if (dateCol === -1 && DATE_RE.test(t)) dateCol = c;
       if (noCol === -1 && NO_RE.test(t)) noCol = c;
       if (customerCol === -1 && CUSTOMER_RE.test(t)) customerCol = c;
+      if (noteCol === -1 && NOTE_RE.test(t)) noteCol = c;
+      if (debtCol === -1 && DEBT_RE.test(t)) debtCol = c;
     });
   }
 
   if (flavorCol === -1 || sizeCols.length === 0) return null;
-  return { sizeHeaderRow, flavorCol, priceCol, dateCol, noCol, customerCol, sizeCols };
+  return { sizeHeaderRow, flavorCol, priceCol, dateCol, noCol, customerCol, noteCol, debtCol, sizeCols };
 }
 
 const MONTH_TAB = [
@@ -278,7 +291,7 @@ export function parseSalesRows(rows: unknown[][], period?: Period): ParseResult 
     );
   }
 
-  const { sizeHeaderRow, flavorCol, priceCol, dateCol, noCol, customerCol, sizeCols, long } = layout;
+  const { sizeHeaderRow, flavorCol, priceCol, dateCol, noCol, customerCol, noteCol, debtCol, sizeCols, long } = layout;
 
   // The (size, qty) pairs a row holds: one per filled size column (wide), or
   // the row's "Ukuran" + "Jumlah" cells (long).
@@ -320,7 +333,20 @@ export function parseSalesRows(rows: unknown[][], period?: Period): ParseResult 
           ? filled(row[noCol])
           : (dateCol !== -1 && filled(row[dateCol])) || (customerCol !== -1 && filled(row[customerCol]));
       if (starts || (current === -1 && !pending)) {
-        pending = { date: lastDate, customer: customerCol !== -1 ? cellText(row[customerCol]) : "" };
+        pending = {
+          date: lastDate,
+          customer: customerCol !== -1 ? cellText(row[customerCol]) : "",
+          ...(noteCol !== -1 && { note: "" }),
+          ...(debtCol !== -1 && { debt: 0 }),
+        };
+      }
+
+      // Keterangan / Piutang may sit on any row of the receipt (the old sheet
+      // puts them next to the receipt total, on its last row).
+      const target = pending ?? receipts[current];
+      if (target) {
+        if (noteCol !== -1 && !target.note && filled(row[noteCol])) target.note = cellText(row[noteCol]).slice(0, 200);
+        if (debtCol !== -1) target.debt = (target.debt ?? 0) + toNumber(row[debtCol]);
       }
     }
 
