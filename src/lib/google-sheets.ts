@@ -74,13 +74,19 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type SheetProps = { sheetId: number; title: string; index: number };
+export type SheetInfo = SheetProps & { protections: string[] }; // descriptions of its protected ranges
 
-export async function getSheets(spreadsheetId: string): Promise<{ title: string; sheets: SheetProps[] }> {
+export async function getSheets(spreadsheetId: string): Promise<{ title: string; sheets: SheetInfo[] }> {
   const data = await call<{
     properties: { title: string };
-    sheets: { properties: SheetProps }[];
-  }>(`${encodeURIComponent(spreadsheetId)}?fields=properties.title,sheets.properties(sheetId,title,index)`);
-  return { title: data.properties.title, sheets: data.sheets.map((s) => s.properties) };
+    sheets: { properties: SheetProps; protectedRanges?: { description?: string }[] }[];
+  }>(
+    `${encodeURIComponent(spreadsheetId)}?fields=properties.title,sheets(properties(sheetId,title,index),protectedRanges(description))`
+  );
+  return {
+    title: data.properties.title,
+    sheets: data.sheets.map((s) => ({ ...s.properties, protections: (s.protectedRanges ?? []).map((p) => p.description ?? "") })),
+  };
 }
 
 export type BatchReply = { replies?: { addSheet?: { properties: SheetProps } }[] };

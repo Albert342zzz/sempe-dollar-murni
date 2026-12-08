@@ -1,24 +1,26 @@
-// Two-way sync between a month's sales in the web and its tab in the year's
-// Google Sheets file. The web is the main record: "push" rewrites the month tab
-// (and the summary) from the database; "pull" reads the tab back so edits made
-// in Sheets can replace the month in the web.
+// Sync between the web and the year's Google Sheets book. The web is the main
+// record: "push" rebuilds every tab of the book from the database (it runs by
+// itself after each change). "Pull" reads one month back, meant for importing
+// sales that were typed into a sheet, not for day-to-day editing.
 
 import { prisma } from "@/lib/prisma";
 import { batchUpdate, getSheets, getTabValues, isSheetsConfigured, SheetsError } from "@/lib/google-sheets";
 import { parseSalesRows, type ParseResult } from "@/lib/sales-parser";
-import { monthReports } from "@/lib/sales-entries";
+import { isBook, parseBookRows } from "@/lib/sales-book-reader";
+import { asDate } from "@/lib/sales-entries";
+import { todayWib } from "@/lib/materials";
+import { MONTH_NAMES } from "@/lib/months";
+import { customerKey } from "@/lib/sales-customers";
+import { openingCode, paidOffOn, paidSum } from "@/lib/sales-ledger";
 import type { YearMonth } from "@/lib/sales-month";
 import {
+  bookTabs,
   ensureTabsRequests,
-  monthRows,
-  monthTab,
-  MONTH_WIDTHS,
-  summaryRows,
-  SUMMARY_TAB,
-  SUMMARY_WIDTHS,
+  TAB,
   writeTabRequests,
-  YEAR_TABS,
-  type SheetReceipt,
+  type BookCustomer,
+  type BookDebt,
+  type YearBook,
 } from "@/lib/sales-sheet-layout";
 
 async function spreadsheetFor(year: number): Promise<string> {
@@ -27,36 +29,7 @@ async function spreadsheetFor(year: number): Promise<string> {
   return link.spreadsheetId;
 }
 
-// The month's receipts in sheet order (by date, then entry order). Lines from
-// older uploads without receipts are grouped into one final "Tanpa nota" block.
-async function monthReceipts(ym: YearMonth): Promise<SheetReceipt[]> {
-  const reportIds = (await monthReports(ym)).map((r) => r.id);
-  if (reportIds.length === 0) return [];
-  const [receipts, loose] = await Promise.all([
-    prisma.salesReceipt.findMany({
-      where: { reportId: { in: reportIds } },
-      include: { records: { orderBy: { id: "asc" } } },
-      orderBy: [{ date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
-    }),
-    prisma.salesRecord.findMany({
-      where: { reportId: { in: reportIds }, receiptId: null },
-      orderBy: { id: "asc" },
-    }),
-  ]);
-  const line = (r: { flavor: string; size: string; qty: number; unitPrice: number }) => ({
-    flavor: r.flavor,
-    size: r.size,
-    qty: r.qty,
-    unitPrice: r.unitPrice,
-  });
-  const out: SheetReceipt[] = receipts.map((r) => ({
-    date: r.date ? r.date.toISOString().slice(0, 10) : null,
-    customer: r.customer,
-    lines: r.records.map(line),
-  }));
-  if (loose.length) out.push({ date: null, customer: "Tanpa nota", lines: loose.map(line) });
-  return out;
-}
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 const stampFormat = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium",
@@ -64,83 +37,213 @@ const stampFormat = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-// Write the month tab and refresh the summary. Missing tabs are created first,
-// so the first push builds the whole yearly file.
-export async function pushMonth(ym: YearMonth): Promise<{ tab: string; receipts: number }> {
-  const spreadsheetId = await spreadsheetFor(ym.year);
-  const [{ sheets }, receipts, flavors] = await Promise.all([
-    getSheets(spreadsheetId),
-    monthReceipts(ym),
+// Everything the book shows for a year, read from the database.
+export async function buildYearBook(year: number): Promise<YearBook> {
+  const today = todayWib();
+  const [receipts, loose, payments, openings, owing, flavors] = await Promise.all([
+    prisma.salesReceipt.findMany({
+      where: { report: { periodYear: year } },
+      include: {
+        records: { orderBy: { id: "asc" } },
+        payments: { select: { date: true, amount: true } },
+        report: { select: { periodMonth: true } },
+        customerRef: { select: { id: true, name: true } },
+      },
+      orderBy: [{ report: { periodMonth: "asc" } }, { date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+    }),
+    prisma.salesRecord.findMany({
+      where: { report: { periodYear: year }, receiptId: null },
+      include: { report: { select: { periodMonth: true } } },
+      orderBy: [{ report: { periodMonth: "asc" } }, { id: "asc" }],
+    }),
+    prisma.salesPayment.findMany({
+      where: { date: { gte: asDate(`${year}-01-01`), lte: asDate(`${year}-12-31`) } },
+      include: {
+        receipt: { select: { code: true, customer: true } },
+        openingDebt: { select: { id: true, customer: { select: { name: true } } } },
+      },
+      orderBy: [{ date: "asc" }, { id: "asc" }],
+    }),
+    prisma.salesOpeningDebt.findMany({
+      where: { year: { lte: year } },
+      include: { customer: { select: { id: true, name: true } }, payments: { select: { amount: true } } },
+      orderBy: { id: "asc" },
+    }),
+    // Receipts of this year and earlier that were left (partly) unpaid.
+    prisma.salesReceipt.findMany({
+      where: { debt: { gt: 0 }, report: { periodYear: { lte: year } } },
+      include: { payments: { select: { amount: true } }, customerRef: { select: { id: true, name: true } } },
+      orderBy: { id: "asc" },
+    }),
     prisma.flavor.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
   ]);
 
-  const flavorNames = flavors.map((f) => f.name);
-  for (const r of receipts) for (const l of r.lines) if (!flavorNames.includes(l.flavor)) flavorNames.push(l.flavor);
+  const debts: (BookDebt & { key: string })[] = [
+    ...owing
+      .filter((r) => r.debt > paidSum(r.payments))
+      .map((r) => ({
+        key: r.customerRef ? `c${r.customerRef.id}` : `n${customerKey(r.customer)}`,
+        code: r.code,
+        date: iso(r.date),
+        customer: r.customerRef?.name ?? r.customer,
+        source: "Nota" as const,
+        debt: r.debt,
+        paid: paidSum(r.payments),
+        note: r.note,
+      })),
+    ...openings
+      .filter((o) => o.amount > paidSum(o.payments))
+      .map((o) => ({
+        key: `c${o.customer.id}`,
+        code: openingCode(o.id),
+        date: iso(o.date),
+        customer: o.customer.name,
+        source: "Saldo awal" as const,
+        debt: o.amount,
+        paid: paidSum(o.payments),
+        note: o.note,
+      })),
+  ];
 
-  const stamp = `${stampFormat.format(new Date())} WIB`;
-  const tab = monthTab(ym.month);
-  const { requests, ids, created } = ensureTabsRequests(sheets);
-
-  // New, untouched month tabs get the empty layout so the file looks complete.
-  for (const t of YEAR_TABS) {
-    if (t.title === SUMMARY_TAB || t.title === tab || !created.has(t.title)) continue;
-    const month = YEAR_TABS.indexOf(t);
-    requests.push(...writeTabRequests(ids.get(t.title)!, monthRows(ym.year, month, [], stamp), MONTH_WIDTHS));
+  // Per shop: this year's sales plus what it still owes.
+  const shops = new Map<string, BookCustomer>();
+  const shop = (key: string, name: string) => {
+    let c = shops.get(key);
+    if (!c) shops.set(key, (c = { name, receipts: 0, qty: 0, amount: 0, remaining: 0, lastDate: null }));
+    return c;
+  };
+  for (const r of receipts) {
+    if (!r.customer && !r.customerRef) continue;
+    const c = shop(r.customerRef ? `c${r.customerRef.id}` : `n${customerKey(r.customer)}`, r.customerRef?.name ?? r.customer);
+    c.receipts += 1;
+    for (const l of r.records) {
+      c.qty += l.qty;
+      c.amount += l.amount;
+    }
+    const d = iso(r.date);
+    if (d && (!c.lastDate || d > c.lastDate)) c.lastDate = d;
   }
-  requests.push(...writeTabRequests(ids.get(tab)!, monthRows(ym.year, ym.month, receipts, stamp), MONTH_WIDTHS));
-  requests.push(...writeTabRequests(ids.get(SUMMARY_TAB)!, summaryRows(ym.year, flavorNames), SUMMARY_WIDTHS));
+  for (const d of debts) shop(d.key, d.customer).remaining += d.debt - d.paid;
 
-  await batchUpdate(spreadsheetId, requests);
-  await prisma.salesSpreadsheet.update({ where: { year: ym.year }, data: { lastPushedAt: new Date(), lastPushError: null } });
-  return { tab, receipts: receipts.length };
+  const flavorNames = flavors.map((f) => f.name);
+  for (const r of receipts) for (const l of r.records) if (!flavorNames.includes(l.flavor)) flavorNames.push(l.flavor);
+
+  return {
+    year,
+    receipts: receipts.map((r) => {
+      const date = iso(r.date);
+      const paid = r.payments.map((p) => ({ date: iso(p.date)!, amount: p.amount }));
+      return {
+        code: r.code,
+        date,
+        month: r.report.periodMonth,
+        customer: r.customerRef?.name ?? r.customer,
+        note: r.note,
+        debt: r.debt,
+        paid: paidSum(paid),
+        paidOffOn: paidOffOn(r.debt, paid, date),
+        lines: r.records.map((l) => ({ flavor: l.flavor, size: l.size, qty: l.qty, unitPrice: l.unitPrice })),
+      };
+    }),
+    looseLines: loose.map((l) => ({ month: l.report.periodMonth, flavor: l.flavor, size: l.size, qty: l.qty, unitPrice: l.unitPrice })),
+    payments: payments.map((p) => ({
+      date: iso(p.date)!,
+      code: p.receipt?.code ?? (p.openingDebt ? openingCode(p.openingDebt.id) : ""),
+      customer: p.receipt?.customer ?? p.openingDebt?.customer.name ?? "",
+      amount: p.amount,
+      method: p.method,
+      note: p.note,
+    })),
+    debts: debts.map((d) => ({
+      code: d.code,
+      date: d.date,
+      customer: d.customer,
+      source: d.source,
+      debt: d.debt,
+      paid: d.paid,
+      note: d.note,
+    })),
+    customers: [...shops.values()].sort((a, b) => b.amount - a.amount || b.remaining - a.remaining || a.name.localeCompare(b.name)),
+    openingTotal: openings.filter((o) => o.year === year).reduce((s, o) => s + o.amount, 0),
+    flavors: flavorNames,
+    today,
+    stamp: `${stampFormat.format(new Date())} WIB`,
+  };
 }
 
-// Read the month tab back into receipts and records.
+// Rebuild the whole book. Missing tabs are created, so the first push sets up
+// a new file; month tabs from the old monthly layout are removed.
+export async function pushYear(year: number): Promise<{ receipts: number }> {
+  const spreadsheetId = await spreadsheetFor(year);
+  const [{ sheets }, book] = await Promise.all([getSheets(spreadsheetId), buildYearBook(year)]);
+  const { requests, ids } = ensureTabsRequests(sheets);
+  for (const [title, content] of bookTabs(book)) requests.push(...writeTabRequests(ids.get(title)!, content));
+  await batchUpdate(spreadsheetId, requests);
+  await prisma.salesSpreadsheet.update({ where: { year }, data: { lastPushedAt: new Date(), lastPushError: null } });
+  return { receipts: book.receipts.length };
+}
+
+// Read one month back: from the book's "Rincian" tab, or from a month tab
+// in a sheet that still uses the old monthly layout.
 export async function pullMonth(ym: YearMonth): Promise<ParseResult & { tab: string }> {
   const spreadsheetId = await spreadsheetFor(ym.year);
-  const tab = monthTab(ym.month);
-  const { sheets } = await getSheets(spreadsheetId);
-  if (!sheets.some((s) => s.title === tab)) {
-    throw new SheetsError(`Tab "${tab}" belum ada di Google Sheets. Kirim bulan ini dulu supaya tabnya dibuat.`);
-  }
-  const rows = await getTabValues(spreadsheetId, tab);
+  const titles = (await getSheets(spreadsheetId)).sheets.map((s) => s.title);
   let parsed: ParseResult;
+  let tab: string;
   try {
-    parsed = parseSalesRows(rows, ym);
+    if (isBook(titles)) {
+      tab = TAB.lines;
+      const [lines, receipts] = await Promise.all([
+        getTabValues(spreadsheetId, TAB.lines),
+        titles.includes(TAB.receipts) ? getTabValues(spreadsheetId, TAB.receipts) : Promise.resolve(null),
+      ]);
+      parsed = parseBookRows(lines, receipts, ym);
+    } else {
+      tab = MONTH_NAMES[ym.month - 1];
+      if (!titles.includes(tab)) {
+        throw new SheetsError(`Tab "${TAB.lines}" atau "${tab}" tidak ada di Google Sheets.`);
+      }
+      parsed = parseSalesRows(await getTabValues(spreadsheetId, tab), ym);
+    }
   } catch (e) {
+    if (e instanceof SheetsError) throw e;
     throw new SheetsError(e instanceof Error ? e.message : "Isi tab tidak bisa dibaca.");
   }
-  if (parsed.records.length === 0) throw new SheetsError(`Tab "${tab}" belum berisi penjualan.`);
+  if (parsed.records.length === 0) {
+    throw new SheetsError(`Belum ada penjualan ${MONTH_NAMES[ym.month - 1]} di tab "${tab}".`);
+  }
   return { ...parsed, tab };
 }
 
-// Pushes per month run one after another, so two quick saves can't finish out
+// Pushes per year run one after another, so two quick saves can't finish out
 // of order and leave the older version in the sheet.
-const queue = new Map<string, Promise<void>>();
+const queue = new Map<number, Promise<void>>();
 
-// Automatic push after the month's sales changed (receipt saved/edited/deleted,
-// Excel upload). Does nothing when Sheets isn't set up or the year has no file.
-// Never throws: a failure is stored so the admin sees it on the sales page.
-export function autoPushMonth(ym: YearMonth): Promise<void> {
-  const key = `${ym.year}-${ym.month}`;
-  const run = (queue.get(key) ?? Promise.resolve()).then(async () => {
+function autoPushYear(year: number): Promise<void> {
+  const run = (queue.get(year) ?? Promise.resolve()).then(async () => {
     if (!isSheetsConfigured()) return;
-    const linked = await prisma.salesSpreadsheet.findUnique({ where: { year: ym.year }, select: { year: true } });
+    const linked = await prisma.salesSpreadsheet.findUnique({ where: { year }, select: { year: true } });
     if (!linked) return;
     try {
-      await pushMonth(ym);
+      await pushYear(year);
     } catch (e) {
       console.error("Automatic Google Sheets push failed", e);
       const message = e instanceof SheetsError ? e.message : "Gagal terhubung ke Google Sheets.";
-      await prisma.salesSpreadsheet
-        .update({ where: { year: ym.year }, data: { lastPushError: message.slice(0, 300) } })
-        .catch(() => {});
+      await prisma.salesSpreadsheet.update({ where: { year }, data: { lastPushError: message.slice(0, 300) } }).catch(() => {});
     }
   });
   const settled = run.catch(() => {});
-  queue.set(key, settled);
+  queue.set(year, settled);
   void settled.then(() => {
-    if (queue.get(key) === settled) queue.delete(key);
+    if (queue.get(year) === settled) queue.delete(year);
   });
   return settled;
+}
+
+// Automatic push after sales or payments changed. A payment touches both the
+// receipt's year and the payment's year, so callers pass every year involved.
+// Does nothing when Sheets isn't set up or a year has no file; never throws
+// (a failure is stored and shown on the sales page).
+export async function autoPushYears(...years: number[]): Promise<void> {
+  await Promise.all([...new Set(years.filter(Number.isInteger))].map(autoPushYear));
 }

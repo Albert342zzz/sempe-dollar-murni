@@ -104,9 +104,9 @@ model UserInvite {
 // Sales report for one period (month/year), uploaded as Excel by admin.
 // Figures are calculated deterministically by code (not AI); aiSummary is narrative only.
 model SalesReport {
-  id             Int           @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   filename       String
-  uploadedAt     DateTime      @default(now())
+  uploadedAt     DateTime       @default(now())
   periodMonth    Int // 1-12, selected by admin on upload
   periodYear     Int
   totalAmount    Int // total sales (IDR)
@@ -123,8 +123,8 @@ model SalesReport {
 
 // One sales row: flavor + size + quantity.
 model SalesRecord {
-  id        Int         @id @default(autoincrement())
-  report    SalesReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  id        Int           @id @default(autoincrement())
+  report    SalesReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
   reportId  Int
   flavor    String // flavor label (e.g. "Keju") or raw code if unrecognized
   size      String // size label (e.g. "350gr")
@@ -141,15 +141,70 @@ model SalesRecord {
 // One "nota": a sale to one customer on one day, with one or more lines
 // (SalesRecord). Numbered 1..n per month by date at display/export time.
 model SalesReceipt {
-  id        Int           @id @default(autoincrement())
-  report    SalesReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  reportId  Int
-  date      DateTime?     @db.Date // null when the source sheet had no date
-  customer  String        @default("") // "Nama Toko"
-  createdAt DateTime      @default(now())
-  records   SalesRecord[]
+  id          Int            @id @default(autoincrement())
+  report      SalesReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  reportId    Int
+  date        DateTime?      @db.Date // null when the source sheet had no date
+  code        String         @default("") // "ID Nota", e.g. "2027-01-003"; kept once given
+  customer    String         @default("") // "Nama Toko" as written on the receipt
+  customerRef SalesCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId  Int? // the shop in the customer list (null: no name)
+  note        String         @default("") // "Keterangan"
+  debt        Int            @default(0) // "Piutang awal": left unpaid at the sale; payments pay it off
+  createdAt   DateTime       @default(now())
+  records     SalesRecord[]
+  payments    SalesPayment[]
 
   @@index([reportId, date])
+  @@index([customerId])
+}
+
+// The shop list ("Daftar toko"), so one shop is one customer in reports even
+// when its name was typed differently.
+model SalesCustomer {
+  id           Int                @id @default(autoincrement())
+  name         String
+  key          String             @unique // lowercased, single-spaced name
+  contact      String             @default("") // phone / address
+  note         String             @default("")
+  createdAt    DateTime           @default(now())
+  receipts     SalesReceipt[]
+  openingDebts SalesOpeningDebt[]
+}
+
+// "Saldo awal piutang": money a shop still owed when a book year started, for
+// receipts that aren't in the web (e.g. from the old 2026 sheet).
+model SalesOpeningDebt {
+  id         Int            @id @default(autoincrement())
+  year       Int // the book year it is carried into
+  customer   SalesCustomer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId Int
+  date       DateTime?      @db.Date // date of the original receipt, if known
+  amount     Int
+  note       String         @default("")
+  createdAt  DateTime       @default(now())
+  payments   SalesPayment[]
+
+  @@index([year])
+}
+
+// A payment towards a receipt's (or an opening balance's) unpaid amount.
+// Exactly one of receiptId / openingDebtId is set (checked in the database).
+model SalesPayment {
+  id            Int               @id @default(autoincrement())
+  receipt       SalesReceipt?     @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receiptId     Int?
+  openingDebt   SalesOpeningDebt? @relation(fields: [openingDebtId], references: [id], onDelete: Cascade)
+  openingDebtId Int?
+  date          DateTime          @db.Date
+  amount        Int
+  method        String            @default("") // "Tunai", "Transfer", ...
+  note          String            @default("")
+  createdAt     DateTime          @default(now())
+
+  @@index([receiptId])
+  @@index([openingDebtId])
+  @@index([date])
 }
 
 // The Google Sheets file that holds a year's sales (one file per year, shared

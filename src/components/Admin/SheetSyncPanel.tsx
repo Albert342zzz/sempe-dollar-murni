@@ -51,8 +51,8 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
   }
 
   function push() {
-    if (!confirm(`Isi tab "${monthName}" di Google Sheets akan diganti dengan data ${monthName} ${year} dari web. Lanjutkan?`)) return;
-    run("push", () => pushToSheet(year, month));
+    if (!confirm(`Semua tab Google Sheets ${year} akan ditulis ulang dari data di web. Lanjutkan?`)) return;
+    run("push", () => pushToSheet(year));
   }
 
   function copyEmail() {
@@ -102,7 +102,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
                   </button>
                 </span>
               </li>
-              <li>Tempel link spreadsheet-nya di bawah. Web akan membuat tab Ringkasan dan tab tiap bulan.</li>
+              <li>Tempel link spreadsheet-nya di bawah. Web akan mengisi tab Ringkasan, Nota, Rincian, Pembayaran, Piutang dan Toko.</li>
             </ol>
             <form
               className="mt-4 flex flex-col gap-2 sm:flex-row"
@@ -165,7 +165,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           <button type="button" onClick={push} disabled={pending} className={`${smallButton} flex-1 justify-center sm:flex-none`}>
-            {icon("push", <FiUploadCloud />)} Kirim<span className="hidden sm:inline">{monthName}</span>
+            {icon("push", <FiUploadCloud />)} Kirim ulang
           </button>
           <button
             type="button"
@@ -173,26 +173,40 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
             disabled={pending}
             className={`${smallButton} flex-1 justify-center sm:flex-none`}
           >
-            {icon("pull", <FiDownloadCloud />)} Ambil<span className="hidden sm:inline">{monthName}</span>
+            {icon("pull", <FiDownloadCloud />)} Impor<span className="hidden sm:inline">{monthName}</span>
           </button>
         </div>
       </div>
 
       <p className="mt-3 text-xs text-ink/50">
-        Setiap nota disimpan, diubah, atau dihapus, tab bulannya otomatis ikut diperbarui. Kalau kamu mengedit langsung
-        di Google Sheets, klik <b>Ambil</b> dulu sebelum mencatat nota baru supaya editannya tidak tertimpa.
+        Web adalah buku induknya: setiap nota, pembayaran, atau saldo awal berubah, seluruh file otomatis diperbarui.
+        Tab di Google Sheets hanya salinan dan akan menampilkan peringatan kalau diedit. <b>Impor</b> hanya untuk
+        memasukkan penjualan yang terlanjur dicatat langsung di Sheets.
       </p>
 
       {sheet.lastPushError && (
         <p className="mt-3 rounded-lg border border-terracotta/30 bg-terracotta/5 px-3 py-2 text-sm text-terracotta">
-          Pengiriman otomatis terakhir gagal: {sheet.lastPushError} Klik <b>Kirim</b> untuk mencoba lagi.
+          Pengiriman otomatis terakhir gagal: {sheet.lastPushError} Klik <b>Kirim ulang</b> untuk mencoba lagi.
         </p>
       )}
 
       {conflict && (
         <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-brown">
           <p>
-            {monthName} {year} sudah punya data di web. Ganti dengan isi tab &quot;{monthName}&quot; dari Google Sheets?
+            {monthName} {year} sudah punya data di web. Ganti dengan penjualan {monthName} dari Google Sheets?
+            {!!conflict.web.payments && (
+              <>
+                {" "}
+                {conflict.web.droppedPayments ? (
+                  <b className="text-terracotta">
+                    {conflict.web.droppedPayments} dari {conflict.web.payments} pembayaran piutang akan ikut terhapus, karena
+                    ID Nota-nya tidak ada di tab ini.
+                  </b>
+                ) : (
+                  <>{conflict.web.payments} pembayaran piutang tetap tersimpan, karena ID Nota-nya cocok.</>
+                )}
+              </>
+            )}
           </p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
             {[

@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
-import { parseSalesWorkbook, aggregate } from "@/lib/sales-parser";
+import { aggregate } from "@/lib/sales-parser";
+import { parseSalesFile } from "@/lib/sales-book-reader";
 import { buildInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
-import { monthReports, replaceMonth } from "@/lib/sales-entries";
-import { autoPushMonth } from "@/lib/sales-sheet-sync";
+import { monthReports, previewReplace, replaceMonth } from "@/lib/sales-entries";
+import { autoPushYears } from "@/lib/sales-sheet-sync";
 
 export type UploadState = {
   ok: boolean;
@@ -16,7 +17,17 @@ export type UploadState = {
   reportId?: number;
   // Set when the month already has sales: nothing was saved, the admin must
   // choose to replace (resubmit with mode=replace) or keep the old data.
-  conflict?: { label: string; totalAmount: number; totalQty: number; sources: string[] };
+  // `payments` are the piutang payments recorded in the month; the
+  // `droppedPayments` of them would be deleted by replacing it.
+  conflict?: {
+    label: string;
+    totalAmount: number;
+    totalQty: number;
+    sources: string[];
+    payments: number;
+    droppedPayments: number;
+  };
+  droppedPayments?: number; // after a replace: payments deleted with it
 };
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -48,7 +59,7 @@ export async function uploadReport(formData: FormData): Promise<UploadState> {
   let parsed;
   try {
     const buffer = await file.arrayBuffer();
-    parsed = parseSalesWorkbook(buffer, { year, month });
+    parsed = parseSalesFile(buffer, { year, month });
   } catch (err) {
     return {
       ok: false,
@@ -66,6 +77,7 @@ export async function uploadReport(formData: FormData): Promise<UploadState> {
 
   const existing = await monthReports({ year, month });
   if (existing.length > 0 && !replace) {
+    const { payments, droppedPayments } = await previewReplace({ year, month }, { records, receipts });
     return {
       ok: false,
       conflict: {
@@ -73,20 +85,22 @@ export async function uploadReport(formData: FormData): Promise<UploadState> {
         totalAmount: existing.reduce((s, r) => s + r.totalAmount, 0),
         totalQty: existing.reduce((s, r) => s + r.totalQty, 0),
         sources: existing.map((r) => r.filename),
+        payments,
+        droppedPayments,
       },
     };
   }
 
   const summary = await buildInsight(a, monthLabel(month, year));
-  const reportId = await replaceMonth(
+  const { reportId, droppedPayments } = await replaceMonth(
     { year, month },
     { filename: file.name, records, receipts, skippedRowNums: skippedRowNumbers, aiSummary: summary }
   );
 
   revalidatePath("/admin/reports");
   revalidatePath("/admin/sales");
-  after(() => autoPushMonth({ year, month }));
-  return { ok: true, reportId };
+  after(() => autoPushYears(year));
+  return { ok: true, reportId, droppedPayments };
 }
 
 // Records are deleted via cascade (Prisma relation).
@@ -95,7 +109,7 @@ export async function deleteReport(id: number): Promise<UploadState> {
   const report = await prisma.salesReport.delete({ where: { id } });
   revalidatePath("/admin/reports");
   revalidatePath("/admin/sales");
-  after(() => autoPushMonth({ year: report.periodYear, month: report.periodMonth }));
+  after(() => autoPushYears(report.periodYear));
   return { ok: true };
 }
 
