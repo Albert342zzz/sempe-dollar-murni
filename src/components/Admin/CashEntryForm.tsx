@@ -18,6 +18,7 @@ import {
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 import { inputClass, primaryButton, secondaryButton } from "./MaterialForms";
+import { AccountSelect, useAccounts } from "./AccountPicker";
 
 export type StockMaterial = { id: number; name: string; unit: string };
 
@@ -61,6 +62,8 @@ export default function CashEntryForm({
   const [amountTyped, setAmountTyped] = useState(!!entry);
   const [note, setNote] = useState(entry?.note ?? "");
   const [toStock, setToStock] = useState(true);
+  const [accountId, setAccountId] = useState<number | null>(entry?.accountId ?? null);
+  const manyAccounts = useAccounts().length > 1;
 
   const category = categories.find((c) => c.id === categoryId);
   const isMaterialCategory = category?.key === MATERIAL_KEY;
@@ -135,6 +138,7 @@ export default function CashEntryForm({
               brand: "",
               supplier: "",
               note: note.trim(),
+              accountId,
             })
           : await saveExpense({
               id: entry?.id,
@@ -145,6 +149,7 @@ export default function CashEntryForm({
               unitPrice: p === null ? null : Math.round(p),
               amount: Math.round(total),
               note,
+              accountId,
             });
         if (!res.ok) {
           setError(res.error ?? "Gagal menyimpan.");
@@ -259,7 +264,8 @@ export default function CashEntryForm({
                 : "Total yang dibayar"}
           </span>
         </label>
-        <label className="col-span-2 sm:col-span-8">
+        {manyAccounts && <AccountSelect label="Dibayar dari" value={accountId} onChange={setAccountId} className="col-span-2 sm:col-span-3" />}
+        <label className={`col-span-2 ${manyAccounts ? "sm:col-span-5" : "sm:col-span-8"}`}>
           <span className={labelClass}>Catatan</span>
           <input
             maxLength={200}

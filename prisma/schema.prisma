@@ -12,26 +12,30 @@ datasource db {
 
 // Rasa Sempe (id memakai slug, mis. "original", "keju")
 model Flavor {
-  id          String        @id
-  name        String
-  description String
-  accent      String
-  image       String
-  createdAt   DateTime      @default(now())
-  orderItems  OrderItem[]
-  prices      FlavorPrice[]
-  recipe      Recipe?
-  productions Production[]
+  id             String            @id
+  name           String
+  description    String
+  accent         String
+  image          String
+  createdAt      DateTime          @default(now())
+  orderItems     OrderItem[]
+  prices         FlavorPrice[]
+  recipe         Recipe?
+  productions    Production[]
+  stock          ProductMovement[]
+  customerPrices CustomerPrice[]
 }
 
 // Ukuran kemasan. `price` dipakai sebagai harga default/awal saat
 // membuat harga per rasa. Harga sebenarnya ada di FlavorPrice.
 model Size {
-  id        Int             @id @default(autoincrement())
-  label     String          @unique // "250gr", "500gr", "1kg"
-  price     Int
-  prices    FlavorPrice[]
-  packaging PackagingItem[]
+  id             Int               @id @default(autoincrement())
+  label          String            @unique // "250gr", "500gr", "1kg"
+  price          Int
+  prices         FlavorPrice[]
+  packaging      PackagingItem[]
+  stock          ProductMovement[]
+  customerPrices CustomerPrice[]
 }
 
 // Harga per kombinasi rasa + ukuran (dalam Rupiah).
@@ -171,6 +175,7 @@ model SalesCustomer {
   createdAt    DateTime           @default(now())
   receipts     SalesReceipt[]
   openingDebts SalesOpeningDebt[]
+  prices       CustomerPrice[]
 }
 
 // "Saldo awal piutang": money a shop still owed when a book year started, for
@@ -201,6 +206,8 @@ model SalesPayment {
   amount        Int
   method        String            @default("") // "Tunai", "Transfer", ...
   note          String            @default("")
+  account       CashAccount?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId     Int? // where the money went; null: the default account
   createdAt     DateTime          @default(now())
 
   @@index([receiptId])
@@ -301,6 +308,8 @@ model MaterialMovement {
   // Set on PAKAI rows made by a production batch; they change with it.
   production   Production?          @relation(fields: [productionId], references: [id], onDelete: Cascade)
   productionId Int?
+  account      CashAccount?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId    Int? // BELI: paid from; null: the default account
   createdAt    DateTime             @default(now())
 
   @@index([materialId, date])
@@ -406,8 +415,135 @@ model Expense {
   unitPrice  Int?
   amount     Int
   note       String          @default("")
+  account    CashAccount?    @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId  Int? // paid from; null: the default account
+  ref        String?         @unique // made by the app, e.g. "UPAH:2027-01-05" from attendance
   createdAt  DateTime        @default(now())
 
   @@index([date])
   @@index([categoryId])
+}
+
+// ---- Finished goods ("stok barang jadi") ------------------------------------
+// Packed products come in (MASUK), get damaged (RUSAK) or are counted (OPNAME,
+// the stock at the start of that day). Sales are not stored here: they are
+// read from the sales receipts, so a sale is recorded once.
+enum ProductMovementType {
+  MASUK
+  RUSAK
+  OPNAME
+}
+
+model ProductMovement {
+  id        Int                 @id @default(autoincrement())
+  date      DateTime            @db.Date
+  flavor    Flavor              @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId  String
+  size      Size                @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId    Int
+  type      ProductMovementType
+  qty       Int // >= 0; OPNAME: the counted stock
+  note      String              @default("")
+  createdAt DateTime            @default(now())
+
+  @@index([flavorId, sizeId, date])
+}
+
+// ---- Cash & bank -------------------------------------------------------------
+// Money lives in accounts (cash box, bank, e-wallet). A balance is the opening
+// balance plus everything dated on or after the opening date: sales paid at
+// the sale and piutang payments in, cash book spending and stock purchases
+// out, and manual entries (other income, transfers, adjustments).
+enum CashAccountKind {
+  KAS
+  BANK
+  EWALLET
+  LAINNYA
+}
+
+model CashAccount {
+  id             Int                @id @default(autoincrement())
+  name           String
+  kind           CashAccountKind    @default(KAS)
+  openingBalance Int                @default(0)
+  openingDate    DateTime           @db.Date
+  isDefault      Boolean            @default(false) // gets entries without an account
+  archived       Boolean            @default(false)
+  sortOrder      Int                @default(0)
+  note           String             @default("")
+  createdAt      DateTime           @default(now())
+  transactions   CashTransaction[]  @relation("account")
+  transfersIn    CashTransaction[]  @relation("toAccount")
+  expenses       Expense[]
+  payments       SalesPayment[]
+  purchases      MaterialMovement[]
+}
+
+enum CashTransactionType {
+  MASUK
+  KELUAR
+  TRANSFER
+}
+
+model CashTransaction {
+  id          Int                 @id @default(autoincrement())
+  date        DateTime            @db.Date
+  type        CashTransactionType
+  account     CashAccount         @relation("account", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId   Int
+  toAccount   CashAccount?        @relation("toAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+  toAccountId Int? // TRANSFER only
+  amount      Int
+  label       String              @default("") // "Pemasukan lain", "Penyesuaian saldo", ...
+  note        String              @default("")
+  createdAt   DateTime            @default(now())
+
+  @@index([accountId, date])
+  @@index([toAccountId, date])
+}
+
+// ---- Employees & attendance --------------------------------------------------
+model Employee {
+  id         Int          @id @default(autoincrement())
+  name       String
+  dailyWage  Int          @default(0)
+  active     Boolean      @default(true)
+  sortOrder  Int          @default(0)
+  note       String       @default("")
+  createdAt  DateTime     @default(now())
+  attendance Attendance[]
+}
+
+enum AttendanceStatus {
+  HADIR
+  SETENGAH
+  IJIN
+  SAKIT
+  ALPHA
+  LIBUR
+}
+
+model Attendance {
+  id         Int              @id @default(autoincrement())
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId Int
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+// ---- Special prices per shop ("harga khusus") --------------------------------
+model CustomerPrice {
+  id         Int           @id @default(autoincrement())
+  customer   SalesCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId Int
+  flavor     Flavor        @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId   String
+  size       Size          @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId     Int
+  price      Int
+
+  @@unique([customerId, flavorId, sizeId])
 }

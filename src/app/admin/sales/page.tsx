@@ -2,11 +2,14 @@ import { prisma } from "@/lib/prisma";
 import { SIZE_CODES } from "@/lib/sales-codes";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth, isDateInMonth, isFutureMonth, isValidYearMonth } from "@/lib/sales-month";
 import { monthReports } from "@/lib/sales-entries";
+import { customerKey } from "@/lib/sales-customers";
 import SalesEntryManager, { type Receipt, type ReceiptLine } from "@/components/Admin/SalesEntryManager";
 import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
 import SalesTabs from "@/components/Admin/SalesTabs";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
+import { AccountsProvider } from "@/components/Admin/AccountPicker";
+import { accountOptions } from "@/lib/accounts-data";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +26,17 @@ export default async function SalesEntryPage({
   const ym = !ALLOW_FUTURE_ENTRY && isFutureMonth(requested) ? currentYearMonth() : requested;
   const initialDate = params.d && isDateInMonth(params.d, ym) ? params.d : undefined;
 
-  const [flavors, sizes, prices, reports, customers, sheet] = await Promise.all([
+  const [accounts, flavors, sizes, prices, reports, customers, sheet] = await Promise.all([
+    accountOptions(),
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
     monthReports(ym),
-    prisma.salesCustomer.findMany({ select: { name: true }, orderBy: { name: "asc" }, take: 1000 }),
+    prisma.salesCustomer.findMany({
+      select: { name: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
+      orderBy: { name: "asc" },
+      take: 1000,
+    }),
     prisma.salesSpreadsheet.findUnique({ where: { year: ym.year } }),
   ]);
 
@@ -82,6 +90,12 @@ export default async function SalesEntryPage({
 
   const priceMap: Record<string, number> = {};
   for (const p of prices) priceMap[`${p.flavorId}|${p.size.label}`] = p.price;
+  // Shop-specific prices ("Harga khusus"), keyed by the normalised shop name.
+  const customerPrices: Record<string, Record<string, number>> = {};
+  for (const c of customers) {
+    if (!c.prices.length) continue;
+    customerPrices[customerKey(c.name)] = Object.fromEntries(c.prices.map((p) => [`${p.flavorId}|${p.size.label}`, p.price]));
+  }
 
   // Catalog sizes first, then packagings that are only sold (e.g. "FBM").
   const sizeLabels = sizes.map((s) => s.label);
@@ -97,6 +111,7 @@ export default async function SalesEntryPage({
       </div>
       <SalesTabs />
 
+      <AccountsProvider accounts={accounts}>
       <SalesEntryManager
         key={`${ym.year}-${ym.month}`}
         year={ym.year}
@@ -107,6 +122,7 @@ export default async function SalesEntryPage({
         sizes={sizeLabels}
         prices={priceMap}
         customers={customers.map((c) => c.name)}
+        customerPrices={customerPrices}
         reportId={reports[0]?.id ?? null}
         extraReports={Math.max(0, reports.length - 1)}
         autoSync={!!sheet && isSheetsConfigured()}
@@ -131,6 +147,7 @@ export default async function SalesEntryPage({
           />
         }
       />
+      </AccountsProvider>
     </div>
   );
 }

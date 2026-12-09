@@ -59,6 +59,7 @@ type Props = {
   sizes: string[];
   prices: Record<string, number>; // "flavorId|size" -> price
   customers: string[];
+  customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price
   reportId: number | null;
   extraReports: number;
   sheetPanel?: ReactNode; // Google Sheets sync, rendered under the totals
@@ -85,7 +86,8 @@ const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount
 let nextKey = 1;
 
 export default function SalesEntryManager(props: Props) {
-  const { year, month, receipts, looseLines, flavors, sizes, prices, customers, reportId, extraReports, sheetPanel, autoSync, initialDate } = props;
+  const { year, month, receipts, looseLines, flavors, sizes, prices, customers, customerPrices, reportId, extraReports, sheetPanel, autoSync, initialDate } =
+    props;
   const ym = { year, month };
   const router = useRouter();
   // The sheet is updated in the background after a save; refresh once more so
@@ -108,7 +110,13 @@ export default function SalesEntryManager(props: Props) {
     !ALLOW_FUTURE_ENTRY && isFutureMonth(target) ? now : target;
   const maxDate = maxEntryDate() ?? undefined;
 
-  const priceOf = (flavorId: string, size: string) => prices[`${flavorId}|${size}`] ?? 0;
+  // Same normalisation as customerKey() on the server.
+  const shopPrices = (name: string) => customerPrices[name.trim().replace(/s+/g, " ").slice(0, 100).toLowerCase()];
+  // The shop's special price wins over the price list.
+  const priceOf = (flavorId: string, size: string, shop = customer) => {
+    const k = `${flavorId}|${size}`;
+    return shopPrices(shop)?.[k] ?? prices[k] ?? 0;
+  };
   const newLine = (flavorId = flavors[0]?.id ?? "", size = sizes[0] ?? ""): DraftLine => ({
     key: nextKey++,
     flavorId,
@@ -121,6 +129,7 @@ export default function SalesEntryManager(props: Props) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [date, setDate] = useState(() => initialDate ?? defaultEntryDate(ym));
   const [customer, setCustomer] = useState("");
+  const special = shopPrices(customer);
   const [note, setNote] = useState("");
   // Piutang: off = paid in full. While on, the amount follows the receipt
   // total until it is typed by hand (partial payment).
@@ -157,6 +166,12 @@ export default function SalesEntryManager(props: Props) {
         return next;
       })
     );
+  }
+
+  // Another shop: lines still on the automatic price follow that shop's prices.
+  function changeCustomer(value: string) {
+    setCustomer(value);
+    setLines((ls) => ls.map((l) => (l.priceTouched ? l : { ...l, price: String(priceOf(l.flavorId, l.size, value)) })));
   }
 
   function addLine() {
@@ -344,7 +359,7 @@ export default function SalesEntryManager(props: Props) {
               list="sales-customers"
               maxLength={100}
               value={customer}
-              onChange={(e) => setCustomer(e.target.value)}
+              onChange={(e) => changeCustomer(e.target.value)}
               placeholder="mis. Toko Prima Rasa"
               className={inputClass}
             />
@@ -353,6 +368,7 @@ export default function SalesEntryManager(props: Props) {
                 <option key={c} value={c} />
               ))}
             </datalist>
+            {special && <span className="mt-1 block text-xs text-brown">Pakai harga khusus toko ini ({Object.keys(special).length} produk).</span>}
           </label>
         </div>
 

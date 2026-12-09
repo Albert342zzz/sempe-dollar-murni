@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiEdit2, FiGitMerge, FiPlus, FiSave, FiSearch, FiTrash2, FiX } from "react-icons/fi";
+import { FiEdit2, FiGitMerge, FiPlus, FiSave, FiSearch, FiTag, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import { deleteCustomer, mergeCustomer, saveCustomer, type LedgerState } from "@/app/admin/sales/ledger-actions";
+import { deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, type LedgerState } from "@/app/admin/sales/ledger-actions";
 import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
 import StatCard from "@/components/Admin/StatCard";
 import Select from "@/components/Select";
@@ -23,6 +23,13 @@ export type CustomerRow = {
   lastDate: string | null;
 };
 
+// Flavors × sizes with the normal list price, keyed "flavorId|sizeId".
+export type PriceCatalog = {
+  flavors: { id: string; name: string }[];
+  sizes: { id: number; label: string }[];
+  list: Record<string, number>;
+};
+
 type Sort = "name" | "amount" | "owed" | "last";
 
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
@@ -32,13 +39,24 @@ const shortDate = (iso: string) =>
 // Names that are probably the same shop: "Toko Prima Rasa", "prima rasa", "PrimaRasa".
 const looseKey = (name: string) => name.toLowerCase().replace(/\b(toko|tk|warung|wr)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 
-export default function CustomerManager({ rows, unlinked }: { rows: CustomerRow[]; unlinked: number }) {
+export default function CustomerManager({
+  rows,
+  unlinked,
+  catalog,
+  special,
+}: {
+  rows: CustomerRow[];
+  unlinked: number;
+  catalog: PriceCatalog;
+  special: Record<number, Record<string, number>>;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("amount");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [mergingId, setMergingId] = useState<number | null>(null);
+  const [pricingId, setPricingId] = useState<number | null>(null);
 
   const twins = useMemo(() => {
     const byKey = new Map<string, CustomerRow[]>();
@@ -149,6 +167,11 @@ export default function CustomerManager({ rows, unlinked }: { rows: CustomerRow[
                         {r.receipts} nota · {r.qty.toLocaleString("id-ID")} pcs
                         {r.lastDate && ` · terakhir ${shortDate(r.lastDate)}`}
                       </p>
+                      {special[r.id] && (
+                        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-brown">
+                          <FiTag /> {Object.keys(special[r.id]).length} harga khusus
+                        </p>
+                      )}
                       {(r.contact || r.note) && (
                         <p className="mt-1 text-xs text-ink/60 [overflow-wrap:anywhere]">{[r.contact, r.note].filter(Boolean).join(" · ")}</p>
                       )}
@@ -174,8 +197,25 @@ export default function CustomerManager({ rows, unlinked }: { rows: CustomerRow[
                         router.refresh();
                       }}
                     />
+                  ) : pricingId === r.id ? (
+                    <PriceForm
+                      row={r}
+                      catalog={catalog}
+                      current={special[r.id] ?? {}}
+                      onCancel={() => setPricingId(null)}
+                      onDone={() => {
+                        setPricingId(null);
+                        router.refresh();
+                      }}
+                    />
                   ) : (
-                    <RowActions row={r} onEdit={() => setEditingId(r.id)} onMerge={() => setMergingId(r.id)} onDone={() => router.refresh()} />
+                    <RowActions
+                      row={r}
+                      onEdit={() => setEditingId(r.id)}
+                      onMerge={() => setMergingId(r.id)}
+                      onPrice={() => setPricingId(r.id)}
+                      onDone={() => router.refresh()}
+                    />
                   )}
                 </>
               )}
@@ -205,7 +245,19 @@ function useAction() {
   return { pending, error, run };
 }
 
-function RowActions({ row, onEdit, onMerge, onDone }: { row: CustomerRow; onEdit: () => void; onMerge: () => void; onDone: () => void }) {
+function RowActions({
+  row,
+  onEdit,
+  onMerge,
+  onPrice,
+  onDone,
+}: {
+  row: CustomerRow;
+  onEdit: () => void;
+  onMerge: () => void;
+  onPrice: () => void;
+  onDone: () => void;
+}) {
   const { pending, error, run } = useAction();
   const used = row.receipts > 0 || row.openings > 0;
   const small = `${secondaryButton} min-h-9 px-3 py-1.5 text-xs`;
@@ -216,6 +268,9 @@ function RowActions({ row, onEdit, onMerge, onDone }: { row: CustomerRow; onEdit
       </button>
       <button type="button" onClick={onMerge} className={small}>
         <FiGitMerge /> Gabungkan
+      </button>
+      <button type="button" onClick={onPrice} className={small}>
+        <FiTag /> Harga khusus
       </button>
       {!used && (
         <button
@@ -274,6 +329,94 @@ function CustomerForm({ row, onCancel, onDone }: { row?: CustomerRow; onCancel: 
       </div>
       {error && <p className="text-sm text-terracotta">{error}</p>}
     </form>
+  );
+}
+
+function PriceForm({
+  row,
+  catalog,
+  current,
+  onCancel,
+  onDone,
+}: {
+  row: CustomerRow;
+  catalog: PriceCatalog;
+  current: Record<string, number>;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(current).map(([k, v]) => [k, String(v)])),
+  );
+  const { pending, error, run } = useAction();
+  const sizes = catalog.sizes;
+  const save = () => {
+    const prices = Object.entries(values)
+      .filter(([, v]) => v.trim() !== "")
+      .map(([k, v]) => {
+        const [flavorId, sizeId] = k.split("|");
+        return { flavorId, sizeId: Number(sizeId), price: Number(v.replace(/\D/g, "")) };
+      });
+    run(() => saveCustomerPrices(row.id, prices), onDone);
+  };
+  return (
+    <div className="mt-3 space-y-3 rounded-xl border border-gold/40 bg-gold/10 p-3">
+      <p className="text-sm text-brown">
+        Harga khusus untuk &quot;{row.name}&quot;. Kosongkan kalau pakai harga biasa (tampil abu-abu). Harga ini otomatis dipakai saat
+        mencatat nota toko ini.
+      </p>
+      {catalog.flavors.length === 0 || sizes.length === 0 ? (
+        <p className="text-sm text-ink/60">Belum ada rasa atau ukuran.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-max text-sm">
+            <thead>
+              <tr className="text-left text-xs text-ink/60">
+                <th className="py-1 pr-3 font-medium">Rasa</th>
+                {sizes.map((s) => (
+                  <th key={s.id} className="px-1 py-1 font-medium">
+                    {s.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {catalog.flavors.map((f) => (
+                <tr key={f.id} className="border-t border-brown/10">
+                  <td className="py-1.5 pr-3 font-medium text-ink">{f.name}</td>
+                  {sizes.map((s) => {
+                    const k = `${f.id}|${s.id}`;
+                    const list = catalog.list[k];
+                    return (
+                      <td key={s.id} className="px-1 py-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={values[k] ?? ""}
+                          onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                          placeholder={list != null ? list.toLocaleString("id-ID") : "-"}
+                          aria-label={`Harga ${f.name} ${s.label}`}
+                          className={`${inputClass} w-28 text-right tabular-nums`}
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+          <FiX /> Batal
+        </button>
+        <button type="button" onClick={save} disabled={pending} className={primaryButton}>
+          {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan harga
+        </button>
+      </div>
+      {error && <p className="text-sm text-terracotta">{error}</p>}
+    </div>
   );
 }
 

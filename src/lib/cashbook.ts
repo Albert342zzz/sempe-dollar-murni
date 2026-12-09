@@ -36,6 +36,7 @@ export type CashEntry = {
   amount: number;
   note: string;
   materialId: number | null;
+  accountId: number | null; // paid from; null: the default account
 };
 
 export const MAX_AMOUNT = 2_000_000_000; // fits a Postgres integer

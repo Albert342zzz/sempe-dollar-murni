@@ -34,6 +34,7 @@ export type PaymentInput = {
   amount: number;
   method: string;
   note?: string;
+  accountId?: number | null; // null: the default account
 };
 
 export async function addPayment(input: PaymentInput): Promise<LedgerState> {
@@ -74,7 +75,9 @@ export async function addPayment(input: PaymentInput): Promise<LedgerState> {
   const error = checkPayment({ amount, date }, Math.max(0, debt - paid), earliest, maxEntryDate());
   if (error) return { ok: false, error };
 
-  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note } });
+  const accountId = input.accountId ? Number(input.accountId) : null;
+  if (accountId && !(await prisma.cashAccount.count({ where: { id: accountId } }))) return { ok: false, error: "Akun tidak ditemukan." };
+  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note, accountId } });
   return done(ownYear, Number(date.slice(0, 4)));
 }
 
@@ -191,6 +194,11 @@ export async function mergeCustomer(sourceId: number, targetId: number): Promise
   await prisma.$transaction([
     prisma.salesReceipt.updateMany({ where: { customerId: source.id }, data: { customerId: target.id, customer: target.name } }),
     prisma.salesOpeningDebt.updateMany({ where: { customerId: source.id }, data: { customerId: target.id } }),
+    // Special prices move along, unless the target already has its own.
+    prisma.$executeRaw`
+      INSERT INTO "CustomerPrice" ("customerId", "flavorId", "sizeId", "price")
+      SELECT ${target.id}, "flavorId", "sizeId", "price" FROM "CustomerPrice" WHERE "customerId" = ${source.id}
+      ON CONFLICT ("customerId", "flavorId", "sizeId") DO NOTHING`,
     prisma.salesCustomer.delete({ where: { id: source.id } }),
   ]);
   return done(...years);
@@ -208,4 +216,43 @@ export async function deleteCustomer(id: number): Promise<LedgerState> {
   }
   await prisma.salesCustomer.delete({ where: { id: c.id } });
   return done();
+}
+
+// ---- special prices per shop ("harga khusus") --------------------------------
+
+export type CustomerPriceInput = { flavorId: string; sizeId: number; price: number };
+
+// Replaces the shop's whole special price list.
+export async function saveCustomerPrices(customerId: number, prices: CustomerPriceInput[]): Promise<LedgerState> {
+  if (!(await isAdmin())) return denied;
+  const id = Number(customerId);
+  const list = Array.isArray(prices) ? prices : [];
+  if (list.length > 2000) return { ok: false, error: "Terlalu banyak harga." };
+  for (const p of list) {
+    if (!Number.isInteger(p.price) || p.price < 0 || p.price > 2_000_000_000) {
+      return { ok: false, error: "Ada harga yang tidak valid." };
+    }
+  }
+  const shop = await prisma.salesCustomer.findUnique({ where: { id }, select: { id: true } });
+  if (!shop) return { ok: false, error: "Toko sudah tidak ada. Muat ulang halaman." };
+  const seen = new Set<string>();
+  const rows = list.filter((p) => {
+    const k = `${p.flavorId}|${p.sizeId}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  try {
+    await prisma.$transaction([
+      prisma.customerPrice.deleteMany({ where: { customerId: id } }),
+      prisma.customerPrice.createMany({
+        data: rows.map((p) => ({ customerId: id, flavorId: String(p.flavorId), sizeId: Number(p.sizeId), price: p.price })),
+      }),
+    ]);
+  } catch (e) {
+    console.error("[customer prices]", e);
+    return { ok: false, error: "Gagal menyimpan. Pastikan rasa dan ukurannya masih ada." };
+  }
+  revalidatePath("/admin/sales", "layout");
+  return { ok: true };
 }
