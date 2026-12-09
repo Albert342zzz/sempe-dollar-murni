@@ -376,3 +376,38 @@ enum MaterialMovementType {
   RUSAK
   OPNAME
 }
+
+// Cash book ("Buku Kas"): every day's spending, business and household alike,
+// grouped per category (renamed and added in the app). Stock purchases are recorded
+// as MaterialMovement (BELI) and shown under the category whose key is "BAHAN".
+enum ExpenseGroup {
+  USAHA
+  RUMAH
+}
+
+model ExpenseCategory {
+  id        Int          @id @default(autoincrement())
+  name      String
+  group     ExpenseGroup
+  key       String?      @unique // fixed meaning for the code: "BAHAN"
+  hint      String       @default("") // examples, shown in the form
+  sortOrder Int          @default(0)
+  archived  Boolean      @default(false)
+  expenses  Expense[]
+}
+
+model Expense {
+  id         Int             @id @default(autoincrement())
+  date       DateTime        @db.Date
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId Int
+  name       String // "gas", "belanja"
+  qty        Decimal?        @db.Decimal(14, 3)
+  unitPrice  Int?
+  amount     Int
+  note       String          @default("")
+  createdAt  DateTime        @default(now())
+
+  @@index([date])
+  @@index([categoryId])
+}
