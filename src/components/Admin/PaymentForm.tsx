@@ -11,6 +11,7 @@ import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/M
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
+import { AccountSelect } from "@/components/Admin/AccountPicker";
 
 type Props = {
   target: { receiptId?: number; openingDebtId?: number };
@@ -31,6 +32,7 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
   const [amount, setAmount] = useState(String(remaining));
   const [method, setMethod] = useState<string>(PAYMENT_METHODS[0]);
   const [note, setNote] = useState("");
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const year = Number(today.slice(0, 4));
@@ -42,7 +44,7 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
     setError(null);
     start(async () => {
       try {
-        const res = await addPayment({ ...target, date, amount: value, method, note });
+        const res = await addPayment({ ...target, date, amount: value, method, note, accountId });
         if (res.ok) onDone();
         else setError(res.error ?? "Gagal menyimpan.");
       } catch {
@@ -88,6 +90,7 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
           <span className={labelClass}>Catatan</span>
           <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Opsional" className={inputClass} />
         </label>
+        <AccountSelect label="Masuk ke akun" value={accountId} onChange={setAccountId} />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <span className="mr-auto text-xs text-ink/60">

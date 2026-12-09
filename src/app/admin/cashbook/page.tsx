@@ -17,6 +17,8 @@ import {
   type RecapCell,
 } from "@/lib/cashbook";
 import CashBook from "@/components/Admin/CashBook";
+import { AccountsProvider } from "@/components/Admin/AccountPicker";
+import { accountOptions } from "@/lib/accounts-data";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +44,7 @@ export default async function CashBookPage({
   const yearFrom = new Date(Date.UTC(ym.year, 0, 1));
   const yearTo = new Date(Date.UTC(ym.year + 1, 0, 1));
 
-  const [categoryRows, expenses, purchases, reports, recent, materials, cells, stockCells, yearSales] =
+  const [categoryRows, expenses, purchases, reports, recent, materials, cells, stockCells, yearSales, accounts] =
     await Promise.all([
       prisma.expenseCategory.findMany(),
       prisma.expense.findMany({
@@ -83,6 +85,7 @@ export default async function CashBookPage({
         where: { periodYear: ym.year },
         select: { periodMonth: true, totalAmount: true },
       }),
+      accountOptions(),
     ]);
 
   const categories: CashCategory[] = sortCategories(categoryRows);
@@ -101,6 +104,7 @@ export default async function CashBookPage({
       amount: e.amount,
       note: e.note,
       materialId: null,
+      accountId: e.accountId,
     })),
     ...(materialCategory
       ? purchases.map((p) => {
@@ -117,6 +121,7 @@ export default async function CashBookPage({
             amount: p.totalPrice ?? 0,
             note: [p.supplier, p.note].filter(Boolean).join(" · "),
             materialId: p.materialId,
+            accountId: p.accountId,
           };
         })
       : []),
@@ -132,6 +137,7 @@ export default async function CashBookPage({
   const next = shiftMonth(ym, 1);
   return (
     <div className="p-4 sm:p-6 md:p-8">
+      <AccountsProvider accounts={accounts}>
       <CashBook
         ym={ym}
         today={todayWib()}
@@ -145,6 +151,7 @@ export default async function CashBookPage({
         suggestions={suggestions(recent)}
         materials={materials}
       />
+      </AccountsProvider>
     </div>
   );
 }

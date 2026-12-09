@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { paidSum } from "@/lib/sales-ledger";
 import SalesTabs from "@/components/Admin/SalesTabs";
-import CustomerManager, { type CustomerRow } from "@/components/Admin/CustomerManager";
+import CustomerManager, { type CustomerRow, type PriceCatalog } from "@/components/Admin/CustomerManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
-  const [customers, receipts, openings, unlinked] = await Promise.all([
+  const [customers, receipts, openings, unlinked, flavors, sizes, listPrices, special] = await Promise.all([
     prisma.salesCustomer.findMany({ orderBy: { name: "asc" } }),
     prisma.salesReceipt.findMany({
       where: { customerId: { not: null } },
@@ -20,7 +20,19 @@ export default async function CustomersPage() {
     }),
     prisma.salesOpeningDebt.findMany({ select: { customerId: true, amount: true, payments: { select: { amount: true } } } }),
     prisma.salesReceipt.count({ where: { customerId: null, customer: { not: "" } } }),
+    prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
+    prisma.size.findMany({ select: { id: true, label: true }, orderBy: { price: "asc" } }),
+    prisma.flavorPrice.findMany({ select: { flavorId: true, sizeId: true, price: true } }),
+    prisma.customerPrice.findMany({ select: { customerId: true, flavorId: true, sizeId: true, price: true } }),
   ]);
+
+  const catalog: PriceCatalog = {
+    flavors,
+    sizes,
+    list: Object.fromEntries(listPrices.map((p) => [`${p.flavorId}|${p.sizeId}`, p.price])),
+  };
+  const specialByShop: Record<number, Record<string, number>> = {};
+  for (const p of special) (specialByShop[p.customerId] ??= {})[`${p.flavorId}|${p.sizeId}`] = p.price;
 
   const stats = new Map<number, Omit<CustomerRow, "id" | "name" | "contact" | "note">>();
   const of = (id: number) => {
@@ -62,7 +74,7 @@ export default async function CustomersPage() {
         </p>
       </div>
       <SalesTabs />
-      <CustomerManager rows={rows} unlinked={unlinked} />
+      <CustomerManager rows={rows} unlinked={unlinked} catalog={catalog} special={specialByShop} />
     </div>
   );
 }

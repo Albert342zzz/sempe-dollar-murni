@@ -338,3 +338,19 @@ export function shoppingList(
 
   return { rows, noRecipe: [...noRecipe], noPackaging: [...noPackaging] };
 }
+
+// HPP of every flavor × size that has a complete recipe and packaging,
+// keyed "flavorId|sizeId".
+export function hppTable(data: HppData, price: PriceOf = byAvg): Map<string, number> {
+  const materials = new Map(data.materials.map((m) => [m.id, m]));
+  const recipes = new Map(data.recipes.map((r) => [r.flavorId, r]));
+  const packaging = new Map(data.packaging.map((p) => [p.sizeId, p.items]));
+  const out = new Map<string, number>();
+  for (const f of data.flavors) {
+    for (const s of data.sizes) {
+      const cost = productCost(recipes.get(f.id), packaging.get(s.id) ?? [], sizeKg(s.label), materials, price);
+      if (cost.ok) out.set(`${f.id}|${s.id}`, cost.hpp);
+    }
+  }
+  return out;
+}

@@ -36,6 +36,7 @@ export type ExpenseInput = {
   unitPrice: number | null;
   amount: number;
   note: string;
+  accountId?: number | null; // null: the default account
 };
 
 function checkExpense(input: ExpenseInput): string | null {
@@ -77,6 +78,7 @@ export async function saveExpense(input: ExpenseInput): Promise<CashResult> {
       unitPrice: input.unitPrice,
       amount: input.amount,
       note: String(input.note ?? "").trim(),
+      accountId: input.accountId ? Number(input.accountId) : null,
     };
     if (input.id) {
       const found = await prisma.expense.findUnique({ where: { id: Number(input.id) }, select: { id: true } });

@@ -4,6 +4,8 @@ import { paidSum } from "@/lib/sales-ledger";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
 import SalesTabs from "@/components/Admin/SalesTabs";
 import DebtManager, { type DebtItem, type OpeningRow } from "@/components/Admin/DebtManager";
+import { AccountsProvider } from "@/components/Admin/AccountPicker";
+import { accountOptions } from "@/lib/accounts-data";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,8 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   // The book year being set up; next year while testing ahead of time.
   const year = years.includes(asked) ? asked : years[0];
 
-  const [owing, openings, customers, materials, opnamed, sheet] = await Promise.all([
+  const [accounts, owing, openings, customers, materials, opnamed, sheet] = await Promise.all([
+    accountOptions(),
     prisma.salesReceipt.findMany({
       where: { debt: { gt: 0 } },
       include: {
@@ -97,6 +100,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         </p>
       </div>
       <SalesTabs />
+      <AccountsProvider accounts={accounts}>
       <DebtManager
         items={items}
         year={year}
@@ -111,6 +115,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           sheetLinked: !!sheet,
         }}
       />
+      </AccountsProvider>
     </div>
   );
 }

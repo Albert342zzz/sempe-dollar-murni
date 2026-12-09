@@ -29,6 +29,10 @@ import {
   FiActivity,
   FiBook,
   FiCreditCard,
+  FiCalendar,
+  FiArchive,
+  FiPieChart,
+  FiBriefcase,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -52,7 +56,12 @@ const nav: (NavItem | NavGroup)[] = [
   {
     icon: FiCreditCard,
     label: "Keuangan",
-    items: [{ icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" }],
+    items: [
+      { icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" },
+      { icon: FiBriefcase, label: "Kas & Bank", href: "/admin/accounts" },
+      { icon: FiPieChart, label: "Laba Rugi", href: "/admin/profit" },
+      { icon: FiCalendar, label: "Absensi", href: "/admin/attendance" },
+    ],
   },
   {
     icon: FiPackage,
@@ -62,6 +71,7 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
       { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
       { icon: FiActivity, label: "Catat Produksi", href: "/admin/production-log" },
+      { icon: FiArchive, label: "Stok Barang Jadi", href: "/admin/stock" },
       { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
       { icon: FiShoppingCart, label: "Daftar Belanja", href: "/admin/shopping" },
     ],
