@@ -21,6 +21,7 @@ model Flavor {
   orderItems  OrderItem[]
   prices      FlavorPrice[]
   recipe      Recipe?
+  productions Production[]
 }
 
 // Ukuran kemasan. `price` dipakai sebagai harga default/awal saat
@@ -273,6 +274,10 @@ model Material {
   category       MaterialCategory   @default(BAHAN)
   unit           String // "kg", "liter", "pcs", ... locked once movements exist
   minStock       Decimal            @default(0) @db.Decimal(14, 3)
+  // How it is bought and stored, e.g. "karung" of 25 kg: stock is also shown
+  // in packs. Both empty when not used.
+  packName       String             @default("")
+  packSize       Decimal?           @db.Decimal(14, 3) // in `unit` per pack
   archived       Boolean            @default(false)
   createdAt      DateTime           @default(now())
   movements      MaterialMovement[]
@@ -283,19 +288,43 @@ model Material {
 // Stock ledger. `qty` is always >= 0: the amount bought/used/wasted, or for
 // OPNAME the physically counted stock (an absolute checkpoint).
 model MaterialMovement {
-  id         Int                  @id @default(autoincrement())
-  material   Material             @relation(fields: [materialId], references: [id], onDelete: Restrict)
-  materialId Int
-  type       MaterialMovementType
-  date       DateTime             @db.Date
-  qty        Decimal              @db.Decimal(14, 3)
-  totalPrice Int? // total paid (IDR); BELI, or the value of opening stock
-  brand      String?
-  supplier   String?
-  note       String?
-  createdAt  DateTime             @default(now())
+  id           Int                  @id @default(autoincrement())
+  material     Material             @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  materialId   Int
+  type         MaterialMovementType
+  date         DateTime             @db.Date
+  qty          Decimal              @db.Decimal(14, 3)
+  totalPrice   Int? // total paid (IDR); BELI, or the value of opening stock
+  brand        String?
+  supplier     String?
+  note         String?
+  // Set on PAKAI rows made by a production batch; they change with it.
+  production   Production?          @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  productionId Int?
+  createdAt    DateTime             @default(now())
 
   @@index([materialId, date])
+  @@index([productionId])
+}
+
+// A production run: `batches` times a flavor's recipe ("3x resep"). Saving it
+// takes the recipe's materials out of stock as PAKAI movements.
+model Production {
+  id           Int                @id @default(autoincrement())
+  date         DateTime           @db.Date
+  flavor       Flavor?            @relation(fields: [flavorId], references: [id], onDelete: SetNull)
+  flavorId     String?
+  flavorName   String // kept if the flavor is removed later
+  batches      Decimal            @db.Decimal(10, 3)
+  outputKg     Decimal            @db.Decimal(14, 3) // finished product (kg)
+  materialCost Int // materials at their average price when recorded (IDR)
+  costComplete Boolean            @default(true) // false: a material had no price yet
+  otherCost    Int                @default(0) // recipe's labour, gas, ... x batches
+  note         String             @default("")
+  createdAt    DateTime           @default(now())
+  movements    MaterialMovement[]
+
+  @@index([date])
 }
 
 // Ingredients for one batch of a flavor. HPP is derived (src/lib/hpp.ts).

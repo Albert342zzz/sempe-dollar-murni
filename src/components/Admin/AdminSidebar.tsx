@@ -26,6 +26,7 @@ import {
   FiGlobe,
   FiDollarSign,
   FiEdit3,
+  FiActivity,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -53,6 +54,7 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiBox, label: "Produk", href: "/admin/products" },
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
       { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
+      { icon: FiActivity, label: "Catat Produksi", href: "/admin/production-log" },
       { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
       { icon: FiShoppingCart, label: "Daftar Belanja", href: "/admin/shopping" },
     ],

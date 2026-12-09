@@ -1,10 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { FiLayers, FiPlus, FiSearch, FiShoppingCart } from "react-icons/fi";
+import {
+  FiArchive,
+  FiEdit2,
+  FiEye,
+  FiLayers,
+  FiPlus,
+  FiRotateCcw,
+  FiSearch,
+  FiShoppingCart,
+  FiTrash2,
+} from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import { formatDay, formatQty, type MaterialStatus } from "@/lib/materials";
+import { deleteMaterial, setMaterialArchived } from "@/app/admin/materials/actions";
+import { formatDay, formatPacks, formatQty, packOf, type MaterialStatus } from "@/lib/materials";
 import {
   MaterialModal,
   MovementModal,
@@ -20,6 +31,7 @@ export type MaterialRow = MaterialInfo & {
   status: MaterialStatus;
   lastBrand: string | null;
   lastPurchase: string | null;
+  hasHistory: boolean;
 };
 
 const FILTERS = [
@@ -47,6 +59,8 @@ export default function MaterialList({
   today: string;
 }) {
   const [modal, setModal] = useState<"add" | "buy" | null>(null);
+  const [editing, setEditing] = useState<MaterialRow | null>(null);
+  const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
 
@@ -59,6 +73,33 @@ export default function MaterialList({
         r.lastBrand?.toLowerCase().includes(q))
   );
   const active = rows.filter((r) => !r.archived);
+
+  function run(action: () => Promise<{ ok: boolean; error?: string }>) {
+    startTransition(async () => {
+      try {
+        const res = await action();
+        if (!res.ok) window.alert(res.error ?? "Gagal.");
+      } catch {
+        window.alert("Koneksi bermasalah. Coba lagi.");
+      }
+    });
+  }
+
+  // Materials with stock history can't be deleted, only archived (or restored).
+  function remove(r: MaterialRow) {
+    if (r.archived) {
+      if (window.confirm(`Aktifkan lagi "${r.name}"?`)) {
+        run(() => setMaterialArchived(r.id, false));
+      }
+      return;
+    }
+    if (r.hasHistory) {
+      const msg = `"${r.name}" sudah punya riwayat stok, jadi tidak bisa dihapus. Arsipkan saja?`;
+      if (window.confirm(msg)) run(() => setMaterialArchived(r.id, true));
+      return;
+    }
+    if (window.confirm(`Hapus "${r.name}"?`)) run(() => deleteMaterial(r.id));
+  }
 
   return (
     <div className="space-y-4">
@@ -134,6 +175,9 @@ export default function MaterialList({
                     <p className="text-lg font-semibold tabular-nums text-ink">
                       {formatQty(r.stock)} {r.unit}
                     </p>
+                    {formatPacks(r.stock, r.unit, packOf(r)) && (
+                      <p className="text-xs font-medium text-brown">{formatPacks(r.stock, r.unit, packOf(r))}</p>
+                    )}
                     <p className="text-xs text-ink/50">
                       Minimum {formatQty(r.minStock)} {r.unit}
                     </p>
@@ -163,6 +207,9 @@ export default function MaterialList({
                 <th className="px-4 py-3 text-right font-medium">Harga Rata-rata</th>
                 <th className="px-4 py-3 font-medium">Beli Terakhir</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 text-right font-medium">
+                  <span className="sr-only">Aksi</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -172,12 +219,7 @@ export default function MaterialList({
                   className="border-b border-brown/5 transition last:border-0 hover:bg-cream-soft"
                 >
                   <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/materials/${r.id}`}
-                      className="font-medium text-ink hover:text-terracotta hover:underline"
-                    >
-                      {r.name}
-                    </Link>
+                    <p className="font-medium text-ink">{r.name}</p>
                     <p className="text-xs text-ink/50">
                       {r.category === "BAHAN" ? "Bahan" : "Kemasan"}
                     </p>
@@ -185,6 +227,9 @@ export default function MaterialList({
                   <td className="px-4 py-3 text-ink/70">{r.lastBrand ?? "-"}</td>
                   <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">
                     {formatQty(r.stock)} {r.unit}
+                    {formatPacks(r.stock, r.unit, packOf(r)) && (
+                      <span className="block text-xs font-normal text-brown">{formatPacks(r.stock, r.unit, packOf(r))}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-ink/60">
                     {formatQty(r.minStock)}
@@ -200,6 +245,44 @@ export default function MaterialList({
                   <td className="px-4 py-3">
                     <StatusBadge status={r.status} />
                   </td>
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
+                    <Link
+                      href={`/admin/materials/${r.id}`}
+                      aria-label={`Lihat detail & riwayat ${r.name}`}
+                      title="Detail & riwayat stok"
+                      className="inline-flex rounded-lg p-2 text-ink/50 transition hover:bg-cream-soft hover:text-ink"
+                    >
+                      <FiEye />
+                    </Link>
+                    <button
+                      onClick={() => setEditing(r)}
+                      disabled={pending}
+                      aria-label={`Edit ${r.name}`}
+                      title="Edit"
+                      className="inline-flex cursor-pointer rounded-lg p-2 text-ink/50 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50"
+                    >
+                      <FiEdit2 />
+                    </button>
+                    <button
+                      onClick={() => remove(r)}
+                      disabled={pending}
+                      aria-label={
+                        r.archived
+                          ? `Aktifkan ${r.name}`
+                          : r.hasHistory
+                            ? `Arsipkan ${r.name}`
+                            : `Hapus ${r.name}`
+                      }
+                      title={r.archived ? "Aktifkan" : r.hasHistory ? "Arsipkan" : "Hapus"}
+                      className={`inline-flex cursor-pointer rounded-lg p-2 text-ink/50 transition disabled:opacity-50 ${
+                        r.archived || r.hasHistory
+                          ? "hover:bg-cream-soft hover:text-ink"
+                          : "hover:bg-red-50 hover:text-red-500"
+                      }`}
+                    >
+                      {r.archived ? <FiRotateCcw /> : r.hasHistory ? <FiArchive /> : <FiTrash2 />}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -209,6 +292,13 @@ export default function MaterialList({
       )}
 
       {modal === "add" && <MaterialModal onClose={() => setModal(null)} />}
+      {editing && (
+        <MaterialModal
+          material={editing}
+          unitLocked={editing.hasHistory}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {modal === "buy" && (
         <MovementModal
           type="BELI"

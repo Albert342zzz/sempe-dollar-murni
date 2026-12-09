@@ -17,9 +17,12 @@ import {
   setMaterialArchived,
 } from "@/app/admin/materials/actions";
 import { formatRupiah } from "@/lib/flavors";
+import Link from "next/link";
 import {
   formatDay,
+  formatPacks,
   formatQty,
+  packOf,
   type MaterialStatus,
   type MovementResult,
   type MovementType,
@@ -76,6 +79,7 @@ export default function MaterialDetail({
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("purchases");
 
   const { unit } = material;
+  const pack = packOf(material);
   const rows =
     tab === "stock" ? history : history.filter((h) => h.type === "BELI");
   const open = (type: MovementType, movement?: MovementResult) =>
@@ -156,19 +160,36 @@ export default function MaterialDetail({
           value={
             <span className="flex flex-wrap items-center gap-2">
               {formatQty(stock)} {unit} <StatusBadge status={status} />
+              {formatPacks(stock, unit, pack) && (
+                <span className="block w-full text-sm font-medium text-brown">{formatPacks(stock, unit, pack)}</span>
+              )}
             </span>
           }
         />
         <Stat
           label="Stok Minimum"
-          value={`${formatQty(material.minStock)} ${unit}`}
+          value={
+            <>
+              {formatQty(material.minStock)} {unit}
+              {pack && <span className="block text-sm font-normal text-ink/60">1 {pack.name} = {formatQty(pack.size)} {unit}</span>}
+            </>
+          }
         />
         <Stat
           label="Harga Rata-rata"
           value={
-            avgPrice === null
-              ? "Belum ada"
-              : `${formatRupiah(Math.round(avgPrice))}/${unit}`
+            avgPrice === null ? (
+              "Belum ada"
+            ) : (
+              <>
+                {formatRupiah(Math.round(avgPrice))}/{unit}
+                {pack && (
+                  <span className="block text-sm font-normal text-ink/60">
+                    {formatRupiah(Math.round(avgPrice * pack.size))}/{pack.name}
+                  </span>
+                )}
+              </>
+            )
           }
         />
         <Stat
@@ -269,6 +290,11 @@ export default function MaterialDetail({
                   <p className="min-w-0 truncate text-xs text-ink/60">
                     {m.note ?? ""}
                   </p>
+                  {m.productionId ? (
+                    <Link href="/admin/production-log" className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-terracotta hover:bg-cream-soft">
+                      Dari produksi →
+                    </Link>
+                  ) : (
                   <div className="flex shrink-0 gap-1">
                     <button
                       onClick={() => open(m.type, m)}
@@ -285,6 +311,7 @@ export default function MaterialDetail({
                       <FiTrash2 /> Hapus
                     </button>
                   </div>
+                  )}
                 </div>
               </li>
             ))}
@@ -357,6 +384,12 @@ export default function MaterialDetail({
                       </>
                     )}
                     <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {m.productionId ? (
+                        <Link href="/admin/production-log" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
+                          Dari produksi
+                        </Link>
+                      ) : (
+                      <>
                       <button
                         onClick={() => open(m.type, m)}
                         disabled={pending}
@@ -373,6 +406,8 @@ export default function MaterialDetail({
                       >
                         <FiTrash2 />
                       </button>
+                      </>
+                      )}
                     </td>
                   </tr>
                 ))}

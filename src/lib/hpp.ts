@@ -2,11 +2,17 @@
 //
 //   HPP per piece = net weight x (batch cost / batch yield) + packaging
 //
-// Materials are valued at their weighted average purchase price. When anything
-// is missing the HPP is reported as incomplete instead of showing a partial,
-// misleadingly low number.
+// Materials are valued at their weighted average purchase price (the real cost
+// of what's in stock) or, to estimate today's margin, at the latest purchase
+// price (what restocking costs now). When anything is missing the HPP is
+// reported as incomplete instead of showing a partial, misleadingly low number.
 
-import { MATERIAL_UNITS, type MaterialCategory } from "@/lib/materials";
+import {
+  MATERIAL_UNITS,
+  type LastBuy,
+  type MaterialCategory,
+  type Pack,
+} from "@/lib/materials";
 
 export type MaterialCost = {
   id: number;
@@ -15,8 +21,11 @@ export type MaterialCost = {
   category: MaterialCategory;
   archived: boolean;
   avgPrice: number | null; // per `unit`
+  lastPrice?: number | null; // per `unit`, latest purchase
+  lastBuy?: LastBuy | null;
   stock: number;
   minStock: number;
+  pack?: Pack | null; // how it is bought, e.g. a 25 kg "karung"
 };
 
 export type Ingredient = { materialId: number; qty: number; unit: string };
@@ -27,6 +36,21 @@ export type RecipeData = {
   otherCost: number;
   items: Ingredient[];
 };
+
+// Everything needed to compute HPP and shopping lists, as plain values.
+export type HppData = {
+  flavors: { id: string; name: string }[];
+  sizes: { id: number; label: string }[];
+  prices: { flavorId: string; sizeId: number; price: number }[];
+  materials: MaterialCost[];
+  recipes: RecipeData[];
+  packaging: { sizeId: number; items: Ingredient[] }[];
+};
+
+// Which unit price a calculation uses.
+export type PriceOf = (m: MaterialCost) => number | null;
+export const byAvg: PriceOf = (m) => m.avgPrice;
+export const byLast: PriceOf = (m) => m.lastPrice ?? m.avgPrice;
 
 const UNIT_FACTORS: Record<string, { kind: string; factor: number }> = {
   gram: { kind: "mass", factor: 1 },
@@ -59,7 +83,8 @@ export function sizeKg(label: string): number | null {
 
 export function ingredientsCost(
   items: Ingredient[],
-  materials: Map<number, MaterialCost>
+  materials: Map<number, MaterialCost>,
+  price: PriceOf = byAvg
 ): { cost: number; missing: string[] } {
   let cost = 0;
   const missing: string[] = [];
@@ -67,17 +92,21 @@ export function ingredientsCost(
     const m = materials.get(item.materialId);
     const base = m ? convertQty(item.qty, item.unit, m.unit) : null;
     if (!m || base === null) missing.push(`${m?.name ?? "Bahan"}: satuan tidak cocok`);
-    else if (m.avgPrice === null) missing.push(`${m.name}: belum ada harga`);
-    else cost += base * m.avgPrice;
+    else {
+      const p = price(m);
+      if (p === null) missing.push(`${m.name}: belum ada harga`);
+      else cost += base * p;
+    }
   }
   return { cost, missing };
 }
 
 export function doughCostPerKg(
   recipe: RecipeData,
-  materials: Map<number, MaterialCost>
+  materials: Map<number, MaterialCost>,
+  price: PriceOf = byAvg
 ): { cost: number; missing: string[] } {
-  const { cost, missing } = ingredientsCost(recipe.items, materials);
+  const { cost, missing } = ingredientsCost(recipe.items, materials, price);
   return { cost: (cost + recipe.otherCost) / recipe.yieldKg, missing };
 }
 
@@ -89,7 +118,8 @@ export function productCost(
   recipe: RecipeData | undefined,
   packaging: Ingredient[],
   kg: number | null,
-  materials: Map<number, MaterialCost>
+  materials: Map<number, MaterialCost>,
+  price: PriceOf = byAvg
 ): ProductCost {
   const missing: string[] = [];
   if (kg === null) missing.push("Berat ukuran tidak dikenali");
@@ -97,9 +127,9 @@ export function productCost(
   if (packaging.length === 0) missing.push("Kemasan belum diisi");
 
   const dough = recipe
-    ? doughCostPerKg(recipe, materials)
+    ? doughCostPerKg(recipe, materials, price)
     : { cost: 0, missing: [] };
-  const pack = ingredientsCost(packaging, materials);
+  const pack = ingredientsCost(packaging, materials, price);
   missing.push(...dough.missing, ...pack.missing);
 
   if (missing.length > 0 || kg === null) {
@@ -117,6 +147,130 @@ export function productCost(
 // Share of the selling price left after HPP (0.25 = 25%).
 export function marginOf(price: number, hpp: number): number | null {
   return price > 0 ? (price - hpp) / price : null;
+}
+
+// A purchase whose unit price moved at least `threshold` away from the
+// average price before it, on or after `since` (YYYY-MM-DD).
+export type PriceChange = {
+  material: MaterialCost;
+  date: string;
+  before: number;
+  after: number;
+  change: number; // 0.5 = 50% more expensive
+};
+
+export const PRICE_ALERT = 0.15;
+
+export function priceChanges(
+  materials: MaterialCost[],
+  since: string,
+  threshold = PRICE_ALERT
+): PriceChange[] {
+  return materials
+    .flatMap((m) => {
+      const b = m.lastBuy;
+      if (m.archived || !b || b.before === null || b.before <= 0 || b.date < since) {
+        return [];
+      }
+      const change = b.price / b.before - 1;
+      return Math.abs(change) >= threshold
+        ? [{ material: m, date: b.date, before: b.before, after: b.price, change }]
+        : [];
+    })
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+}
+
+export type ProductImpact = {
+  flavorId: string;
+  flavor: string;
+  sizeId: number;
+  size: string;
+  price: number; // selling price, 0 when not set
+  before: number; // HPP with the material at its old price
+  after: number; // HPP at today's purchase prices
+  marginBefore: number | null;
+  marginAfter: number | null;
+};
+
+// How one material's new price moves the HPP of every product that uses it.
+// Other materials stay at their latest purchase price on both sides.
+export function priceImpact(
+  materialId: number,
+  oldPrice: number,
+  data: HppData
+): ProductImpact[] {
+  const materials = new Map(data.materials.map((m) => [m.id, m]));
+  const recipes = new Map(data.recipes.map((r) => [r.flavorId, r]));
+  const packaging = new Map(data.packaging.map((p) => [p.sizeId, p.items]));
+  const prices = new Map(data.prices.map((p) => [`${p.flavorId}:${p.sizeId}`, p.price]));
+  const old: PriceOf = (m) => (m.id === materialId ? oldPrice : byLast(m));
+  const uses = (items: Ingredient[] | undefined) =>
+    items?.some((i) => i.materialId === materialId) ?? false;
+
+  const rows: ProductImpact[] = [];
+  for (const f of data.flavors) {
+    const recipe = recipes.get(f.id);
+    for (const s of data.sizes) {
+      const pack = packaging.get(s.id) ?? [];
+      if (!uses(recipe?.items) && !uses(pack)) continue;
+      const kg = sizeKg(s.label);
+      const now = productCost(recipe, pack, kg, materials, byLast);
+      const was = productCost(recipe, pack, kg, materials, old);
+      if (!now.ok || !was.ok) continue;
+      const price = prices.get(`${f.id}:${s.id}`) ?? 0;
+      rows.push({
+        flavorId: f.id,
+        flavor: f.name,
+        sizeId: s.id,
+        size: s.label,
+        price,
+        before: was.hpp,
+        after: now.hpp,
+        marginBefore: marginOf(price, was.hpp),
+        marginAfter: marginOf(price, now.hpp),
+      });
+    }
+  }
+  return rows.sort(
+    (a, b) => (a.marginAfter ?? Infinity) - (b.marginAfter ?? Infinity)
+  );
+}
+
+// HPP per kg of each production run, and per month (weighted by kg).
+export type ProductionCost = {
+  date: string; // YYYY-MM-DD
+  flavorId: string | null;
+  flavor: string;
+  outputKg: number;
+  cost: number; // materials + other costs
+  complete: boolean;
+};
+
+export function hppHistory(runs: ProductionCost[]) {
+  const points = runs
+    .filter((r) => r.complete && r.outputKg > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((r) => ({ ...r, perKg: r.cost / r.outputKg }));
+  const months = [...new Set(points.map((p) => p.date.slice(0, 7)))].sort();
+  const byFlavor = new Map<string, Map<string, { cost: number; kg: number }>>();
+  for (const p of points) {
+    const row = byFlavor.get(p.flavor) ?? new Map();
+    const m = row.get(p.date.slice(0, 7)) ?? { cost: 0, kg: 0 };
+    m.cost += p.cost;
+    m.kg += p.outputKg;
+    row.set(p.date.slice(0, 7), m);
+    byFlavor.set(p.flavor, row);
+  }
+  const monthly = [...byFlavor]
+    .map(([flavor, row]) => ({
+      flavor,
+      perKg: months.map((m) => {
+        const v = row.get(m);
+        return v ? v.cost / v.kg : null;
+      }),
+    }))
+    .sort((a, b) => a.flavor.localeCompare(b.flavor));
+  return { points, months, monthly };
 }
 
 export type PlannedProduct = { flavorId: string; sizeId: number; qty: number };
@@ -171,8 +325,9 @@ export function shoppingList(
     const need = ceil3(raw);
     const reserve = keepMinStock ? material.minStock : 0;
     const toBuy = Math.max(0, ceil3(need + reserve - material.stock));
-    const cost =
-      toBuy === 0 ? 0 : material.avgPrice === null ? null : toBuy * material.avgPrice;
+    // Restocking is paid at today's price, so estimate with the latest one.
+    const unitPrice = byLast(material);
+    const cost = toBuy === 0 ? 0 : unitPrice === null ? null : toBuy * unitPrice;
     return { material, need, toBuy, cost };
   });
   rows.sort(

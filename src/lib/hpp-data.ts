@@ -1,15 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { replayMovements, toMovement } from "@/lib/materials";
-import type { Ingredient, MaterialCost, RecipeData } from "@/lib/hpp";
+import { packOf, replayMovements, toMovement } from "@/lib/materials";
+import type { HppData, Ingredient, ProductionCost } from "@/lib/hpp";
 
-export type HppData = {
-  flavors: { id: string; name: string }[];
-  sizes: { id: number; label: string }[];
-  prices: { flavorId: string; sizeId: number; price: number }[];
-  materials: MaterialCost[];
-  recipes: RecipeData[];
-  packaging: { sizeId: number; items: Ingredient[] }[];
-};
+export type { HppData };
 
 const toIngredient = (i: {
   materialId: number;
@@ -47,7 +40,9 @@ export async function loadHppData(): Promise<HppData> {
     sizes: sizes.map((s) => ({ id: s.id, label: s.label })),
     prices,
     materials: materials.map((m) => {
-      const { stock, avgPrice } = replayMovements(m.movements.map(toMovement));
+      const { stock, avgPrice, lastPrice, lastBuy } = replayMovements(
+        m.movements.map(toMovement)
+      );
       return {
         id: m.id,
         name: m.name,
@@ -55,8 +50,11 @@ export async function loadHppData(): Promise<HppData> {
         category: m.category,
         archived: m.archived,
         avgPrice,
+        lastPrice,
+        lastBuy,
         stock,
         minStock: Number(m.minStock),
+        pack: packOf({ packName: m.packName, packSize: m.packSize === null ? null : Number(m.packSize) }),
       };
     }),
     recipes: recipes.map((r) => ({
@@ -70,4 +68,29 @@ export async function loadHppData(): Promise<HppData> {
       items: s.packaging.map(toIngredient),
     })),
   };
+}
+
+// Locked-in cost of each production run since `since` (YYYY-MM-DD).
+export async function loadProductionCosts(since: string): Promise<ProductionCost[]> {
+  const runs = await prisma.production.findMany({
+    where: { date: { gte: new Date(`${since}T00:00:00Z`) } },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
+    select: {
+      date: true,
+      flavorId: true,
+      flavorName: true,
+      outputKg: true,
+      materialCost: true,
+      otherCost: true,
+      costComplete: true,
+    },
+  });
+  return runs.map((r) => ({
+    date: r.date.toISOString().slice(0, 10),
+    flavorId: r.flavorId,
+    flavor: r.flavorName,
+    outputKg: Number(r.outputKg),
+    cost: r.materialCost + r.otherCost,
+    complete: r.costComplete,
+  }));
 }

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { loadHppData } from "@/lib/hpp-data";
+import { PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   MATERIAL_UNITS,
@@ -22,7 +24,44 @@ export type MaterialInput = {
   category: MaterialCategory;
   unit: string;
   minStock: number;
+  packName?: string; // "karung"
+  packSize?: number | null; // material units per pack
 };
+
+export type PurchaseImpact = {
+  name: string;
+  unit: string;
+  date: string;
+  before: number; // average unit price before the purchase
+  after: number; // unit price paid
+  change: number;
+  products: ProductImpact[];
+};
+
+// After a purchase: when its price moved notably, which products it affects.
+export async function purchaseImpact(materialId: number): Promise<PurchaseImpact | null> {
+  if (!(await isAdmin())) return null;
+  try {
+    const data = await loadHppData();
+    const m = data.materials.find((x) => x.id === materialId);
+    const b = m?.lastBuy;
+    if (!m || !b || b.before === null || b.before <= 0) return null;
+    const change = b.price / b.before - 1;
+    if (Math.abs(change) < PRICE_ALERT) return null;
+    return {
+      name: m.name,
+      unit: m.unit,
+      date: b.date,
+      before: b.before,
+      after: b.price,
+      change,
+      products: priceImpact(m.id, b.before, data),
+    };
+  } catch (e) {
+    console.error("[materials] impact", e);
+    return null;
+  }
+}
 
 export type OpeningStock = { qty: number; totalPrice: number | null };
 
@@ -55,6 +94,10 @@ function fail(e: unknown): MaterialResult {
 function revalidate(id?: number) {
   revalidatePath("/admin/materials");
   if (id) revalidatePath(`/admin/materials/${id}`);
+  // Prices feed HPP, the shopping estimate and the dashboard alert.
+  revalidatePath("/admin/recipes");
+  revalidatePath("/admin/shopping");
+  revalidatePath("/admin");
 }
 
 const validQty = (n: unknown): n is number =>
@@ -72,8 +115,28 @@ function checkMaterial(input: MaterialInput): string | null {
   if (!CATEGORIES.includes(input.category)) return "Kategori tidak valid.";
   if (!MATERIAL_UNITS.includes(input.unit)) return "Satuan tidak valid.";
   if (!validQty(input.minStock)) return "Stok minimum tidak valid.";
+  const packName = String(input.packName ?? "").trim();
+  const packSize = input.packSize ?? null;
+  if (packName.length > 20) return "Nama kemasan terlalu panjang.";
+  if (packName && (!validQty(packSize) || packSize < 0.001)) return `Isi per ${packName} harus lebih dari 0.`;
+  if (!packName && packSize) return "Isi nama kemasannya (mis. karung).";
   return null;
 }
+
+function packData(input: MaterialInput) {
+  const packName = String(input.packName ?? "").trim().toLowerCase();
+  return { packName, packSize: packName ? input.packSize ?? null : null };
+}
+
+// Usage made by a production run changes only together with that run.
+async function fromProduction(id: number): Promise<boolean> {
+  const m = await prisma.materialMovement.findUnique({ where: { id }, select: { productionId: true } });
+  return !!m?.productionId;
+}
+const PRODUCTION_OWNED: MaterialResult = {
+  ok: false,
+  error: "Pemakaian ini tercatat dari produksi. Ubah atau hapus lewat menu Catat Produksi.",
+};
 
 function checkMovement(input: MovementInput): string | null {
   if (!TYPES.includes(input.type)) return "Jenis catatan tidak valid.";
@@ -157,6 +220,7 @@ export async function addMaterial(
         category: input.category,
         unit: input.unit,
         minStock: input.minStock,
+        ...packData(input),
         ...(opening
           ? {
               movements: {
@@ -213,6 +277,7 @@ export async function updateMaterial(
         category: input.category,
         unit: input.unit,
         minStock: input.minStock,
+        ...packData(input),
       },
     });
   } catch (e) {
@@ -287,6 +352,7 @@ export async function updateMovement(
   const error = checkMovement(input);
   if (error) return { ok: false, error };
   try {
+    if (await fromProduction(id)) return PRODUCTION_OWNED;
     await changeLedger(materialId, (tx) =>
       tx.materialMovement.update({
         where: { id, materialId },
@@ -306,6 +372,7 @@ export async function deleteMovement(
 ): Promise<MaterialResult> {
   if (!(await isAdmin())) return DENIED;
   try {
+    if (await fromProduction(id)) return PRODUCTION_OWNED;
     await changeLedger(materialId, (tx) =>
       tx.materialMovement.delete({ where: { id, materialId } })
     );
