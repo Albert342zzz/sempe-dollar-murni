@@ -12,6 +12,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function wipeDemo(db: PrismaClient) {
   // Children before parents (several relations are onDelete: Restrict).
+  await db.expense.deleteMany(); // categories stay: they come with the migration
   await db.recipeItem.deleteMany();
   await db.recipe.deleteMany();
   await db.packagingItem.deleteMany();
@@ -187,6 +188,8 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     }),
   });
 
+  await seedCashBook(db, now);
+
   await db.siteEvent.createMany({ data: data.events });
   await db.faq.createMany({ data: data.faqs.map((f, i) => ({ ...f, sortOrder: i })) });
   await db.outlet.createMany({ data: data.outlets });
@@ -197,4 +200,50 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     materials: data.materials.length,
     events: data.events.length,
   };
+}
+
+// Cash book: everyday spending from the start of last month until today, made-up
+// sample entries. Deterministic, so every reset matches.
+async function seedCashBook(db: PrismaClient, now: Date) {
+  const categories = await db.expenseCategory.findMany();
+  const byName = (name: string) => categories.find((c) => c.name === name)?.id;
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
+
+  const today = now.toISOString().slice(0, 10);
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const rows: {
+    date: Date;
+    categoryId: number;
+    name: string;
+    qty?: number;
+    unitPrice?: number;
+    amount: number;
+    note?: string;
+  }[] = [];
+  const add = (date: Date, category: string, name: string, amount: number, extra: Partial<(typeof rows)[number]> = {}) => {
+    const categoryId = byName(category);
+    if (categoryId) rows.push({ date, categoryId, name, amount, ...extra });
+  };
+
+  for (let d = start; d.toISOString().slice(0, 10) <= today; d = new Date(d.getTime() + 86_400_000)) {
+    const sunday = d.getUTCDay() === 0;
+    const day = d.getUTCDate();
+    if (!sunday) {
+      const people = 3 + Math.floor(rand() * 3);
+      add(d, "Upah Karyawan", `upah ${people} orang`, people * 60_000, { qty: people, unitPrice: 60_000 });
+      const gas = 4 + Math.floor(rand() * 8);
+      add(d, "Bahan Baku & Produksi", "gas", gas * 20_000, { qty: gas, unitPrice: 20_000 });
+      if (rand() < 0.3) add(d, "Bahan Baku & Produksi", "kelapa", 40 * 4_000, { qty: 40, unitPrice: 4_000 });
+      if (rand() < 0.2) add(d, "Bahan Baku & Produksi", "telur", 200_000);
+    }
+    add(d, "Rumah Tangga", pick(["belanja", "makan", "jajan"]), 10_000 * (2 + Math.floor(rand() * 12)));
+    if (rand() < 0.4) add(d, "Rumah Tangga", pick(["belanja", "air minum"]), 10_000 * (3 + Math.floor(rand() * 10)));
+    if (day % 7 === 3) add(d, "Transportasi", "bensin", 100_000 + 50_000 * Math.floor(rand() * 3));
+    if (day === 20) add(d, "Listrik & Air", "listrik", 500_000);
+    if (day === 21) add(d, "Listrik & Air", "air", 150_000);
+    if (day === 14) add(d, "Lain-lain", "perlengkapan", 100_000);
+  }
+  await db.expense.createMany({ data: rows });
 }

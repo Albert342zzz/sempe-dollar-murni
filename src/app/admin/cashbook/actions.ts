@@ -1,0 +1,199 @@
+"use server";
+
+// Cash book: daily spending and its categories.
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { isAdmin } from "@/lib/require-admin";
+import { MAX_AMOUNT, MAX_QTY, type ExpenseGroup } from "@/lib/cashbook";
+import { maxEntryDate } from "@/lib/sales-month";
+
+export type CashResult = { ok: boolean; error?: string };
+
+const DENIED: CashResult = { ok: false, error: "Tidak diizinkan." };
+const GROUPS: ExpenseGroup[] = ["USAHA", "RUMAH"];
+
+const isIsoDate = (s: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+
+function fail(e: unknown): CashResult {
+  console.error("[cashbook]", e);
+  return { ok: false, error: "Gagal menyimpan. Coba lagi." };
+}
+
+function revalidate() {
+  revalidatePath("/admin/cashbook");
+}
+
+// ---- entries -----------------------------------------------------------------
+
+export type ExpenseInput = {
+  id?: number;
+  date: string;
+  categoryId: number;
+  name: string;
+  qty: number | null;
+  unitPrice: number | null;
+  amount: number;
+  note: string;
+};
+
+function checkExpense(input: ExpenseInput): string | null {
+  const max = maxEntryDate();
+  if (!isIsoDate(String(input.date))) return "Tanggal tidak valid.";
+  if (max && input.date > max) return "Tanggal tidak boleh di masa depan.";
+  if (!String(input.name ?? "").trim()) return "Nama pengeluaran wajib diisi.";
+  if (String(input.name).trim().length > 120) return "Nama terlalu panjang.";
+  const amount = Number(input.amount);
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) return "Jumlah uang tidak valid.";
+  if (input.qty !== null && !(Number.isFinite(input.qty) && input.qty > 0 && input.qty <= MAX_QTY)) {
+    return "Jumlah barang tidak valid.";
+  }
+  if (
+    input.unitPrice !== null &&
+    !(Number.isInteger(input.unitPrice) && input.unitPrice >= 0 && input.unitPrice <= MAX_AMOUNT)
+  ) {
+    return "Harga satuan tidak valid.";
+  }
+  if (String(input.note ?? "").length > 200) return "Catatan terlalu panjang.";
+  return null;
+}
+
+export async function saveExpense(input: ExpenseInput): Promise<CashResult> {
+  if (!(await isAdmin())) return DENIED;
+  const error = checkExpense(input);
+  if (error) return { ok: false, error };
+  try {
+    const category = await prisma.expenseCategory.findUnique({
+      where: { id: Number(input.categoryId) },
+      select: { id: true, archived: true },
+    });
+    if (!category) return { ok: false, error: "Kategori tidak ditemukan." };
+    const data = {
+      date: new Date(`${input.date}T00:00:00Z`),
+      categoryId: category.id,
+      name: input.name.trim().replace(/\s+/g, " "),
+      qty: input.qty,
+      unitPrice: input.unitPrice,
+      amount: input.amount,
+      note: String(input.note ?? "").trim(),
+    };
+    if (input.id) {
+      const found = await prisma.expense.findUnique({ where: { id: Number(input.id) }, select: { id: true } });
+      if (!found) return { ok: false, error: "Catatan sudah tidak ada. Muat ulang halaman." };
+      await prisma.expense.update({ where: { id: found.id }, data });
+    } else {
+      if (category.archived) return { ok: false, error: "Kategori ini sudah diarsipkan." };
+      await prisma.expense.create({ data });
+    }
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+export async function deleteExpense(id: number): Promise<CashResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    await prisma.expense.deleteMany({ where: { id: Number(id) } });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// ---- categories --------------------------------------------------------------
+
+export type CategoryInput = {
+  id?: number;
+  name: string;
+  group: ExpenseGroup;
+  hint: string;
+  archived?: boolean;
+};
+
+export async function saveCategory(input: CategoryInput): Promise<CashResult> {
+  if (!(await isAdmin())) return DENIED;
+  const name = String(input.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name || name.length > 60) return { ok: false, error: "Nama kategori wajib diisi (maks. 60 huruf)." };
+  if (!GROUPS.includes(input.group)) return { ok: false, error: "Kelompok tidak valid." };
+  const hint = String(input.hint ?? "").trim().slice(0, 120);
+  try {
+    const clash = await prisma.expenseCategory.findFirst({
+      where: {
+        name: { equals: name, mode: "insensitive" },
+        ...(input.id ? { id: { not: Number(input.id) } } : {}),
+      },
+      select: { id: true },
+    });
+    if (clash) return { ok: false, error: "Nama kategori sudah dipakai." };
+    if (input.id) {
+      const current = await prisma.expenseCategory.findUnique({ where: { id: Number(input.id) } });
+      if (!current) return { ok: false, error: "Kategori sudah tidak ada." };
+      // Stock purchases always land in the material category, so it stays active.
+      const archived = current.key ? false : !!input.archived;
+      await prisma.expenseCategory.update({
+        where: { id: current.id },
+        data: { name, group: current.key ? current.group : input.group, hint, archived },
+      });
+    } else {
+      const last = await prisma.expenseCategory.aggregate({ _max: { sortOrder: true } });
+      await prisma.expenseCategory.create({
+        data: { name, group: input.group, hint, sortOrder: (last._max.sortOrder ?? 0) + 10 },
+      });
+    }
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// Only unused, non-system categories can be deleted; others are archived.
+export async function deleteCategory(id: number): Promise<CashResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    const c = await prisma.expenseCategory.findUnique({
+      where: { id: Number(id) },
+      select: { id: true, key: true, _count: { select: { expenses: true } } },
+    });
+    if (!c) return { ok: true };
+    if (c.key) return { ok: false, error: "Kategori bawaan tidak bisa dihapus." };
+    if (c._count.expenses > 0) {
+      return { ok: false, error: "Kategori sudah punya catatan. Arsipkan saja." };
+    }
+    await prisma.expenseCategory.delete({ where: { id: c.id } });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// Move a category one place up or down within its group.
+export async function moveCategory(id: number, direction: -1 | 1): Promise<CashResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    const c = await prisma.expenseCategory.findUnique({ where: { id: Number(id) } });
+    if (!c) return { ok: true };
+    const list = await prisma.expenseCategory.findMany({
+      where: { group: c.group },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    });
+    const i = list.findIndex((x) => x.id === c.id);
+    const j = i + (direction === -1 ? -1 : 1);
+    if (j < 0 || j >= list.length) return { ok: true };
+    [list[i], list[j]] = [list[j], list[i]];
+    await prisma.$transaction(
+      list.map((x, k) =>
+        prisma.expenseCategory.update({ where: { id: x.id }, data: { sortOrder: (k + 1) * 10 } })
+      )
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}

@@ -98,6 +98,7 @@ function revalidate(id?: number) {
   revalidatePath("/admin/recipes");
   revalidatePath("/admin/shopping");
   revalidatePath("/admin");
+  revalidatePath("/admin/cashbook"); // purchases are spending in the cash book
 }
 
 const validQty = (n: unknown): n is number =>

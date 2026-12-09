@@ -27,6 +27,8 @@ import {
   FiDollarSign,
   FiEdit3,
   FiActivity,
+  FiBook,
+  FiCreditCard,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -46,6 +48,11 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiFileText, label: "Laporan", href: "/admin/reports" },
       { icon: FiTrendingUp, label: "Analitik", href: "/admin/analytics" },
     ],
+  },
+  {
+    icon: FiCreditCard,
+    label: "Keuangan",
+    items: [{ icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" }],
   },
   {
     icon: FiPackage,
