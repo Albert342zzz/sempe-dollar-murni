@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { FiCheck, FiChevronDown, FiCopy, FiRotateCcw } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import { formatQty } from "@/lib/materials";
+import { formatPacks, formatQty, packsToBuy } from "@/lib/materials";
 import { shoppingList, type PlannedProduct } from "@/lib/hpp";
 import type { HppData } from "@/lib/hpp-data";
 import { primaryButton, secondaryButton } from "./MaterialForms";
@@ -114,7 +114,10 @@ export default function ShoppingPlanner({
     const text = [
       "Daftar Belanja",
       ...toBuy.map(
-        (r) => `- ${r.material.name}: ${formatQty(r.toBuy)} ${r.material.unit}`
+        (r) =>
+          r.material.pack
+            ? `- ${r.material.name}: ${packsToBuy(r.toBuy, r.material.pack)} ${r.material.pack.name} (kurang ${formatQty(r.toBuy)} ${r.material.unit})`
+            : `- ${r.material.name}: ${formatQty(r.toBuy)} ${r.material.unit}`
       ),
     ].join("\n");
     try {
@@ -234,12 +237,13 @@ export default function ShoppingPlanner({
                   </Link>
                   <p className="text-xs text-ink/50">
                     Butuh {formatQty(need)} · stok {formatQty(m.stock)} {m.unit}
+                    {m.pack && buy > 0 && ` · kurang ${formatQty(buy)} ${m.unit}`}
                   </p>
                 </div>
                 <div className="shrink-0 text-right tabular-nums">
                   {buy > 0 ? (
                     <p className="font-semibold text-terracotta">
-                      Beli {formatQty(buy)} {m.unit}
+                      Beli {m.pack ? `${packsToBuy(buy, m.pack)} ${m.pack.name}` : `${formatQty(buy)} ${m.unit}`}
                     </p>
                   ) : (
                     <p className="font-semibold text-olive">Cukup</p>
@@ -283,11 +287,19 @@ export default function ShoppingPlanner({
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-ink/70">
                       {formatQty(m.stock)} {m.unit}
+                      {formatPacks(m.stock, m.unit, m.pack ?? null) && (
+                        <span className="block text-xs">{formatPacks(m.stock, m.unit, m.pack ?? null)}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">
                       {buy > 0 ? (
                         <span className="text-terracotta">
-                          {formatQty(buy)} {m.unit}
+                          {m.pack ? `${packsToBuy(buy, m.pack)} ${m.pack.name}` : `${formatQty(buy)} ${m.unit}`}
+                          {m.pack && (
+                            <span className="block text-xs font-normal text-ink/60">
+                              kurang {formatQty(buy)} {m.unit}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-olive">Cukup</span>

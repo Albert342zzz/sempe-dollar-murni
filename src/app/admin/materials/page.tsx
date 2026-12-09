@@ -36,11 +36,14 @@ export default async function MaterialsPage() {
       unit: m.unit,
       minStock,
       archived: m.archived,
+      packName: m.packName,
+      packSize: m.packSize === null ? null : Number(m.packSize),
       stock,
       avgPrice,
       status: materialStatus(stock, minStock),
       lastBrand: purchases.find((p) => p.brand)?.brand ?? null,
       lastPurchase: purchases[0]?.date ?? null,
+      hasHistory: m.movements.length > 0,
     });
   }
 

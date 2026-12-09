@@ -16,6 +16,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.recipe.deleteMany();
   await db.packagingItem.deleteMany();
   await db.materialMovement.deleteMany();
+  await db.production.deleteMany();
   await db.material.deleteMany();
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
@@ -140,9 +141,20 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   }
 
   const materialId = new Map<string, number>();
+  // How some materials are bought, so stock also shows in packs.
+  const packs: Record<string, [string, number]> = {
+    "Tepung Tapioka": ["karung", 25],
+    "Tepung Terigu": ["karung", 25],
+    "Gula Pasir": ["karung", 50],
+    "Minyak Goreng": ["jerigen", 18],
+    "Mentega": ["dus", 15],
+    "Pouch Kecil": ["pak", 100],
+    "Label Stiker": ["rol", 500],
+  };
   for (const m of data.materials) {
+    const [packName, packSize] = packs[m.name] ?? ["", null];
     const row = await db.material.create({
-      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock },
+      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize },
     });
     materialId.set(m.name, row.id);
     await db.materialMovement.createMany({

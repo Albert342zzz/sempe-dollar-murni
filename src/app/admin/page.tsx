@@ -5,6 +5,7 @@ import { flavors, formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
 import StatCard from "@/components/Admin/StatCard";
+import HppAlertCard from "@/components/Admin/HppAlertCard";
 
 // Render on each request to read fresh data from the DB; never prerender at
 // build time (the build has no database connection).
@@ -169,6 +170,8 @@ export default async function AdminDashboard() {
           <FiUploadCloud /> Kelola Laporan
         </Link>
       </div>
+
+      <HppAlertCard />
 
       {reportCount === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
