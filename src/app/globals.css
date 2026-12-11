@@ -26,6 +26,19 @@ body {
   color: var(--foreground);
 }
 
+/* Tailwind v4 dropped the pointer cursor on buttons. Bring it back for every
+   clickable control in one place (base layer, so a utility such as
+   cursor-not-allowed on an element still wins). */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="color"]):not(:disabled),
+  input:is([type="file"])::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 /* Keyboard focus ring (shows only for keyboard navigation, not mouse clicks) */
 :focus-visible {
   outline: 2px solid var(--color-terracotta);
