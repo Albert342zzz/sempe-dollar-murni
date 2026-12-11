@@ -188,7 +188,7 @@ export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
       <div className="mx-4 h-px bg-cream/10" />
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+      <nav className="scrollbar-dark flex-1 space-y-0.5 overflow-y-auto py-4 pr-1 pl-3">
         <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
           Menu
         </p>
