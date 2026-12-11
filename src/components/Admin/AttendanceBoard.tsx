@@ -1,286 +1,227 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiBookOpen, FiCheck, FiEdit2, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
-import { formatRupiah } from "@/lib/flavors";
-import { dayWage, nextStatus, STATUS, STATUS_ORDER, wageNote, type AttendanceStatus } from "@/lib/attendance";
-import type { YearMonth } from "@/lib/sales-month";
-import { deleteEmployee, recordWages, saveEmployee, setAttendance, type AttendanceResult } from "@/app/admin/attendance/actions";
+import { FiCheck, FiChevronLeft, FiChevronRight, FiEdit2, FiPlus, FiRotateCcw, FiSave, FiTrash2, FiX } from "react-icons/fi";
+import {
+  longDate,
+  NOTE_MAX,
+  OPENING_MAX,
+  runningCount,
+  shiftDay,
+  shortDate,
+  type AttendanceStatus,
+  type Opening,
+  type Tally,
+} from "@/lib/attendance";
+import {
+  markAllPresent,
+  purgeEmployee,
+  removeEmployee,
+  restoreEmployee,
+  saveEmployee,
+  setAttendance,
+  type AttendanceResult,
+} from "@/app/admin/attendance/actions";
 import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
 import StatCard from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
-export type EmployeeRow = { id: number; name: string; dailyWage: number; active: boolean; note: string };
-type Mark = { employeeId: number; date: string; status: AttendanceStatus };
+type Employee = { id: number; name: string; active: boolean; opening: Opening };
+type DayMark = { status: AttendanceStatus; note: string };
+type Leave = { employeeId: number; date: string; note: string };
 
-const WEEKDAY = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 const small = `${secondaryButton} min-h-9 px-3 py-1.5 text-xs`;
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const iconButton = "rounded-lg p-2 text-ink/60 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50";
+const labelClass = "mb-1 block text-xs font-medium text-ink/60";
+const NO_TALLY: Tally = { masuk: 0, ijin: 0 };
+const pageHref = (date: string) => `/admin/attendance?d=${date}`;
 
 export default function AttendanceBoard({
-  ym,
-  days,
+  date,
+  today,
   maxDate,
   employees,
-  inactive,
-  marks: initialMarks,
-  recorded,
+  dayMarks,
+  before,
+  leaves,
 }: {
-  ym: YearMonth;
-  days: number;
+  date: string; // the day being filled in
+  today: string;
   maxDate: string | null;
-  employees: EmployeeRow[];
-  inactive: EmployeeRow[];
-  marks: Mark[];
-  recorded: Record<string, number>; // date -> amount already in the cash book
+  employees: Employee[];
+  dayMarks: { employeeId: number; status: AttendanceStatus; note: string }[];
+  before: Record<number, Tally>; // counted marks before `date`
+  leaves: Leave[]; // counted Ijin before `date`
 }) {
   const router = useRouter();
-  const [marks, setMarks] = useState(() => new Map(initialMarks.map((m) => [`${m.employeeId}|${m.date}`, m.status])));
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [marks, setMarks] = useState(() => new Map(dayMarks.map((m) => [m.employeeId, { status: m.status, note: m.note }])));
+  const [adding, setAdding] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
-  const [pending, start] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
+  const [bulkPending, startBulk] = useTransition();
+  const queue = useRef(new Map<number, Promise<void>>()); // one save at a time per employee
 
-  const prefix = `${ym.year}-${String(ym.month).padStart(2, "0")}`;
-  const dates = Array.from({ length: days }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
-  const wageOf = useMemo(() => {
-    const m = new Map(employees.map((e) => [e.id, e.dailyWage]));
-    return (id: number) => m.get(id) ?? 0;
-  }, [employees]);
-
-  const perDay = dates.map((date) => {
-    const dayMarks = employees.flatMap((e) => {
-      const status = marks.get(`${e.id}|${date}`);
-      return status ? [{ employeeId: e.id, status }] : [];
-    });
-    return { date, ...dayWage(dayMarks, wageOf), saved: recorded[date] };
-  });
-  const payable = perDay.filter((d) => d.total > 0 || d.saved != null);
-  const stale = payable.filter((d) => d.saved !== d.total);
-  const doneEditing = () => {
-    setEditing(null);
-    router.refresh();
+  const active = employees.filter((e) => e.active);
+  const inactive = employees.filter((e) => !e.active);
+  const dayMark = (id: number): DayMark | null => marks.get(id) ?? null;
+  const countOf = (e: Employee) => runningCount(e.opening, before[e.id] ?? NO_TALLY, date, dayMark(e.id)?.status ?? null);
+  const leavesOf = (e: Employee) => {
+    const list = leaves.filter((l) => l.employeeId === e.id);
+    const m = dayMark(e.id);
+    if (m?.status === "IJIN" && (!e.opening.date || date > e.opening.date)) list.push({ employeeId: e.id, date, note: m.note });
+    return list;
   };
-  const monthTotal = perDay.reduce((s, d) => s + d.total, 0);
-  const savedTotal = Object.values(recorded).reduce((s, v) => s + v, 0);
+  const masukToday = active.filter((e) => dayMark(e.id)?.status === "MASUK").length;
+  const ijinToday = active.filter((e) => dayMark(e.id)?.status === "IJIN").length;
+  const open = active.filter((e) => !dayMark(e.id));
+  const next = shiftDay(date, 1);
+  const canNext = !maxDate || next <= maxDate;
 
-  function toggle(employeeId: number, date: string) {
-    const key = `${employeeId}|${date}`;
-    const before = marks.get(key) ?? null;
-    const after = nextStatus(before);
-    const apply = (s: AttendanceStatus | null) =>
-      setMarks((m) => {
-        const n = new Map(m);
-        if (s) n.set(key, s);
-        else n.delete(key);
-        return n;
-      });
-    apply(after);
-    setAttendance(employeeId, date, after)
+  const put = (id: number, m: DayMark | null) =>
+    setMarks((all) => {
+      const n = new Map(all);
+      if (m) n.set(id, m);
+      else n.delete(id);
+      return n;
+    });
+
+  // Optimistic: show the change at once, undo it if saving fails. Saves of
+  // one employee run in order, so a quick note-then-Masuk can't swap.
+  function mark(id: number, m: DayMark | null) {
+    const prev = dayMark(id);
+    put(id, m);
+    const save = (queue.current.get(id) ?? Promise.resolve())
+      .then(() => setAttendance(id, date, m?.status ?? null, m?.note ?? ""))
       .then((res) => {
         if (!res.ok) {
-          apply(before);
+          put(id, prev);
           window.alert(res.error ?? "Gagal menyimpan.");
         }
       })
       .catch(() => {
-        apply(before);
+        put(id, prev);
         window.alert("Koneksi bermasalah. Coba lagi.");
       });
+    queue.current.set(id, save);
   }
 
-  function record(list: string[]) {
-    setMessage(null);
-    start(async () => {
+  function allPresent() {
+    const ids = open.map((e) => e.id);
+    ids.forEach((id) => put(id, { status: "MASUK", note: "" }));
+    startBulk(async () => {
       try {
-        const res = await recordWages(list);
-        if (!res.ok) window.alert(res.error ?? "Gagal.");
-        else {
-          setMessage(res.recorded ? `${res.recorded} hari upah tercatat di Buku Kas.` : "Buku Kas sudah diperbarui.");
-          router.refresh();
-        }
-      } catch {
-        window.alert("Koneksi bermasalah. Coba lagi.");
+        const res = await markAllPresent(date);
+        if (!res.ok) throw new Error(res.error);
+      } catch (e) {
+        ids.forEach((id) => put(id, null));
+        window.alert(e instanceof Error && e.message ? e.message : "Koneksi bermasalah. Coba lagi.");
       }
     });
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Karyawan aktif" value={`${employees.filter((e) => e.active).length} orang`} />
-        <StatCard label="Hari kerja" value={`${perDay.reduce((s, d) => s + d.workers, 0).toLocaleString("id-ID")} hari`} sub="setengah hari dihitung ½" />
-        <StatCard label="Upah bulan ini" value={formatRupiah(monthTotal)} sub="dari absensi" />
-        <StatCard
-          label="Sudah di Buku Kas"
-          value={formatRupiah(savedTotal)}
-          sub={stale.length ? `${stale.length} hari belum dicatat / berubah` : "semua sudah dicatat"}
-          tone={stale.length ? "down" : undefined}
+    <div className="space-y-5">
+      {/* Day */}
+      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-brown/15 bg-cream p-3 sm:p-4">
+        <Link href={pageHref(shiftDay(date, -1))} aria-label="Hari sebelumnya" className={iconButton}>
+          <FiChevronLeft className="h-5 w-5" />
+        </Link>
+        <input
+          type="date"
+          aria-label="Tanggal"
+          value={date}
+          max={maxDate ?? undefined}
+          onChange={(e) => e.target.value && router.push(pageHref(e.target.value))}
+          className="min-h-11 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta"
         />
+        {canNext ? (
+          <Link href={pageHref(next)} aria-label="Hari berikutnya" className={iconButton}>
+            <FiChevronRight className="h-5 w-5" />
+          </Link>
+        ) : (
+          <span className={`${iconButton} opacity-30`} aria-hidden>
+            <FiChevronRight className="h-5 w-5" />
+          </span>
+        )}
+        <p className="w-full font-medium text-ink sm:w-auto">{longDate(date)}</p>
+        {date !== today && (
+          <Link href={pageHref(today)} className={`${small} ml-auto`}>
+            Hari ini
+          </Link>
+        )}
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Karyawan" value={`${active.length} orang`} />
+        <StatCard label="Masuk" value={`${masukToday} orang`} tone={masukToday ? "up" : undefined} />
+        <StatCard label="Ijin" value={`${ijinToday} orang`} />
+        <StatCard label="Belum diisi" value={`${open.length} orang`} tone={open.length ? "down" : undefined} />
       </div>
 
-      {/* Employees */}
-      <section className="rounded-2xl border border-brown/15 bg-cream p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-ink">Karyawan</h2>
-          <div className="flex gap-2">
-            {inactive.length > 0 && (
-              <button type="button" onClick={() => setShowInactive((v) => !v)} className={small}>
-                {showInactive ? "Sembunyikan" : `Nonaktif (${inactive.length})`}
+      {/* Employees of the day */}
+      <section className="rounded-2xl border border-brown/15 bg-cream">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brown/10 p-4">
+          <div>
+            <h2 className="font-semibold text-ink">Karyawan</h2>
+            <p className="text-xs text-ink/60">Angka di kiri = jumlah hari masuk sampai {shortDate(date)}.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {open.length > 0 && (
+              <button type="button" onClick={allPresent} disabled={bulkPending} className={small}>
+                {bulkPending ? <Spinner className="h-4 w-4" /> : <FiCheck />} Semua masuk ({open.length})
               </button>
             )}
-            {editing !== "new" && (
-              <button type="button" onClick={() => setEditing("new")} className={small}>
+            {!adding && (
+              <button type="button" onClick={() => setAdding(true)} className={small}>
                 <FiPlus /> Tambah karyawan
               </button>
             )}
           </div>
         </div>
-        {editing === "new" && <EmployeeForm onCancel={() => setEditing(null)} onDone={doneEditing} />}
-        {employees.length === 0 && editing !== "new" ? (
-          <p className="text-sm text-ink/60">Belum ada karyawan. Tambahkan dulu, lalu isi absensinya di bawah.</p>
+        {adding && (
+          <div className="border-b border-brown/10 p-4">
+            <EmployeeForm date={date} maxDate={maxDate} onCancel={() => setAdding(false)} onDone={() => setAdding(false)} />
+          </div>
+        )}
+        {active.length === 0 ? (
+          <p className="p-4 text-sm text-ink/60">Belum ada karyawan. Klik &quot;Tambah karyawan&quot; dulu.</p>
         ) : (
           <ul className="divide-y divide-brown/10">
-            {[...employees, ...(showInactive ? inactive : [])].map((e) =>
-              editing === e.id ? (
-                <li key={e.id} className="py-2">
-                  <EmployeeForm row={e} onCancel={() => setEditing(null)} onDone={doneEditing} />
-                </li>
-              ) : (
-                <EmployeeItem key={e.id} row={e} onEdit={() => setEditing(e.id)} onDone={() => router.refresh()} />
-              ),
-            )}
+            {active.map((e) => (
+              <EmployeeRow
+                key={e.id}
+                employee={e}
+                date={date}
+                maxDate={maxDate}
+                day={dayMark(e.id)}
+                count={countOf(e)}
+                leaves={leavesOf(e)}
+                onMark={(m) => mark(e.id, m)}
+              />
+            ))}
           </ul>
         )}
       </section>
 
-      {/* Grid */}
-      {employees.length > 0 && (
-        <section className="space-y-2">
-          <div className="flex flex-wrap gap-2 text-xs">
-            {STATUS_ORDER.map((s) => (
-              <span key={s} className="inline-flex items-center gap-1.5 text-ink/70">
-                <span className={`inline-flex h-5 w-5 items-center justify-center rounded font-semibold ${STATUS[s].className}`}>{STATUS[s].short}</span>
-                {STATUS[s].label}
-              </span>
-            ))}
-          </div>
-          <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
-            <table className="w-max min-w-full border-collapse text-xs">
-              <thead>
-                <tr className="text-ink/60">
-                  <th className="sticky left-0 z-10 bg-cream px-3 py-2 text-left font-medium">Nama</th>
-                  {dates.map((d) => {
-                    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
-                    return (
-                      <th key={d} className={`px-0.5 py-2 text-center font-medium ${wd === 0 ? "text-terracotta" : ""}`}>
-                        <span className="block text-[10px] font-normal">{WEEKDAY[wd]}</span>
-                        {Number(d.slice(8))}
-                      </th>
-                    );
-                  })}
-                  <th className="px-3 py-2 text-right font-medium">Hari</th>
-                  <th className="px-3 py-2 text-right font-medium">Upah</th>
-                </tr>
-              </thead>
-              <tbody>
-                {employees.map((e) => {
-                  let worked = 0;
-                  for (const d of dates) {
-                    const s = marks.get(`${e.id}|${d}`);
-                    if (s) worked += STATUS[s].factor;
-                  }
-                  return (
-                    <tr key={e.id} className="border-t border-brown/10">
-                      <th className="sticky left-0 z-10 max-w-36 truncate bg-cream px-3 py-1.5 text-left font-medium text-ink" title={e.name}>
-                        {e.name}
-                        {!e.active && <span className="ml-1 font-normal text-ink/40">(nonaktif)</span>}
-                      </th>
-                      {dates.map((d) => {
-                        const s = marks.get(`${e.id}|${d}`);
-                        const future = maxDate != null && d > maxDate;
-                        return (
-                          <td key={d} className="px-0.5 py-1 text-center">
-                            <button
-                              type="button"
-                              disabled={future}
-                              onClick={() => toggle(e.id, d)}
-                              title={`${e.name}, ${dayLabel(d)}: ${s ? STATUS[s].label : "kosong"}`}
-                              aria-label={`${e.name} ${dayLabel(d)}: ${s ? STATUS[s].label : "kosong"}`}
-                              className={`h-7 w-7 cursor-pointer rounded font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
-                                s ? STATUS[s].className : "border border-brown/15 text-ink/30 hover:bg-cream-soft"
-                              }`}
-                            >
-                              {s ? STATUS[s].short : ""}
-                            </button>
-                          </td>
-                        );
-                      })}
-                      <td className="px-3 py-1.5 text-right tabular-nums text-ink">{worked.toLocaleString("id-ID")}</td>
-                      <td className="px-3 py-1.5 text-right font-medium tabular-nums text-ink">{formatRupiah(Math.round(worked * e.dailyWage))}</td>
-                    </tr>
-                  );
-                })}
-                <tr className="border-t border-brown/20 text-ink/60">
-                  <th className="sticky left-0 z-10 bg-cream px-3 py-1.5 text-left font-medium">Orang</th>
-                  {perDay.map((d) => (
-                    <td key={d.date} className="px-0.5 py-1.5 text-center tabular-nums">
-                      {d.workers ? d.workers.toLocaleString("id-ID") : ""}
-                    </td>
-                  ))}
-                  <td />
-                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-ink">{formatRupiah(monthTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {/* Wages per day */}
-      {payable.length > 0 && (
-        <section className="rounded-2xl border border-brown/15 bg-cream p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-semibold text-ink">Upah harian ke Buku Kas</h2>
-              <p className="text-xs text-ink/60">Masuk ke kategori &quot;Upah Karyawan&quot;. Kalau absensi diubah, klik Perbarui.</p>
-            </div>
-            {stale.length > 0 && (
-              <button type="button" disabled={pending} onClick={() => record(stale.map((d) => d.date))} className={primaryButton}>
-                {pending ? <Spinner className="h-4 w-4" /> : <FiBookOpen />} Catat semua ({stale.length})
-              </button>
-            )}
-          </div>
-          {message && <p className="mb-2 text-sm text-olive">{message}</p>}
-          <ul className="divide-y divide-brown/10">
-            {payable.map((d) => {
-              const synced = d.saved === d.total;
-              return (
-                <li key={d.date} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                  <span className="w-28 font-medium text-ink">{dayLabel(d.date)}</span>
-                  <span className="min-w-0 flex-1 text-ink/60">{d.total ? wageNote(d.full, d.half) : "tidak ada yang dibayar"}</span>
-                  <span className="font-medium tabular-nums text-ink">{formatRupiah(d.total)}</span>
-                  {synced ? (
-                    <span className="inline-flex w-28 items-center justify-end gap-1 text-xs text-olive">
-                      <FiCheck /> Tercatat
-                    </span>
-                  ) : (
-                    <span className="flex w-28 justify-end">
-                      <button type="button" disabled={pending} onClick={() => record([d.date])} className={small}>
-                        {d.saved == null ? "Catat" : d.total ? "Perbarui" : "Hapus"}
-                      </button>
-                    </span>
-                  )}
-                  {!synced && d.saved != null && (
-                    <span className="w-full text-xs text-brown">Di Buku Kas tercatat {formatRupiah(d.saved)}.</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+      {inactive.length > 0 && (
+        <section className="rounded-2xl border border-brown/15 bg-cream">
+          <button
+            type="button"
+            onClick={() => setShowInactive((v) => !v)}
+            aria-expanded={showInactive}
+            className="flex w-full items-center justify-between gap-2 p-4 text-left text-sm font-medium text-ink/70"
+          >
+            Sudah tidak bekerja ({inactive.length})
+            <FiChevronRight className={`transition ${showInactive ? "rotate-90" : ""}`} />
+          </button>
+          {showInactive && (
+            <ul className="divide-y divide-brown/10 border-t border-brown/10">
+              {inactive.map((e) => (
+                <InactiveRow key={e.id} employee={e} count={countOf(e)} />
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>
@@ -288,15 +229,19 @@ export default function AttendanceBoard({
 }
 
 function useAction() {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (action: () => Promise<AttendanceResult>, onOk: () => void) => {
+  const run = (fn: () => Promise<AttendanceResult>, onDone?: () => void) => {
     setError(null);
     start(async () => {
       try {
-        const res = await action();
-        if (res.ok) onOk();
-        else setError(res.error ?? "Gagal menyimpan.");
+        const res = await fn();
+        if (!res.ok) setError(res.error ?? "Gagal menyimpan.");
+        else {
+          onDone?.();
+          router.refresh();
+        }
       } catch {
         setError("Koneksi bermasalah. Coba lagi.");
       }
@@ -305,83 +250,264 @@ function useAction() {
   return { pending, error, run };
 }
 
-function EmployeeItem({ row, onEdit, onDone }: { row: EmployeeRow; onEdit: () => void; onDone: () => void }) {
+// "termasuk 215 hari s/d 31 Des 2026" / "dihitung ulang setelah 20 Mar 2027"
+function openingText(o: Opening) {
+  if (!o.date) return null;
+  return o.days > 0 ? `termasuk ${o.days} hari s/d ${shortDate(o.date)}` : `dihitung ulang setelah ${shortDate(o.date)}`;
+}
+
+function EmployeeRow({
+  employee,
+  date,
+  maxDate,
+  day,
+  count,
+  leaves,
+  onMark,
+}: {
+  employee: Employee;
+  date: string;
+  maxDate: string | null;
+  day: DayMark | null;
+  count: Tally;
+  leaves: Leave[];
+  onMark: (m: DayMark | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [showLeaves, setShowLeaves] = useState(false);
+  const [note, setNote] = useState(day?.note ?? "");
+  const noteRef = useRef<HTMLInputElement>(null);
   const { pending, error, run } = useAction();
+  const status = day?.status ?? null;
+  const beforeOpening = !!employee.opening.date && date < employee.opening.date;
+  const opening = openingText(employee.opening);
+
+  const choose = (s: AttendanceStatus) => {
+    if (status === s) return onMark(null); // tap again to clear
+    if (s === "IJIN") {
+      onMark({ status: "IJIN", note });
+      setTimeout(() => noteRef.current?.focus(), 0);
+    } else onMark({ status: "MASUK", note: "" });
+  };
+  const saveNote = () => {
+    const text = note.trim().replace(/\s+/g, " ");
+    if (status === "IJIN" && text !== day?.note) onMark({ status: "IJIN", note: text });
+  };
+
+  if (editing) {
+    return (
+      <li className="p-4">
+        <EmployeeForm employee={employee} date={date} maxDate={maxDate} onCancel={() => setEditing(false)} onDone={() => setEditing(false)} />
+      </li>
+    );
+  }
+
   return (
-    <li className="flex flex-wrap items-center gap-3 py-2">
-      <div className="min-w-0 flex-1">
-        <p className={`truncate font-medium ${row.active ? "text-ink" : "text-ink/50"}`}>
-          {row.name}
-          {!row.active && <span className="ml-1 text-xs font-normal">(nonaktif)</span>}
-        </p>
-        <p className="text-xs text-ink/60">
-          {formatRupiah(row.dailyWage)} / hari{row.note && ` · ${row.note}`}
-        </p>
-      </div>
-      <div className="flex gap-1">
-        {!row.active && (
-          <button type="button" disabled={pending} onClick={() => run(() => saveEmployee({ ...row, active: true }), onDone)} className={small}>
-            Aktifkan
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-14 shrink-0 text-center" title={beforeOpening ? "Sebelum tanggal hitungan awal" : "Jumlah hari masuk"}>
+          <p className="text-2xl leading-none font-semibold text-ink tabular-nums">{beforeOpening ? "–" : count.masuk}</p>
+          <p className="mt-0.5 text-[10px] text-ink/50">hari masuk</p>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium text-ink">{employee.name}</p>
+          <p className="text-xs text-ink/50">
+            {opening && <span>{opening}</span>}
+            {opening && count.ijin > 0 && " · "}
+            {count.ijin > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowLeaves((v) => !v)}
+                aria-expanded={showLeaves}
+                className="text-ink/60 underline decoration-dotted underline-offset-2 hover:text-ink"
+              >
+                {count.ijin}× ijin
+              </button>
+            )}
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label={`Absensi ${employee.name}`}
+          className="order-last flex w-full overflow-hidden rounded-xl border border-brown/20 sm:order-none sm:w-auto"
+        >
+          <button
+            type="button"
+            aria-pressed={status === "MASUK"}
+            onClick={() => choose("MASUK")}
+            className={`min-h-10 flex-1 px-4 text-sm font-medium transition sm:flex-none ${status === "MASUK" ? "bg-olive text-white" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
+          >
+            Masuk
           </button>
-        )}
-        <button type="button" onClick={onEdit} aria-label={`Ubah ${row.name}`} className="rounded-lg p-2 text-ink/60 transition hover:bg-cream-soft hover:text-ink">
-          <FiEdit2 />
-        </button>
-        {row.active && (
+          <button
+            type="button"
+            aria-pressed={status === "IJIN"}
+            onClick={() => choose("IJIN")}
+            className={`min-h-10 flex-1 border-l border-brown/20 px-4 text-sm font-medium transition sm:flex-none ${status === "IJIN" ? "bg-gold/50 text-brown" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
+          >
+            Ijin
+          </button>
+        </div>
+        <div className="flex">
+          <button type="button" onClick={() => setEditing(true)} aria-label={`Ubah ${employee.name}`} className={iconButton}>
+            <FiEdit2 />
+          </button>
           <button
             type="button"
             disabled={pending}
-            aria-label={`Hapus ${row.name}`}
+            aria-label={`Hapus ${employee.name}`}
             onClick={() => {
-              if (window.confirm(`Hapus "${row.name}"? Kalau sudah punya absensi, karyawan hanya dinonaktifkan.`)) run(() => deleteEmployee(row.id), onDone);
+              if (window.confirm(`${employee.name} sudah tidak bekerja lagi? Namanya dihapus dari daftar, catatan absensinya tetap disimpan.`)) {
+                run(() => removeEmployee(employee.id));
+              }
             }}
-            className="rounded-lg p-2 text-ink/60 transition hover:bg-cream-soft hover:text-red-600"
+            className={`${iconButton} hover:text-red-600`}
           >
             {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
           </button>
-        )}
+        </div>
       </div>
+      {status === "IJIN" && (
+        <div className="mt-2 sm:pl-[4.25rem]">
+          <input
+            ref={noteRef}
+            type="text"
+            value={note}
+            maxLength={NOTE_MAX}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={saveNote}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Keterangan ijin, mis. sakit"
+            aria-label={`Keterangan ijin ${employee.name}`}
+            className={inputClass}
+          />
+        </div>
+      )}
+      {showLeaves && leaves.length > 0 && (
+        <ul className="mt-2 space-y-1 rounded-xl bg-cream-soft/60 p-3 text-xs text-ink/70 sm:ml-[4.25rem]">
+          {leaves.map((m) => (
+            <li key={m.date} className="flex gap-2">
+              <span className="w-24 shrink-0 tabular-nums">{shortDate(m.date)}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{m.note || <span className="text-ink/40">tanpa keterangan</span>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="mt-2 text-sm text-terracotta">{error}</p>}
+    </li>
+  );
+}
+
+function InactiveRow({ employee, count }: { employee: Employee; count: Tally }) {
+  const { pending, error, run } = useAction();
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-ink/60">{employee.name}</p>
+        <p className="text-xs text-ink/50">
+          {count.masuk} hari masuk{count.ijin ? `, ${count.ijin}× ijin` : ""}
+        </p>
+      </div>
+      <button type="button" disabled={pending} onClick={() => run(() => restoreEmployee(employee.id))} className={small}>
+        <FiRotateCcw /> Aktifkan lagi
+      </button>
+      <button
+        type="button"
+        disabled={pending}
+        aria-label={`Hapus permanen ${employee.name}`}
+        onClick={() => {
+          if (window.confirm(`Hapus permanen ${employee.name} beserta semua catatan absensinya? Ini tidak bisa dibatalkan.`)) {
+            run(() => purgeEmployee(employee.id));
+          }
+        }}
+        className={`${iconButton} hover:text-red-600`}
+      >
+        {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
+      </button>
       {error && <p className="w-full text-sm text-terracotta">{error}</p>}
     </li>
   );
 }
 
-function EmployeeForm({ row, onCancel, onDone }: { row?: EmployeeRow; onCancel: () => void; onDone: () => void }) {
-  const [name, setName] = useState(row?.name ?? "");
-  const [wage, setWage] = useState(row ? String(row.dailyWage) : "");
-  const [note, setNote] = useState(row?.note ?? "");
+// Name plus the opening count: days already worked up to a date (carried over
+// from the old book), or 0 from the day THR was paid to start counting again.
+function EmployeeForm({
+  employee,
+  date,
+  maxDate,
+  onCancel,
+  onDone,
+}: {
+  employee?: Employee;
+  date: string;
+  maxDate: string | null;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const o = employee?.opening;
+  const [name, setName] = useState(employee?.name ?? "");
+  const [days, setDays] = useState(o?.date ? String(o.days) : "");
+  const [asOf, setAsOf] = useState(o?.date ?? shiftDay(date, -1));
   const { pending, error, run } = useAction();
+  const hasOpening = days !== "";
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveEmployee({ id: row?.id, name, dailyWage: Number(wage) || 0, active: row?.active ?? true, note }), onDone);
+        run(
+          () => saveEmployee({ id: employee?.id, name, openingDays: hasOpening ? Number(days) : 0, openingDate: hasOpening ? asOf : null }),
+          onDone,
+        );
       }}
-      className="mb-3 space-y-3 rounded-xl border border-brown/15 bg-cream-soft/60 p-3"
+      className="space-y-3 rounded-xl border border-brown/15 bg-cream-soft/60 p-3"
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
         <label className="block min-w-0">
           <span className={labelClass}>Nama</span>
-          <input type="text" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoFocus />
+          <input
+            type="text"
+            required
+            maxLength={60}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nama karyawan"
+            className={inputClass}
+            autoFocus
+          />
         </label>
         <label className="block min-w-0">
-          <span className={labelClass}>Upah per hari (Rp)</span>
+          <span className={labelClass}>Sudah masuk (hari)</span>
           <input
             type="text"
             inputMode="numeric"
-            required
-            value={wage}
-            onChange={(e) => setWage(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            placeholder="mis. 60000"
+            value={days}
+            onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, String(OPENING_MAX).length))}
+            placeholder="kosong = karyawan baru"
             className={inputClass}
           />
         </label>
         <label className="block min-w-0">
-          <span className={labelClass}>Catatan</span>
-          <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Opsional" className={inputClass} />
+          <span className={labelClass}>Sampai tanggal</span>
+          <input
+            type="date"
+            required={hasOpening}
+            disabled={!hasOpening}
+            value={asOf}
+            max={maxDate ?? undefined}
+            onChange={(e) => setAsOf(e.target.value)}
+            className={inputClass}
+          />
         </label>
       </div>
-      {row && <p className="text-xs text-ink/60">Upah baru berlaku untuk hari yang dicatat/diperbarui ke Buku Kas setelah ini.</p>}
+      <p className="text-xs text-ink/60">
+        Untuk karyawan lama, isi jumlah hari masuknya sampai tanggal tertentu (mis. 215 hari s/d 31 Des 2026). Hari masuk setelah tanggal itu ditambahkan
+        otomatis. Setelah THR dibayar, isi 0 dengan tanggal THR supaya hitungan mulai lagi.
+      </p>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
           <FiX /> Batal

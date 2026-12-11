@@ -60,7 +60,6 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" },
       { icon: FiBriefcase, label: "Kas & Bank", href: "/admin/accounts" },
       { icon: FiPieChart, label: "Laba Rugi", href: "/admin/profit" },
-      { icon: FiCalendar, label: "Absensi", href: "/admin/attendance" },
     ],
   },
   {
@@ -71,6 +70,7 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
       { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
       { icon: FiActivity, label: "Catat Produksi", href: "/admin/production-log" },
+      { icon: FiCalendar, label: "Absensi Karyawan", href: "/admin/attendance" },
       { icon: FiArchive, label: "Stok Barang Jadi", href: "/admin/stock" },
       { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
       { icon: FiShoppingCart, label: "Daftar Belanja", href: "/admin/shopping" },

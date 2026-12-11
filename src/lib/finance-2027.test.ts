@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { periodStock, stockValue, type StockMove, type StockSale } from "./product-stock";
 import { balances, periodFlows, type AccountInfo, type Flow } from "./accounts";
-import { dayWage, nextStatus, wageNote } from "./attendance";
+import { runningCount, shiftDay } from "./attendance";
 import { materialValueAt, monthResult } from "./profit";
 import type { Movement } from "./materials";
 
@@ -66,23 +66,28 @@ describe("cash & bank balances", () => {
 });
 
 describe("attendance", () => {
-  it("cycles statuses and back to empty", () => {
-    expect(nextStatus(null)).toBe("HADIR");
-    expect(nextStatus("HADIR")).toBe("SETENGAH");
-    expect(nextStatus("LIBUR")).toBe(null);
+  const carried = { days: 215, date: "2026-12-31" };
+  const before = { masuk: 20, ijin: 1 };
+
+  it("adds the days worked after the carried-over count", () => {
+    expect(runningCount(carried, before, "2027-01-25", "MASUK")).toEqual({ masuk: 236, ijin: 1 });
+    expect(runningCount(carried, before, "2027-01-25", "IJIN")).toEqual({ masuk: 235, ijin: 2 });
+    expect(runningCount(carried, before, "2027-01-25", null)).toEqual({ masuk: 235, ijin: 1 });
   });
 
-  it("pays full and half days", () => {
-    const w = dayWage(
-      [
-        { employeeId: 1, status: "HADIR" },
-        { employeeId: 2, status: "SETENGAH" },
-        { employeeId: 3, status: "SAKIT" },
-      ],
-      (id) => (id === 1 ? 60_000 : 55_001),
-    );
-    expect(w).toEqual({ total: 60_000 + 27_501, workers: 1.5, full: 1, half: 1 });
-    expect(wageNote(w.full, w.half)).toBe("1 hadir, 1 setengah hari");
+  it("does not count the opening day twice, and shows nothing before it", () => {
+    expect(runningCount(carried, { masuk: 0, ijin: 0 }, "2026-12-31", "MASUK")).toEqual({ masuk: 215, ijin: 0 });
+    expect(runningCount(carried, { masuk: 0, ijin: 0 }, "2026-12-30", "MASUK")).toEqual({ masuk: 0, ijin: 0 });
+  });
+
+  it("counts every mark when there is no opening, and restarts after THR", () => {
+    expect(runningCount({ days: 0, date: null }, { masuk: 3, ijin: 0 }, "2027-01-05", "MASUK")).toEqual({ masuk: 4, ijin: 0 });
+    expect(runningCount({ days: 0, date: "2027-03-05" }, { masuk: 2, ijin: 0 }, "2027-03-08", "MASUK")).toEqual({ masuk: 3, ijin: 0 });
+  });
+
+  it("moves between days", () => {
+    expect(shiftDay("2027-01-01", -1)).toBe("2026-12-31");
+    expect(shiftDay("2028-02-28", 1)).toBe("2028-02-29");
   });
 });
 

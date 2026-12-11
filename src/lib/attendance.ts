@@ -1,47 +1,42 @@
-// Employee attendance and daily wages (client-safe, no prisma).
+// Employee attendance (client-safe, no prisma).
+//
+// Each day an employee is marked Masuk, or Ijin with a reason. The running
+// number of days worked (the old hand-counted 20, 21, 22, … column, used for
+// THR) is an opening count plus every Masuk after the opening date. The
+// opening count carries days over from the old book, or restarts at 0 after
+// THR is paid.
 
-export type AttendanceStatus = "HADIR" | "SETENGAH" | "IJIN" | "SAKIT" | "ALPHA" | "LIBUR";
+export type AttendanceStatus = "MASUK" | "IJIN";
+export const STATUSES: AttendanceStatus[] = ["MASUK", "IJIN"];
+export const NOTE_MAX = 100;
+export const OPENING_MAX = 20_000;
 
-export const STATUS: Record<AttendanceStatus, { label: string; short: string; factor: number; className: string }> = {
-  HADIR: { label: "Hadir", short: "H", factor: 1, className: "bg-olive text-white" },
-  SETENGAH: { label: "Setengah hari", short: "½", factor: 0.5, className: "bg-olive/40 text-ink" },
-  IJIN: { label: "Ijin", short: "I", factor: 0, className: "bg-gold/40 text-brown" },
-  SAKIT: { label: "Sakit", short: "S", factor: 0, className: "bg-sky-200 text-sky-900" },
-  ALPHA: { label: "Alpha", short: "A", factor: 0, className: "bg-rose-200 text-rose-900" },
-  LIBUR: { label: "Libur", short: "L", factor: 0, className: "bg-ink/10 text-ink/60" },
-};
+export type Mark = { employeeId: number; date: string; status: AttendanceStatus; note: string };
+export type Tally = { masuk: number; ijin: number };
+// `days` worked up to and including `date`; date null means no opening count.
+export type Opening = { days: number; date: string | null };
 
-export const STATUS_ORDER: AttendanceStatus[] = ["HADIR", "SETENGAH", "IJIN", "SAKIT", "ALPHA", "LIBUR"];
-
-// Click cycle: empty → Hadir → Setengah → … → Libur → empty.
-export function nextStatus(s: AttendanceStatus | null): AttendanceStatus | null {
-  if (s === null) return STATUS_ORDER[0];
-  const i = STATUS_ORDER.indexOf(s);
-  return i === STATUS_ORDER.length - 1 ? null : STATUS_ORDER[i + 1];
+// The count shown for `day`: `before` holds the marks after the opening date
+// and before `day`; `mark` is the day's own mark. Days on or before the
+// opening date are already inside the opening count.
+export function runningCount(opening: Opening, before: Tally, day: string, mark: AttendanceStatus | null): Tally {
+  if (opening.date && day < opening.date) return { masuk: 0, ijin: 0 };
+  const own = !opening.date || day > opening.date;
+  return {
+    masuk: opening.days + before.masuk + (own && mark === "MASUK" ? 1 : 0),
+    ijin: before.ijin + (own && mark === "IJIN" ? 1 : 0),
+  };
 }
 
-export const WAGE_PREFIX = "UPAH:";
-export const wageRef = (date: string) => `${WAGE_PREFIX}${date}`;
+export const isIsoDate = (s: unknown): s is string =>
+  typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
-export type DayMark = { employeeId: number; status: AttendanceStatus };
-
-// Wage owed for one day: Hadir = full day, Setengah = half (rounded to rupiah).
-export function dayWage(marks: DayMark[], wageOf: (employeeId: number) => number) {
-  let total = 0;
-  let workers = 0;
-  let full = 0;
-  let half = 0;
-  for (const m of marks) {
-    const f = STATUS[m.status].factor;
-    if (!f) continue;
-    total += Math.round(wageOf(m.employeeId) * f);
-    workers += f;
-    if (f === 1) full++;
-    else half++;
-  }
-  return { total, workers, full, half };
+export function shiftDay(iso: string, delta: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function wageNote(full: number, half: number) {
-  return [full && `${full} hadir`, half && `${half} setengah hari`].filter(Boolean).join(", ");
-}
+export const longDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+export const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
