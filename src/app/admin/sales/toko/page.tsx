@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { paidSum } from "@/lib/sales-ledger";
-import SalesTabs from "@/components/Admin/SalesTabs";
 import CustomerManager, { type CustomerRow, type PriceCatalog } from "@/components/Admin/CustomerManager";
 
 export const dynamic = "force-dynamic";
@@ -73,7 +72,6 @@ export default async function CustomersPage() {
           Satu toko satu nama, supaya laporan per toko akurat. Toko baru masuk otomatis saat nota disimpan.
         </p>
       </div>
-      <SalesTabs />
       <CustomerManager rows={rows} unlinked={unlinked} catalog={catalog} special={specialByShop} />
     </div>
   );

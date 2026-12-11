@@ -5,7 +5,7 @@ import { monthReports } from "@/lib/sales-entries";
 import { customerKey } from "@/lib/sales-customers";
 import SalesEntryManager, { type Receipt, type ReceiptLine } from "@/components/Admin/SalesEntryManager";
 import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
-import SalesTabs from "@/components/Admin/SalesTabs";
+import NotaMobile from "@/components/Admin/NotaMobile";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
@@ -103,15 +103,33 @@ export default async function SalesEntryPage({
 
   return (
     <div className="p-4 sm:p-6 md:p-8">
+      <AccountsProvider accounts={accounts}>
+      {/* Phones and tablets: the simple screen, made for older users. */}
+      <div className="lg:hidden">
+        <h1 className="sr-only">Nota Penjualan</h1>
+        <NotaMobile
+          key={`${ym.year}-${ym.month}`}
+          year={ym.year}
+          month={ym.month}
+          receipts={receipts}
+          flavors={flavors}
+          sizes={sizeLabels}
+          prices={priceMap}
+          customers={customers.map((c) => c.name)}
+          customerPrices={customerPrices}
+          autoSync={!!sheet && isSheetsConfigured()}
+          initialDate={initialDate}
+        />
+      </div>
+
+      {/* Desktop: the full table view. */}
+      <div className="hidden lg:block">
       <div className="mb-4">
-        <h1 className="text-2xl font-semibold text-ink">Catat Penjualan</h1>
+        <h1 className="text-2xl font-semibold text-ink">Nota Penjualan</h1>
         <p className="text-sm text-ink/60">
           Catat penjualan per nota langsung di web. Semua nota satu bulan menjadi laporan bulan itu.
         </p>
       </div>
-      <SalesTabs />
-
-      <AccountsProvider accounts={accounts}>
       <SalesEntryManager
         key={`${ym.year}-${ym.month}`}
         year={ym.year}
@@ -147,6 +165,7 @@ export default async function SalesEntryPage({
           />
         }
       />
+      </div>
       </AccountsProvider>
     </div>
   );
