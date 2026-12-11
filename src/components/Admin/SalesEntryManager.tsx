@@ -18,6 +18,7 @@ import {
   shiftMonth,
 } from "@/lib/sales-month";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
+import { shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
 import Spinner from "@/components/Spinner";
@@ -110,8 +111,7 @@ export default function SalesEntryManager(props: Props) {
     !ALLOW_FUTURE_ENTRY && isFutureMonth(target) ? now : target;
   const maxDate = maxEntryDate() ?? undefined;
 
-  // Same normalisation as customerKey() on the server.
-  const shopPrices = (name: string) => customerPrices[name.trim().replace(/s+/g, " ").slice(0, 100).toLowerCase()];
+  const shopPrices = (name: string) => customerPrices[shopKey(name)];
   // The shop's special price wins over the price list.
   const priceOf = (flavorId: string, size: string, shop = customer) => {
     const k = `${flavorId}|${size}`;

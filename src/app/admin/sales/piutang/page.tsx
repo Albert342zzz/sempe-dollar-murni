@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import { asDate } from "@/lib/sales-entries";
 import { paidSum } from "@/lib/sales-ledger";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
-import SalesTabs from "@/components/Admin/SalesTabs";
 import DebtManager, { type DebtItem, type OpeningRow } from "@/components/Admin/DebtManager";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
 import { accountOptions } from "@/lib/accounts-data";
@@ -99,7 +98,6 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           Semua nota yang belum lunas dari bulan mana pun, plus saldo awal piutang saat buku tahun baru dimulai.
         </p>
       </div>
-      <SalesTabs />
       <AccountsProvider accounts={accounts}>
       <DebtManager
         items={items}

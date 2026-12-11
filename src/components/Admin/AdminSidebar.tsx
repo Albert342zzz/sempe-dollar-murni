@@ -33,6 +33,7 @@ import {
   FiArchive,
   FiPieChart,
   FiBriefcase,
+  FiHome,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -48,7 +49,9 @@ const nav: (NavItem | NavGroup)[] = [
     label: "Penjualan",
     items: [
       { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" },
-      { icon: FiEdit3, label: "Catat Penjualan", href: "/admin/sales" },
+      { icon: FiEdit3, label: "Nota", href: "/admin/sales" },
+      { icon: FiCreditCard, label: "Piutang", href: "/admin/sales/piutang" },
+      { icon: FiHome, label: "Toko", href: "/admin/sales/toko" },
       { icon: FiFileText, label: "Laporan", href: "/admin/reports" },
       { icon: FiTrendingUp, label: "Analitik", href: "/admin/analytics" },
     ],
@@ -90,9 +93,18 @@ const nav: (NavItem | NavGroup)[] = [
 ];
 
 // Detail pages (e.g. /admin/materials/3) keep their parent link highlighted.
-function isActive(pathname: string, href: string) {
+function matches(pathname: string, href: string) {
   if (href === "/admin") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const allItems = nav.flatMap((n) => ("items" in n ? n.items : [n]));
+
+// Only the most specific match is active, so /admin/sales/piutang lights up
+// "Piutang" and not "Nota" (/admin/sales) as well.
+function isActive(pathname: string, href: string) {
+  if (!matches(pathname, href)) return false;
+  return !allItems.some((i) => i.href.length > href.length && matches(pathname, i.href));
 }
 
 const itemClass =
