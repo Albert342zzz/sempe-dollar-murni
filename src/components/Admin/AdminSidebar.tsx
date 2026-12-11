@@ -34,6 +34,7 @@ import {
   FiPieChart,
   FiBriefcase,
   FiHome,
+  FiColumns,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -63,6 +64,7 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" },
       { icon: FiBriefcase, label: "Kas & Bank", href: "/admin/accounts" },
       { icon: FiPieChart, label: "Laba Rugi", href: "/admin/profit" },
+      { icon: FiColumns, label: "Rekap Tahunan", href: "/admin/recap" },
     ],
   },
   {
