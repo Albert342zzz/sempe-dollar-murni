@@ -1,6 +1,7 @@
 // HPP (cost of goods) and material needs: pure calculations, no AI.
 //
 //   HPP per piece = net weight x (batch cost / batch yield) + packaging
+//   untung (markup) = (selling price - HPP) / HPP
 //
 // Materials are valued at their weighted average purchase price (the real cost
 // of what's in stock) or, to estimate today's margin, at the latest purchase
@@ -37,15 +38,33 @@ export type RecipeData = {
   items: Ingredient[];
 };
 
+export type SellPrice = { flavorId: string; sizeId: number; price: number };
+
+// A packaging size. `netGrams` is the real net weight when it differs from
+// the label (a "800gr" box filled with 700 g); empty means "as labelled".
+export type SizeInfo = { id: number; label: string; netGrams?: number | null };
+
 // Everything needed to compute HPP and shopping lists, as plain values.
 export type HppData = {
   flavors: { id: string; name: string }[];
-  sizes: { id: number; label: string }[];
-  prices: { flavorId: string; sizeId: number; price: number }[];
+  sizes: SizeInfo[];
+  prices: SellPrice[]; // the general price list
+  // Price groups ("golongan harga"); a missing price means the general one.
+  tiers?: { id: number; name: string; prices: SellPrice[] }[];
   materials: MaterialCost[];
   recipes: RecipeData[];
   packaging: { sizeId: number; items: Ingredient[] }[];
 };
+
+// Selling prices of a price group: its own, else the general price. Null or
+// an unknown group gives the general list.
+export function tierPrices(data: HppData, tierId: number | null): SellPrice[] {
+  const tier = tierId === null ? undefined : data.tiers?.find((t) => t.id === tierId);
+  if (!tier) return data.prices;
+  const out = new Map(data.prices.map((p) => [`${p.flavorId}:${p.sizeId}`, p]));
+  for (const p of tier.prices) out.set(`${p.flavorId}:${p.sizeId}`, p);
+  return [...out.values()];
+}
 
 // Which unit price a calculation uses.
 export type PriceOf = (m: MaterialCost) => number | null;
@@ -79,6 +98,11 @@ export function sizeKg(label: string): number | null {
   const n = Number(m[1].replace(",", "."));
   const kg = m[2].toLowerCase() === "kg" ? n : n / 1000;
   return kg > 0 ? kg : null;
+}
+
+// Net weight of a size in kg: the entered weight, else the one in its label.
+export function netKg(size: { label: string; netGrams?: number | null }): number | null {
+  return size.netGrams && size.netGrams > 0 ? size.netGrams / 1000 : sizeKg(size.label);
 }
 
 export function ingredientsCost(
@@ -149,6 +173,12 @@ export function marginOf(price: number, hpp: number): number | null {
   return price > 0 ? (price - hpp) / price : null;
 }
 
+// Profit as a share of HPP, the way the business has always counted it
+// ("untung 27% dari modal"): (price - HPP) / HPP. Null when unpriced.
+export function markupOf(price: number, hpp: number): number | null {
+  return price > 0 && hpp > 0 ? (price - hpp) / hpp : null;
+}
+
 // A purchase whose unit price moved at least `threshold` away from the
 // average price before it, on or after `since` (YYYY-MM-DD).
 export type PriceChange = {
@@ -187,23 +217,28 @@ export type ProductImpact = {
   size: string;
   price: number; // selling price, 0 when not set
   before: number; // HPP with the material at its old price
-  after: number; // HPP at today's purchase prices
-  marginBefore: number | null;
-  marginAfter: number | null;
+  after: number; // HPP at the new price
+  markupBefore: number | null; // profit as a share of HPP
+  markupAfter: number | null;
 };
 
-// How one material's new price moves the HPP of every product that uses it.
-// Other materials stay at their latest purchase price on both sides.
+// How one material's price change moves the HPP of every product that uses
+// it: from `oldPrice` to `newPrice` (default: its latest purchase price, so
+// a purchase that just happened). Other materials stay at their latest
+// purchase price on both sides.
 export function priceImpact(
   materialId: number,
   oldPrice: number,
-  data: HppData
+  data: HppData,
+  newPrice?: number
 ): ProductImpact[] {
   const materials = new Map(data.materials.map((m) => [m.id, m]));
   const recipes = new Map(data.recipes.map((r) => [r.flavorId, r]));
   const packaging = new Map(data.packaging.map((p) => [p.sizeId, p.items]));
   const prices = new Map(data.prices.map((p) => [`${p.flavorId}:${p.sizeId}`, p.price]));
   const old: PriceOf = (m) => (m.id === materialId ? oldPrice : byLast(m));
+  const next: PriceOf =
+    newPrice === undefined ? byLast : (m) => (m.id === materialId ? newPrice : byLast(m));
   const uses = (items: Ingredient[] | undefined) =>
     items?.some((i) => i.materialId === materialId) ?? false;
 
@@ -213,8 +248,8 @@ export function priceImpact(
     for (const s of data.sizes) {
       const pack = packaging.get(s.id) ?? [];
       if (!uses(recipe?.items) && !uses(pack)) continue;
-      const kg = sizeKg(s.label);
-      const now = productCost(recipe, pack, kg, materials, byLast);
+      const kg = netKg(s);
+      const now = productCost(recipe, pack, kg, materials, next);
       const was = productCost(recipe, pack, kg, materials, old);
       if (!now.ok || !was.ok) continue;
       const price = prices.get(`${f.id}:${s.id}`) ?? 0;
@@ -226,13 +261,13 @@ export function priceImpact(
         price,
         before: was.hpp,
         after: now.hpp,
-        marginBefore: marginOf(price, was.hpp),
-        marginAfter: marginOf(price, now.hpp),
+        markupBefore: markupOf(price, was.hpp),
+        markupAfter: markupOf(price, now.hpp),
       });
     }
   }
   return rows.sort(
-    (a, b) => (a.marginAfter ?? Infinity) - (b.marginAfter ?? Infinity)
+    (a, b) => (a.markupAfter ?? Infinity) - (b.markupAfter ?? Infinity)
   );
 }
 
@@ -289,7 +324,7 @@ export function shoppingList(
   ctx: {
     recipes: Map<string, RecipeData>;
     packaging: Map<number, Ingredient[]>;
-    sizes: { id: number; label: string }[];
+    sizes: SizeInfo[];
     materials: Map<number, MaterialCost>;
   },
   keepMinStock = false
@@ -297,7 +332,7 @@ export function shoppingList(
   const needs = new Map<number, number>();
   const noRecipe = new Set<string>();
   const noPackaging = new Set<number>();
-  const kgBySize = new Map(ctx.sizes.map((s) => [s.id, sizeKg(s.label)]));
+  const kgBySize = new Map(ctx.sizes.map((s) => [s.id, netKg(s)]));
 
   function add(items: Ingredient[], times: number) {
     for (const item of items) {
@@ -348,7 +383,7 @@ export function hppTable(data: HppData, price: PriceOf = byAvg): Map<string, num
   const out = new Map<string, number>();
   for (const f of data.flavors) {
     for (const s of data.sizes) {
-      const cost = productCost(recipes.get(f.id), packaging.get(s.id) ?? [], sizeKg(s.label), materials, price);
+      const cost = productCost(recipes.get(f.id), packaging.get(s.id) ?? [], netKg(s), materials, price);
       if (cost.ok) out.set(`${f.id}|${s.id}`, cost.hpp);
     }
   }

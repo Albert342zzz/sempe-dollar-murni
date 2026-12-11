@@ -25,15 +25,17 @@ export function ChangeBadge({ change }: { change: number }) {
   );
 }
 
-export function marginTone(margin: number | null) {
-  if (margin === null) return "text-ink/50";
-  if (margin < 0) return "text-red-600";
-  return margin < 0.2 ? "text-brown" : "text-olive";
+// Colour for a profit-on-cost share: red when selling at a loss, brown when
+// thin (under 25% of HPP), green otherwise.
+export function markupTone(markup: number | null) {
+  if (markup === null) return "text-ink/50";
+  if (markup < 0) return "text-red-600";
+  return markup < 0.25 ? "text-brown" : "text-olive";
 }
 
-const marginLabel = (m: number | null) => (m === null ? "-" : pct(m));
+const markupLabel = (m: number | null) => (m === null ? "-" : pct(m));
 
-// Products whose HPP moves with one material's price, lowest margin first.
+// Products whose HPP moves with one material's price, thinnest profit first.
 export function ImpactList({
   products,
   limit,
@@ -67,12 +69,21 @@ export function ImpactList({
                 <b className="text-ink">{rp(p.after)}</b>
               </span>
               <span className="text-xs">
-                Margin{" "}
-                <span className={marginTone(p.marginBefore)}>
-                  {marginLabel(p.marginBefore)}
-                </span>{" "}
-                <FiArrowRight className="inline align-[-2px]" aria-label="menjadi" />{" "}
-                <b className={marginTone(p.marginAfter)}>{marginLabel(p.marginAfter)}</b>
+                {p.price > 0 ? (
+                  <>
+                    Untung{" "}
+                    <span className={markupTone(p.markupBefore)}>
+                      {markupLabel(p.markupBefore)}
+                    </span>{" "}
+                    <FiArrowRight className="inline align-[-2px]" aria-label="menjadi" />{" "}
+                    <b className={markupTone(p.markupAfter)}>{markupLabel(p.markupAfter)}</b>{" "}
+                    <span className="text-ink/50">
+                      ({rp(p.price - p.after)}/pcs)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-ink/50">Harga jual belum diisi</span>
+                )}
               </span>
             </span>
           </li>
@@ -83,6 +94,7 @@ export function ImpactList({
           +{products.length - limit} produk lain
         </p>
       )}
+      <p className="pt-1 text-xs text-ink/50">Untung dihitung dari modal (HPP).</p>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/g
 import { isDemoMode } from "@/lib/demo/guard";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
 import { accountOptions } from "@/lib/accounts-data";
+import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
 
 export const dynamic = "force-dynamic";
 
@@ -26,18 +27,23 @@ export default async function SalesEntryPage({
   const ym = !ALLOW_FUTURE_ENTRY && isFutureMonth(requested) ? currentYearMonth() : requested;
   const initialDate = params.d && isDateInMonth(params.d, ym) ? params.d : undefined;
 
-  const [accounts, flavors, sizes, prices, reports, customers, sheet] = await Promise.all([
+  const [accounts, flavors, sizes, prices, reports, customers, sheet, tiers] = await Promise.all([
     accountOptions(),
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
     monthReports(ym),
     prisma.salesCustomer.findMany({
-      select: { name: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
+      select: { name: true, tierId: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
       orderBy: { name: "asc" },
       take: 1000,
     }),
     prisma.salesSpreadsheet.findUnique({ where: { year: ym.year } }),
+    // Only groups that have shops matter here.
+    prisma.priceTier.findMany({
+      where: { customers: { some: {} } },
+      select: { id: true, name: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
+    }),
   ]);
 
   const reportIds = reports.map((r) => r.id);
@@ -90,11 +96,19 @@ export default async function SalesEntryPage({
 
   const priceMap: Record<string, number> = {};
   for (const p of prices) priceMap[`${p.flavorId}|${p.size.label}`] = p.price;
-  // Shop-specific prices ("Harga khusus"), keyed by the normalised shop name.
-  const customerPrices: Record<string, Record<string, number>> = {};
+  // Each shop's own prices, keyed by the normalised shop name: its price
+  // group's ("golongan harga") with its special prices ("harga khusus") on top.
+  type Row = { flavorId: string; price: number; size: { label: string } };
+  const toList = (rows: Row[]): PriceList => Object.fromEntries(rows.map((p) => [`${p.flavorId}|${p.size.label}`, p.price]));
+  const tierById = new Map(tiers.map((t) => [t.id, { name: t.name, list: toList(t.prices) }]));
+  const customerPrices: Record<string, PriceList> = {};
+  const priceNotes: Record<string, string> = {};
   for (const c of customers) {
-    if (!c.prices.length) continue;
-    customerPrices[customerKey(c.name)] = Object.fromEntries(c.prices.map((p) => [`${p.flavorId}|${p.size.label}`, p.price]));
+    const tier = c.tierId ? tierById.get(c.tierId) : undefined;
+    const list = shopPriceList(tier?.list, toList(c.prices));
+    const note = priceNote(tier ? tier.name : null, c.prices.length);
+    if (list) customerPrices[customerKey(c.name)] = list;
+    if (note) priceNotes[customerKey(c.name)] = note;
   }
 
   // Catalog sizes first, then packagings that are only sold (e.g. "FBM").
@@ -117,6 +131,7 @@ export default async function SalesEntryPage({
           prices={priceMap}
           customers={customers.map((c) => c.name)}
           customerPrices={customerPrices}
+          priceNotes={priceNotes}
           autoSync={!!sheet && isSheetsConfigured()}
           initialDate={initialDate}
         />
@@ -141,6 +156,7 @@ export default async function SalesEntryPage({
         prices={priceMap}
         customers={customers.map((c) => c.name)}
         customerPrices={customerPrices}
+        priceNotes={priceNotes}
         reportId={reports[0]?.id ?? null}
         extraReports={Math.max(0, reports.length - 1)}
         autoSync={!!sheet && isSheetsConfigured()}

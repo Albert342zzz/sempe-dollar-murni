@@ -60,7 +60,8 @@ type Props = {
   sizes: string[];
   prices: Record<string, number>; // "flavorId|size" -> price
   customers: string[];
-  customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price
+  customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price (group + special)
+  priceNotes?: Record<string, string>; // shop key -> "Pakai harga Kulakan"
   reportId: number | null;
   extraReports: number;
   sheetPanel?: ReactNode; // Google Sheets sync, rendered under the totals
@@ -112,7 +113,7 @@ export default function SalesEntryManager(props: Props) {
   const maxDate = maxEntryDate() ?? undefined;
 
   const shopPrices = (name: string) => customerPrices[shopKey(name)];
-  // The shop's special price wins over the price list.
+  // The shop's own prices (special, else its price group's) win over the list.
   const priceOf = (flavorId: string, size: string, shop = customer) => {
     const k = `${flavorId}|${size}`;
     return shopPrices(shop)?.[k] ?? prices[k] ?? 0;
@@ -130,6 +131,7 @@ export default function SalesEntryManager(props: Props) {
   const [date, setDate] = useState(() => initialDate ?? defaultEntryDate(ym));
   const [customer, setCustomer] = useState("");
   const special = shopPrices(customer);
+  const priceNote = (props.priceNotes ?? {})[shopKey(customer)];
   const [note, setNote] = useState("");
   // Piutang: off = paid in full. While on, the amount follows the receipt
   // total until it is typed by hand (partial payment).
@@ -368,7 +370,7 @@ export default function SalesEntryManager(props: Props) {
                 <option key={c} value={c} />
               ))}
             </datalist>
-            {special && <span className="mt-1 block text-xs text-brown">Pakai harga khusus toko ini ({Object.keys(special).length} produk).</span>}
+            {special && priceNote && <span className="mt-1 block text-xs text-brown">{priceNote}.</span>}
           </label>
         </div>
 

@@ -152,7 +152,7 @@ async function shopYears(customerId: number): Promise<number[]> {
   return [...reports.map((r) => r.periodYear), ...openings.map((o) => o.year)];
 }
 
-export type CustomerInput = { id?: number; name: string; contact?: string; note?: string };
+export type CustomerInput = { id?: number; name: string; contact?: string; note?: string; tierId?: number | null };
 
 export async function saveCustomer(input: CustomerInput): Promise<LedgerState> {
   if (!(await isAdmin())) return denied;
@@ -161,6 +161,14 @@ export async function saveCustomer(input: CustomerInput): Promise<LedgerState> {
   const key = customerKey(name);
   const contact = String(input.contact ?? "").trim().slice(0, 200);
   const note = String(input.note ?? "").trim().slice(0, 300);
+  // Price group: undefined keeps the current one, null = general prices.
+  let tierId: number | null | undefined = undefined;
+  if (input.tierId === null) tierId = null;
+  else if (input.tierId !== undefined) {
+    const tier = await prisma.priceTier.findUnique({ where: { id: Number(input.tierId) }, select: { id: true } });
+    if (!tier) return { ok: false, error: "Golongan harga sudah tidak ada. Muat ulang halaman." };
+    tierId = tier.id;
+  }
   const clash = await prisma.salesCustomer.findUnique({ where: { key }, select: { id: true } });
   if (clash && clash.id !== Number(input.id)) {
     return { ok: false, error: `Toko "${name}" sudah ada di daftar. Pakai "Gabungkan" kalau keduanya toko yang sama.` };
@@ -172,12 +180,12 @@ export async function saveCustomer(input: CustomerInput): Promise<LedgerState> {
     if (!existing) return { ok: false, error: "Toko sudah tidak ada." };
     // A rename also updates the name written on its receipts.
     await prisma.$transaction([
-      prisma.salesCustomer.update({ where: { id }, data: { name, key, contact, note } }),
+      prisma.salesCustomer.update({ where: { id }, data: { name, key, contact, note, tierId } }),
       prisma.salesReceipt.updateMany({ where: { customerId: id }, data: { customer: name } }),
     ]);
     return done(...(existing.name !== name ? await shopYears(id) : []));
   }
-  await prisma.salesCustomer.create({ data: { name, key, contact, note } });
+  await prisma.salesCustomer.create({ data: { name, key, contact, note, tierId: tierId ?? null } });
   return done();
 }
 

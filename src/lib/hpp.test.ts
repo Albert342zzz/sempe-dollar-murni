@@ -4,7 +4,10 @@ import {
   compatibleUnits,
   convertQty,
   hppHistory,
+  hppTable,
   marginOf,
+  markupOf,
+  netKg,
   priceChanges,
   priceImpact,
   productCost,
@@ -67,6 +70,13 @@ describe("units and sizes", () => {
     expect(sizeKg("1,5kg")).toBe(1.5);
     expect(sizeKg("Besar")).toBeNull();
   });
+
+  it("prefers the entered net weight over the label", () => {
+    expect(netKg({ label: "800gr", netGrams: 700 })).toBe(0.7);
+    expect(netKg({ label: "250gr", netGrams: null })).toBe(0.25);
+    expect(netKg({ label: "Toples besar", netGrams: 1800 })).toBe(1.8);
+    expect(netKg({ label: "Toples besar" })).toBeNull();
+  });
 });
 
 describe("productCost", () => {
@@ -75,6 +85,10 @@ describe("productCost", () => {
     expect(c).toEqual({ ok: true, hpp: 4100, dough: 3750, packaging: 350 });
     expect(marginOf(8200, 4100)).toBe(0.5);
     expect(marginOf(0, 4100)).toBeNull();
+    // Profit on cost, as the business counts it: 8.200 on a 4.100 HPP is 100%.
+    expect(markupOf(8200, 4100)).toBe(1);
+    expect(markupOf(5125, 4100)).toBeCloseTo(0.25);
+    expect(markupOf(0, 4100)).toBeNull();
   });
 
   it("is incomplete without recipe, packaging or a price", () => {
@@ -167,7 +181,21 @@ describe("price changes", () => {
     const [row] = priceImpact(1, 12000, data);
     expect(row.before).toBe(15000 * 0.25 + 350);
     expect(row.after).toBe(27000 * 0.25 + 350);
-    expect(row.marginAfter).toBeCloseTo((10000 - 7100) / 10000);
+    expect(row.markupAfter).toBeCloseTo((10000 - 7100) / 7100);
+  });
+
+  it("simulates a typed price against today's", () => {
+    // Flour 24.000 -> 36.000/kg: (360.000 + 9.000 + 21.000) / 10 kg = 39.000/kg
+    const [row] = priceImpact(1, 24000, data, 36000);
+    expect(row.before).toBe(27000 * 0.25 + 350);
+    expect(row.after).toBe(39000 * 0.25 + 350);
+    expect(row.markupAfter).toBeCloseTo((10000 - row.after) / row.after);
+  });
+
+  it("costs a size by its real net weight", () => {
+    const filled = { ...data, sizes: [{ id: 7, label: "250gr", netGrams: 200 }] };
+    expect(hppTable(filled, byLast).get("keju|7")).toBe(27000 * 0.2 + 350);
+    expect(hppTable(data, byLast).get("keju|7")).toBe(27000 * 0.25 + 350);
   });
 
   it("weights monthly HPP by the kg produced", () => {
