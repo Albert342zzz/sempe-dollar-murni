@@ -53,3 +53,37 @@ body {
     animation: none;
   }
 }
+
+/* Themed scrollbar for dark panels (admin sidebar). CSS only: a thin cream
+   thumb on a clear track that brightens while the panel is hovered. */
+@utility scrollbar-dark {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar {
+    width: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    margin-block: 6px;
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: rgb(244 235 225 / 0.15);
+  }
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: rgb(244 235 225 / 0.28);
+  }
+  &::-webkit-scrollbar-thumb:hover,
+  &::-webkit-scrollbar-thumb:active {
+    background-color: rgb(244 235 225 / 0.45);
+  }
+
+  /* Browsers without the ::-webkit-scrollbar pseudo-elements (Firefox) */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(244 235 225 / 0.2) transparent;
+  }
+}
