@@ -9,12 +9,14 @@ import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/M
 import StatCard from "@/components/Admin/StatCard";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
+import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 
 export type CustomerRow = {
   id: number;
   name: string;
   contact: string;
   note: string;
+  tierId: number | null; // price group; null = general prices
   receipts: number;
   qty: number;
   amount: number;
@@ -23,11 +25,13 @@ export type CustomerRow = {
   lastDate: string | null;
 };
 
-// Flavors × sizes with the normal list price, keyed "flavorId|sizeId".
+// Flavors × sizes with the general list price and each price group's
+// prices, keyed "flavorId|sizeId".
 export type PriceCatalog = {
   flavors: { id: string; name: string }[];
   sizes: { id: number; label: string }[];
   list: Record<string, number>;
+  tiers: { id: number; name: string; list: Record<string, number> }[];
 };
 
 type Sort = "name" | "amount" | "owed" | "last";
@@ -80,6 +84,7 @@ export default function CustomerManager({
     });
 
   const owing = rows.filter((r) => r.owed > 0);
+  const tierName = (id: number | null) => catalog.tiers.find((t) => t.id === id)?.name ?? null;
 
   return (
     <div className="space-y-6">
@@ -133,6 +138,7 @@ export default function CustomerManager({
 
       {adding && (
         <CustomerForm
+          tiers={catalog.tiers}
           onCancel={() => setAdding(false)}
           onDone={() => {
             setAdding(false);
@@ -152,6 +158,7 @@ export default function CustomerManager({
               {editingId === r.id ? (
                 <CustomerForm
                   row={r}
+                  tiers={catalog.tiers}
                   onCancel={() => setEditingId(null)}
                   onDone={() => {
                     setEditingId(null);
@@ -167,9 +174,18 @@ export default function CustomerManager({
                         {r.receipts} nota · {r.qty.toLocaleString("id-ID")} pcs
                         {r.lastDate && ` · terakhir ${shortDate(r.lastDate)}`}
                       </p>
-                      {special[r.id] && (
-                        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-brown">
-                          <FiTag /> {Object.keys(special[r.id]).length} harga khusus
+                      {(tierName(r.tierId) || special[r.id]) && (
+                        <p className="mt-1 flex flex-wrap gap-1.5">
+                          {tierName(r.tierId) && (
+                            <span className="inline-flex items-center rounded-full bg-olive/15 px-2 py-0.5 text-xs font-medium text-olive">
+                              Harga {tierName(r.tierId)}
+                            </span>
+                          )}
+                          {special[r.id] && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-brown">
+                              <FiTag /> {Object.keys(special[r.id]).length} harga khusus
+                            </span>
+                          )}
                         </p>
                       )}
                       {(r.contact || r.note) && (
@@ -201,6 +217,7 @@ export default function CustomerManager({
                     <PriceForm
                       row={r}
                       catalog={catalog}
+                      tierName={tierName(r.tierId)}
                       current={special[r.id] ?? {}}
                       onCancel={() => setPricingId(null)}
                       onDone={() => {
@@ -289,20 +306,31 @@ function RowActions({
   );
 }
 
-function CustomerForm({ row, onCancel, onDone }: { row?: CustomerRow; onCancel: () => void; onDone: () => void }) {
+function CustomerForm({
+  row,
+  tiers,
+  onCancel,
+  onDone,
+}: {
+  row?: CustomerRow;
+  tiers: PriceCatalog["tiers"];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
   const [name, setName] = useState(row?.name ?? "");
   const [contact, setContact] = useState(row?.contact ?? "");
   const [note, setNote] = useState(row?.note ?? "");
+  const [tier, setTier] = useState(row?.tierId ? String(row.tierId) : "");
   const { pending, error, run } = useAction();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveCustomer({ id: row?.id, name, contact, note }), onDone);
+        run(() => saveCustomer({ id: row?.id, name, contact, note, tierId: tier ? Number(tier) : null }), onDone);
       }}
       className="space-y-3 rounded-2xl border border-brown/15 bg-cream p-4"
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block min-w-0">
           <span className={labelClass}>Nama toko</span>
           <input type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoFocus />
@@ -315,6 +343,15 @@ function CustomerForm({ row, onCancel, onDone }: { row?: CustomerRow; onCancel: 
           <span className={labelClass}>Catatan</span>
           <input type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Opsional" className={inputClass} />
         </label>
+        <div className="min-w-0">
+          <span className={labelClass}>Golongan harga</span>
+          <Select
+            label="Golongan harga"
+            value={tier}
+            onChange={setTier}
+            options={[{ value: "", label: GENERAL_TIER_LABEL }, ...tiers.map((t) => ({ value: String(t.id), label: t.name }))]}
+          />
+        </div>
       </div>
       {row && row.name !== name.trim() && row.receipts > 0 && (
         <p className="text-xs text-ink/60">Nama di {row.receipts} nota toko ini ikut diganti.</p>
@@ -335,16 +372,19 @@ function CustomerForm({ row, onCancel, onDone }: { row?: CustomerRow; onCancel: 
 function PriceForm({
   row,
   catalog,
+  tierName,
   current,
   onCancel,
   onDone,
 }: {
   row: CustomerRow;
   catalog: PriceCatalog;
+  tierName: string | null;
   current: Record<string, number>;
   onCancel: () => void;
   onDone: () => void;
 }) {
+  const tierList = catalog.tiers.find((t) => t.id === row.tierId)?.list;
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(current).map(([k, v]) => [k, String(v)])),
   );
@@ -362,8 +402,8 @@ function PriceForm({
   return (
     <div className="mt-3 space-y-3 rounded-xl border border-gold/40 bg-gold/10 p-3">
       <p className="text-sm text-brown">
-        Harga khusus untuk &quot;{row.name}&quot;. Kosongkan kalau pakai harga biasa (tampil abu-abu). Harga ini otomatis dipakai saat
-        mencatat nota toko ini.
+        Harga khusus untuk &quot;{row.name}&quot;. Kosongkan kalau pakai harga {tierName ? `golongan ${tierName}` : "umum"} (tampil
+        abu-abu). Harga ini otomatis dipakai saat mencatat nota toko ini.
       </p>
       {catalog.flavors.length === 0 || sizes.length === 0 ? (
         <p className="text-sm text-ink/60">Belum ada rasa atau ukuran.</p>
@@ -386,7 +426,7 @@ function PriceForm({
                   <td className="py-1.5 pr-3 font-medium text-ink">{f.name}</td>
                   {sizes.map((s) => {
                     const k = `${f.id}|${s.id}`;
-                    const list = catalog.list[k];
+                    const list = tierList?.[k] ?? catalog.list[k];
                     return (
                       <td key={s.id} className="px-1 py-1.5">
                         <input

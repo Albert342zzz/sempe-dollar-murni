@@ -16,7 +16,7 @@ const toIngredient = (i: {
 
 // Everything needed to compute HPP and shopping lists, as plain values.
 export async function loadHppData(): Promise<HppData> {
-  const [flavors, sizes, prices, materials, recipes] = await Promise.all([
+  const [flavors, sizes, prices, materials, recipes, tiers] = await Promise.all([
     prisma.flavor.findMany({
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
@@ -33,12 +33,17 @@ export async function loadHppData(): Promise<HppData> {
       include: { movements: true },
     }),
     prisma.recipe.findMany({ include: { items: { orderBy: { id: "asc" } } } }),
+    prisma.priceTier.findMany({
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, prices: { select: { flavorId: true, sizeId: true, price: true } } },
+    }),
   ]);
 
   return {
     flavors,
-    sizes: sizes.map((s) => ({ id: s.id, label: s.label })),
+    sizes: sizes.map((s) => ({ id: s.id, label: s.label, netGrams: s.netGrams })),
     prices,
+    tiers,
     materials: materials.map((m) => {
       const { stock, avgPrice, lastPrice, lastBuy } = replayMovements(
         m.movements.map(toMovement)

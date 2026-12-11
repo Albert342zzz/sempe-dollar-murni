@@ -331,4 +331,12 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   await db.customerPrice.createMany({
     data: shops.slice(0, 2).flatMap((s) => prices.map((p) => ({ customerId: s.id, flavorId: p.flavorId, sizeId: p.sizeId, price: Math.round((p.price * 0.9) / 500) * 500 }))),
   });
+
+  // A "Kulakan" price group (the migration creates it) for the next few shops:
+  // 15% under the list. Its old prices went with the flavors above.
+  const kulakan = await db.priceTier.upsert({ where: { name: "Kulakan" }, create: { name: "Kulakan", sortOrder: 1 }, update: {} });
+  await db.tierPrice.createMany({
+    data: prices.map((p) => ({ tierId: kulakan.id, flavorId: p.flavorId, sizeId: p.sizeId, price: Math.round((p.price * 0.85) / 500) * 500 })),
+  });
+  await db.salesCustomer.updateMany({ where: { id: { in: shops.slice(2, 6).map((s) => s.id) } }, data: { tierId: kulakan.id } });
 }

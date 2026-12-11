@@ -13,23 +13,28 @@ import {
   doughCostPerKg,
   hppHistory,
   ingredientsCost,
-  marginOf,
+  markupOf,
+  netKg,
   priceChanges,
   priceImpact,
   productCost,
   sizeKg,
+  tierPrices,
   type HppData,
   type Ingredient,
   type ProductionCost,
+  type SizeInfo,
 } from "@/lib/hpp";
 import Select from "@/components/Select";
 import { HppTrendChart } from "./charts/HppCharts";
 import { secondaryButton } from "./MaterialForms";
-import { ChangeBadge, ImpactList, marginTone } from "./PriceImpact";
+import { ChangeBadge, ImpactList, markupTone } from "./PriceImpact";
+import PriceSimulator from "./PriceSimulator";
+import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
 
 const TABS = [
-  { key: "hpp", label: "HPP & Margin" },
+  { key: "hpp", label: "HPP & Untung" },
   { key: "recipes", label: "Resep per Rasa" },
   { key: "packaging", label: "Kemasan per Ukuran" },
   { key: "history", label: "Riwayat HPP" },
@@ -40,7 +45,7 @@ const BASIS: { key: Basis; label: string; hint: string }[] = [
   {
     key: "last",
     label: "Harga beli terbaru",
-    hint: "Perkiraan HPP & margin kalau belanja bahan hari ini. Pakai ini untuk menentukan harga jual.",
+    hint: "Perkiraan HPP & untung kalau belanja bahan hari ini. Pakai ini untuk menentukan harga jual.",
   },
   {
     key: "avg",
@@ -70,7 +75,14 @@ type ModalState =
 
 const rp = (n: number) => formatRupiah(Math.round(n));
 
-const marginClass = marginTone;
+const fmtGrams = (g: number) => `${g.toLocaleString("id-ID")} g`;
+
+// "isi 700 g" under a size whose real net weight differs from its label.
+function netNote(s: SizeInfo): string | null {
+  const label = sizeKg(s.label);
+  if (!s.netGrams || (label !== null && Math.round(label * 1000) === s.netGrams)) return null;
+  return `isi ${fmtGrams(s.netGrams)}`;
+}
 
 export default function RecipeManager({
   data,
@@ -87,6 +99,11 @@ export default function RecipeManager({
   const [modal, setModal] = useState<ModalState>(null);
   const [basis, setBasis] = useState<Basis>("last");
   const price = basis === "last" ? byLast : byAvg;
+  // Which selling prices the profit is measured against.
+  const [sellTier, setSellTier] = useState<number | null>(null);
+  const tiers = data.tiers ?? [];
+  const tierName = tiers.find((t) => t.id === sellTier)?.name ?? GENERAL_TIER_LABEL;
+  const priced: HppData = sellTier === null ? data : { ...data, prices: tierPrices(data, sellTier) };
   const changes = priceChanges(data.materials, alertSince);
   const history = hppHistory(runs);
   const [historyFlavor, setHistoryFlavor] = useState(() => {
@@ -99,14 +116,15 @@ export default function RecipeManager({
   const recipes = new Map(data.recipes.map((r) => [r.flavorId, r]));
   const packaging = new Map(data.packaging.map((p) => [p.sizeId, p.items]));
   const prices = new Map(
-    data.prices.map((p) => [`${p.flavorId}:${p.sizeId}`, p.price])
+    priced.prices.map((p) => [`${p.flavorId}:${p.sizeId}`, p.price])
   );
 
   const filledRecipes = data.flavors.filter((f) => recipes.has(f.id)).length;
   const filledSizes = data.packaging.filter((p) => p.items.length > 0).length;
 
-  const cellOf = (flavorId: string, sizeId: number, label: string) => {
-    const args = [recipes.get(flavorId), packaging.get(sizeId) ?? [], sizeKg(label), materials] as const;
+  const cellOf = (flavorId: string, size: SizeInfo) => {
+    const sizeId = size.id;
+    const args = [recipes.get(flavorId), packaging.get(sizeId) ?? [], netKg(size), materials] as const;
     const cost = productCost(...args, price);
     // The other basis, to show how far stock cost and today's prices drift.
     const other = productCost(...args, basis === "last" ? byAvg : byLast);
@@ -116,14 +134,17 @@ export default function RecipeManager({
       cost.ok && other.ok && Math.abs(cost.hpp - other.hpp) >= 0.01 * other.hpp
         ? cost.hpp - other.hpp
         : 0;
-    return { cost, price: sell, margin: cost.ok ? marginOf(sell, cost.hpp) : null, drift };
+    return { cost, price: sell, markup: cost.ok ? markupOf(sell, cost.hpp) : null, drift };
   };
   const driftText = (drift: number) =>
     `${drift > 0 ? "+" : "−"}${rp(Math.abs(drift))} vs ${
       basis === "last" ? "rata-rata" : "harga terbaru"
     }`;
-  const marginText = (margin: number | null) =>
-    margin === null ? "Harga jual 0" : `Margin ${Math.round(margin * 100)}%`;
+  // "Untung Rp 4.500 · 27%": profit per piece and as a share of HPP.
+  const profitText = (price: number, hpp: number, markup: number | null) =>
+    markup === null
+      ? "Harga jual belum diisi"
+      : `Untung ${rp(price - hpp)} · ${Math.round(markup * 100)}%`;
 
   const describe = (items: Ingredient[]) =>
     items
@@ -210,6 +231,25 @@ export default function RecipeManager({
           <p className="mt-2 text-xs text-ink/60">
             {BASIS.find((b) => b.key === basis)?.hint}
           </p>
+          {tab === "hpp" && tiers.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brown/10 pt-3">
+              <span className="text-sm text-ink/70">Untung dari harga jual</span>
+              <div className="inline-flex flex-wrap rounded-full border border-brown/20 p-0.5" role="group" aria-label="Harga jual">
+                {[{ id: null, name: GENERAL_TIER_LABEL }, ...tiers].map((t) => (
+                  <button
+                    key={t.id ?? "general"}
+                    onClick={() => setSellTier(t.id)}
+                    aria-pressed={sellTier === t.id}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-xs transition ${
+                      sellTier === t.id ? "bg-ink text-cream" : "text-ink/70 hover:bg-cream-soft"
+                    }`}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -235,7 +275,7 @@ export default function RecipeManager({
                   <span className="text-xs text-ink/50">beli {formatDay(c.date)}</span>
                 </summary>
                 <div className="mt-2 rounded-xl bg-cream px-3 py-1">
-                  <ImpactList products={priceImpact(c.material.id, c.before, data)} />
+                  <ImpactList products={priceImpact(c.material.id, c.before, priced)} />
                 </div>
               </details>
             ))}
@@ -266,16 +306,20 @@ export default function RecipeManager({
                 ) : (
                 <div className="divide-y divide-brown/10">
                   {data.sizes.map((s) => {
-                    const { cost, price, margin, drift } = cellOf(f.id, s.id, s.label);
+                    const { cost, price, markup, drift } = cellOf(f.id, s);
+                    const note = netNote(s);
                     return (
                       <details key={s.id} className="group py-2">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm">
-                          <span className="text-ink/70">{s.label}</span>
+                        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
+                          <span className="text-ink/70">
+                            {s.label}
+                            {note && <span className="ml-1 text-xs text-ink/45">({note})</span>}
+                          </span>
                           {cost.ok ? (
-                            <span className="text-right tabular-nums">
-                              <b className="text-ink">{rp(cost.hpp)}</b>{" "}
-                              <span className={`text-xs ${marginClass(margin)}`}>
-                                · {marginText(margin)}
+                            <span className="ml-auto text-right tabular-nums">
+                              <b className="text-ink">{rp(cost.hpp)}</b>
+                              <span className={`block text-xs ${markupTone(markup)}`}>
+                                {profitText(price, cost.hpp, markup)}
                               </span>
                             </span>
                           ) : (
@@ -297,8 +341,8 @@ export default function RecipeManager({
               </div>
             ))}
             <p className="text-xs text-ink/50">
-              Ketuk ukuran untuk melihat rinciannya. Margin dihitung dari harga
-              jual di menu Produk.
+              Ketuk ukuran untuk melihat rinciannya. Untung = harga {tierName} (menu
+              Produk) − HPP, persennya dihitung dari modal (HPP).
             </p>
           </div>
 
@@ -310,6 +354,11 @@ export default function RecipeManager({
                   {data.sizes.map((s) => (
                     <th key={s.id} className="px-3 py-3 text-right font-medium">
                       {s.label}
+                      {netNote(s) && (
+                        <span className="block text-[11px] font-normal normal-case tracking-normal text-ink/45">
+                          {netNote(s)}
+                        </span>
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -322,7 +371,7 @@ export default function RecipeManager({
                   >
                     <td className="px-4 py-3 font-medium text-ink">{f.name}</td>
                     {data.sizes.map((s) => {
-                      const { cost, price, margin, drift } = cellOf(f.id, s.id, s.label);
+                      const { cost, price, markup, drift } = cellOf(f.id, s);
                       if (!cost.ok) {
                         return (
                           <td
@@ -341,8 +390,8 @@ export default function RecipeManager({
                           className="cursor-help whitespace-nowrap px-3 py-3 text-right tabular-nums"
                         >
                           <span className="font-semibold text-ink">{rp(cost.hpp)}</span>
-                          <span className={`block text-xs ${marginClass(margin)}`}>
-                            {marginText(margin)}
+                          <span className={`block text-xs ${markupTone(markup)}`}>
+                            {profitText(price, cost.hpp, markup)}
                           </span>
                           {drift !== 0 && (
                             <span className="block text-[11px] text-ink/45">{driftText(drift)}</span>
@@ -355,10 +404,12 @@ export default function RecipeManager({
               </tbody>
             </table>
             <p className="border-t border-brown/10 px-4 py-3 text-xs text-ink/50">
-              Arahkan kursor ke angka untuk melihat rinciannya. Margin dihitung
-              dari harga jual di menu Produk.
+              Arahkan kursor ke angka untuk melihat rinciannya. Untung = harga
+              {" "}{tierName} (menu Produk) − HPP, persennya dihitung dari modal (HPP).
             </p>
           </div>
+
+          <PriceSimulator data={priced} priceLabel={tierName} />
         </>
       )}
 
@@ -433,6 +484,11 @@ export default function RecipeManager({
               >
                 <div className="min-w-0">
                   <p className="font-semibold text-ink">{s.label}</p>
+                  <p className="text-xs text-ink/50">
+                    {netKg(s) === null
+                      ? "Berat isi belum diisi"
+                      : `Berat isi ${fmtGrams(Math.round(netKg(s)! * 1000))}${netNote(s) ? " (beda dari label)" : ""}`}
+                  </p>
                   <p className="mt-1 text-sm text-ink/60">
                     {items.length > 0 ? describe(items) : "Kemasan belum diisi."}
                   </p>

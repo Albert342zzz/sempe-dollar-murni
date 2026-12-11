@@ -24,6 +24,7 @@ model Flavor {
   productions    Production[]
   stock          ProductMovement[]
   customerPrices CustomerPrice[]
+  tierPrices     TierPrice[]
 }
 
 // Ukuran kemasan. `price` dipakai sebagai harga default/awal saat
@@ -32,10 +33,12 @@ model Size {
   id             Int               @id @default(autoincrement())
   label          String            @unique // "250gr", "500gr", "1kg"
   price          Int
+  netGrams       Int? // real net weight when it differs from the label; null = as labelled
   prices         FlavorPrice[]
   packaging      PackagingItem[]
   stock          ProductMovement[]
   customerPrices CustomerPrice[]
+  tierPrices     TierPrice[]
 }
 
 // Harga per kombinasi rasa + ukuran (dalam Rupiah).
@@ -176,6 +179,9 @@ model SalesCustomer {
   receipts     SalesReceipt[]
   openingDebts SalesOpeningDebt[]
   prices       CustomerPrice[]
+  // Price group ("Kulakan", ...); null = the general (retail) price list.
+  tier         PriceTier?         @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  tierId       Int?
 }
 
 // "Saldo awal piutang": money a shop still owed when a book year started, for
@@ -547,4 +553,30 @@ model CustomerPrice {
   price      Int
 
   @@unique([customerId, flavorId, sizeId])
+}
+
+// Price group ("golongan harga"), e.g. "Kulakan" for resellers. Shops in a
+// group are charged its prices; a flavor × size without one falls back to the
+// general price (FlavorPrice, also used by the website). A shop's own special
+// price (CustomerPrice) wins over both.
+model PriceTier {
+  id        Int             @id @default(autoincrement())
+  name      String          @unique
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  prices    TierPrice[]
+  customers SalesCustomer[]
+}
+
+model TierPrice {
+  id       Int       @id @default(autoincrement())
+  tier     PriceTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  tierId   Int
+  flavor   Flavor    @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId String
+  size     Size      @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId   Int
+  price    Int
+
+  @@unique([tierId, flavorId, sizeId])
 }

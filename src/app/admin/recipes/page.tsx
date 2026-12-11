@@ -16,7 +16,7 @@ export default async function RecipesPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Resep &amp; HPP</h1>
         <p className="text-sm text-ink/60">
-          Isi resep tiap rasa dan kemasan tiap ukuran. HPP dan margin dihitung
+          Isi resep tiap rasa dan kemasan tiap ukuran. HPP dan untung dihitung
           otomatis dari harga pembelian bahan.
         </p>
       </div>

@@ -8,9 +8,11 @@ import {
   compatibleUnits,
   doughCostPerKg,
   ingredientsCost,
+  sizeKg,
   type Ingredient,
   type MaterialCost,
   type RecipeData,
+  type SizeInfo,
 } from "@/lib/hpp";
 import Modal from "@/components/Modal";
 import Select from "@/components/Select";
@@ -261,7 +263,7 @@ export function PackagingModal({
   materials,
   onClose,
 }: {
-  size: { id: number; label: string };
+  size: SizeInfo;
   items: Ingredient[];
   materials: MaterialCost[];
   onClose: () => void;
@@ -270,12 +272,17 @@ export function PackagingModal({
   const [rows, setRows] = useState<Row[]>(() =>
     initial.length > 0 ? toRows(initial) : [blankRow()]
   );
+  const [grams, setGrams] = useState(size.netGrams ? String(size.netGrams) : "");
   const items = toItems(rows);
   const previewItems = validItems(items);
+  const labelKg = sizeKg(size.label);
+  const labelGrams = labelKg === null ? null : Math.round(labelKg * 1000);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    save(() => savePackaging(size.id, items));
+    // Empty, or the same as the label, means "as labelled".
+    const n = grams.trim() === "" ? null : Number(grams);
+    save(() => savePackaging(size.id, items, n === labelGrams ? null : n));
   }
 
   // Packaging materials first; the rest stay selectable.
@@ -292,6 +299,27 @@ export function PackagingModal({
     >
       <form onSubmit={submit}>
         <fieldset disabled={pending} className="space-y-4">
+          <Field
+            label="Berat isi per bungkus (gram)"
+            hint={
+              labelGrams === null
+                ? "Wajib diisi: berat tidak terbaca dari nama ukuran."
+                : `Kosongkan kalau isinya memang ${labelGrams.toLocaleString("id-ID")} g sesuai label. Isi kalau beda, misalnya label 800gr tapi isinya 700 g.`
+            }
+          >
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="100000"
+              step="1"
+              required={labelGrams === null}
+              value={grams}
+              onChange={(e) => setGrams(e.target.value)}
+              placeholder={labelGrams === null ? "" : String(labelGrams)}
+              className={inputClass}
+            />
+          </Field>
           <div>
             <p className="mb-1.5 text-sm font-medium text-ink">
               Kemasan untuk 1 bungkus

@@ -35,7 +35,8 @@ type Props = {
   sizes: string[];
   prices: Record<string, number>; // "flavorId|size" -> price
   customers: string[];
-  customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price
+  customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price (group + special)
+  priceNotes?: Record<string, string>; // shop key -> "Pakai harga Kulakan"
   autoSync?: boolean;
   initialDate?: string;
 };
@@ -65,7 +66,7 @@ const shiftDay = (iso: string, delta: number) => new Date(Date.parse(`${iso}T00:
 const digits = (s: string, max = 9) => s.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, max);
 
 export default function NotaMobile(props: Props) {
-  const { year, month, receipts, flavors, sizes, prices, customers, customerPrices, autoSync, initialDate } = props;
+  const { year, month, receipts, flavors, sizes, prices, customers, customerPrices, priceNotes = {}, autoSync, initialDate } = props;
   const ym = { year, month };
   const router = useRouter();
   const maxDate = maxEntryDate();
@@ -95,7 +96,7 @@ export default function NotaMobile(props: Props) {
     const k = itemKey(flavorId, size);
     return customerPrices[shopKey(shop)]?.[k] ?? prices[k] ?? 0;
   };
-  const catalog = { flavors, sizes, priceOf, customers, customerPrices };
+  const catalog = { flavors, sizes, priceOf, customers, customerPrices, priceNotes };
 
   if (view.kind === "form") {
     const editing = view.editId ? receipts.find((r) => r.id === view.editId) ?? null : null;
@@ -420,6 +421,7 @@ type Catalog = {
   priceOf: (flavorId: string, size: string, shop: string) => number;
   customers: string[];
   customerPrices: Record<string, Record<string, number>>;
+  priceNotes: Record<string, string>;
 };
 
 const STEPS = ["Toko", "Barang", "Bayar"];
@@ -450,7 +452,7 @@ function NotaForm({
   onCancel: () => void;
   onSaved: (saved: Saved) => void;
 }) {
-  const { flavors, sizes, priceOf, customers, customerPrices } = catalog;
+  const { flavors, sizes, priceOf, customers, customerPrices, priceNotes } = catalog;
   const flavorIds = flavors.map((f) => f.id);
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
@@ -473,6 +475,7 @@ function NotaForm({
   const totals = draftTotals(items);
   const debt = debtFor(payMode, totals.amount, Number(paidText) || 0);
   const special = customerPrices[shopKey(customer)];
+  const priceNote = priceNotes[shopKey(customer)];
   // Editing keeps the receipt in its month (it belongs to that month's report).
   const range = editing ? monthRange(ym) : null;
   const dateMax = range ? (maxDate && maxDate < range.last ? maxDate : range.last) : maxDate ?? undefined;
@@ -656,7 +659,7 @@ function NotaForm({
                 className={`${bigInput} mt-1`}
               />
             </label>
-            {special && <p className="mt-2 text-base font-medium text-olive">✓ Toko ini punya harga khusus</p>}
+            {special && priceNote && <p className="mt-2 text-base font-medium text-olive">✓ {priceNote}</p>}
             {suggestions.length > 0 && (
               <div className="mt-3">
                 <p className="mb-2 text-base text-ink/70">{typed ? "Pilih toko:" : "Toko terakhir:"}</p>

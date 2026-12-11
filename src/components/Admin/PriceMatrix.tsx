@@ -26,11 +26,10 @@ export default function PriceMatrix({
   const [state, action, pending] = useActionState(updateFlavorPrices, initial);
 
   return (
-    <div className="mb-8 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
-      <h2 className="text-lg font-semibold text-ink">Harga per Rasa</h2>
-      <p className="mb-5 text-sm text-ink/50">
-        Atur harga tiap rasa untuk masing-masing ukuran. Harga ini dipakai di
-        halaman produk & saat checkout.
+    <div>
+      <p className="mb-5 text-sm text-ink/60">
+        Harga umum tiap rasa dan ukuran. Dipakai di website (halaman produk &amp;
+        checkout) dan untuk toko yang tidak masuk golongan harga mana pun.
       </p>
 
       <form action={action}>
