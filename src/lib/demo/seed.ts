@@ -7,7 +7,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
 import { buildDemoData } from "./data";
-import { dayWage, wageNote, wageRef } from "@/lib/attendance";
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -255,7 +254,7 @@ async function seedCashBook(db: PrismaClient, now: Date) {
   await db.expense.createMany({ data: rows });
 }
 
-// Accounts, employees with attendance (and their wages in the cash book),
+// Accounts, employees with attendance (and a daily wage line in the cash book),
 // finished goods stock, and special prices for two shops. Deterministic.
 async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; name: string }[]) {
   let seed = 11;
@@ -283,36 +282,28 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
 
   // Employees and attendance
   const people = await db.employee.createManyAndReturn({
+    // A–C were already working before (days carried over); D and E are new.
     data: ["Karyawan A", "Karyawan B", "Karyawan C", "Karyawan D", "Karyawan E"].map((name, i) => ({
       name,
-      dailyWage: i < 2 ? 60_000 : 55_000,
       sortOrder: (i + 1) * 10,
+      ...(i < 3 ? { openingDays: [240, 185, 96][i], openingDate: new Date(start.getTime() - 86_400_000) } : {}),
     })),
-    select: { id: true, dailyWage: true },
+    select: { id: true },
   });
-  const marks: { employeeId: number; date: Date; status: "HADIR" | "SETENGAH" | "IJIN" | "SAKIT" | "LIBUR" }[] = [];
+  const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
+  const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
   const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
-  const wages: { date: Date; categoryId: number; name: string; qty: number; amount: number; note: string; ref: string }[] = [];
-  const wageOf = new Map(people.map((p) => [p.id, p.dailyWage]));
+  const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number }[] = [];
   for (const d of days) {
-    const sunday = d.getUTCDay() === 0;
-    const day = people.map((p) => {
-      const r = rand();
-      const status = sunday ? "LIBUR" : r < 0.82 ? "HADIR" : r < 0.9 ? "SETENGAH" : r < 0.96 ? "IJIN" : "SAKIT";
-      return { employeeId: p.id, date: d, status } as const;
-    });
-    marks.push(...day);
-    const w = dayWage(day, (id) => wageOf.get(id) ?? 0);
-    if (wageCategory && w.total > 0) {
-      wages.push({
-        date: d,
-        categoryId: wageCategory.id,
-        name: "Upah karyawan",
-        qty: w.workers,
-        amount: w.total,
-        note: `Dari absensi: ${wageNote(w.full, w.half)}`,
-        ref: wageRef(d.toISOString().slice(0, 10)),
-      });
+    if (d.getUTCDay() === 0) continue; // Sunday off
+    let present = 0;
+    for (const p of people) {
+      const ijin = rand() < 0.06;
+      marks.push({ employeeId: p.id, date: d, status: ijin ? "IJIN" : "MASUK", note: ijin ? reasons[Math.floor(rand() * reasons.length)] : "" });
+      if (!ijin) present++;
+    }
+    if (wageCategory && present) {
+      wages.push({ date: d, categoryId: wageCategory.id, name: "Upah karyawan", qty: present, unitPrice: 60_000, amount: present * 60_000 });
     }
   }
   await db.attendance.createMany({ data: marks });

@@ -10,11 +10,10 @@ CREATE TYPE "CashAccountKind" AS ENUM ('KAS', 'BANK', 'EWALLET', 'LAINNYA');
 CREATE TYPE "CashTransactionType" AS ENUM ('MASUK', 'KELUAR', 'TRANSFER');
 
 -- CreateEnum
-CREATE TYPE "AttendanceStatus" AS ENUM ('HADIR', 'SETENGAH', 'IJIN', 'SAKIT', 'ALPHA', 'LIBUR');
+CREATE TYPE "AttendanceStatus" AS ENUM ('MASUK', 'IJIN');
 
 -- AlterTable
-ALTER TABLE "Expense" ADD COLUMN     "accountId" INTEGER,
-ADD COLUMN     "ref" TEXT;
+ALTER TABLE "Expense" ADD COLUMN     "accountId" INTEGER;
 
 -- AlterTable
 ALTER TABLE "MaterialMovement" ADD COLUMN     "accountId" INTEGER;
@@ -71,10 +70,10 @@ CREATE TABLE "CashTransaction" (
 CREATE TABLE "Employee" (
     "id" SERIAL NOT NULL,
     "name" TEXT NOT NULL,
-    "dailyWage" INTEGER NOT NULL DEFAULT 0,
+    "openingDays" INTEGER NOT NULL DEFAULT 0,
+    "openingDate" DATE,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "sortOrder" INTEGER NOT NULL DEFAULT 0,
-    "note" TEXT NOT NULL DEFAULT '',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Employee_pkey" PRIMARY KEY ("id")
@@ -86,6 +85,7 @@ CREATE TABLE "Attendance" (
     "employeeId" INTEGER NOT NULL,
     "date" DATE NOT NULL,
     "status" "AttendanceStatus" NOT NULL,
+    "note" TEXT NOT NULL DEFAULT '',
 
     CONSTRAINT "Attendance_pkey" PRIMARY KEY ("id")
 );
@@ -118,9 +118,6 @@ CREATE UNIQUE INDEX "Attendance_employeeId_date_key" ON "Attendance"("employeeId
 
 -- CreateIndex
 CREATE UNIQUE INDEX "CustomerPrice_customerId_flavorId_sizeId_key" ON "CustomerPrice"("customerId", "flavorId", "sizeId");
-
--- CreateIndex
-CREATE UNIQUE INDEX "Expense_ref_key" ON "Expense"("ref");
 
 -- AddForeignKey
 ALTER TABLE "SalesPayment" ADD CONSTRAINT "SalesPayment_accountId_fkey" FOREIGN KEY ("accountId") REFERENCES "CashAccount"("id") ON DELETE SET NULL ON UPDATE CASCADE;

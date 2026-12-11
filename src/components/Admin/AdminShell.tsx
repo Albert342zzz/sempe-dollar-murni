@@ -19,7 +19,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/cashbook": "Buku Kas",
   "/admin/accounts": "Kas & Bank",
   "/admin/profit": "Laba Rugi",
-  "/admin/attendance": "Absensi",
+  "/admin/attendance": "Absensi Karyawan",
   "/admin/stock": "Stok Barang Jadi",
   "/admin/materials": "Bahan Baku",
   "/admin/recipes": "Resep & HPP",
