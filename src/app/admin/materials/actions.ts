@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { loadHppData } from "@/lib/hpp-data";
@@ -100,6 +102,8 @@ function revalidate(id?: number) {
   revalidatePath("/admin/shopping");
   revalidatePath("/admin");
   revalidatePath("/admin/cashbook"); // purchases are spending in the cash book
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
 
 const validQty = (n: unknown): n is number =>

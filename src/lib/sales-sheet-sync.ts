@@ -11,6 +11,7 @@ import { asDate } from "@/lib/sales-entries";
 import { todayWib } from "@/lib/materials";
 import { MONTH_NAMES } from "@/lib/months";
 import { customerKey } from "@/lib/sales-customers";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { openingCode, paidOffOn, paidSum } from "@/lib/sales-ledger";
 import type { YearMonth } from "@/lib/sales-month";
 import {
@@ -244,6 +245,7 @@ function autoPushYear(year: number): Promise<void> {
 // receipt's year and the payment's year, so callers pass every year involved.
 // Does nothing when Sheets isn't set up or a year has no file; never throws
 // (a failure is stored and shown on the sales page).
+// Sales also feed the Keuangan book (laba rugi, kas, piutang), so it follows.
 export async function autoPushYears(...years: number[]): Promise<void> {
-  await Promise.all([...new Set(years.filter(Number.isInteger))].map(autoPushYear));
+  await Promise.all([...[...new Set(years.filter(Number.isInteger))].map(autoPushYear), autoPushBooks("KEUANGAN")]);
 }

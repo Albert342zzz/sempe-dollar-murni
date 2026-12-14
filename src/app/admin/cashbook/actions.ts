@@ -3,6 +3,8 @@
 // Cash book: daily spending and its categories.
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { MAX_AMOUNT, MAX_QTY, type ExpenseGroup } from "@/lib/cashbook";
@@ -23,6 +25,8 @@ function fail(e: unknown): CashResult {
 
 function revalidate() {
   revalidatePath("/admin/cashbook");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN"));
 }
 
 // ---- entries -----------------------------------------------------------------

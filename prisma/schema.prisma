@@ -231,6 +231,25 @@ model SalesSpreadsheet {
   updatedAt     DateTime  @updatedAt
 }
 
+// The other yearly Google Sheets books the web writes (read-only copies):
+// "Keuangan" (laba rugi, kas & bank, buku kas) and "HPP" (resep, harga bahan,
+// HPP per bulan, harga jual & untung). One file per book per year.
+enum BookKind {
+  KEUANGAN
+  HPP
+}
+
+model BookSpreadsheet {
+  kind          BookKind
+  year          Int
+  spreadsheetId String
+  lastPushedAt  DateTime?
+  lastPushError String? // why the last automatic push failed; cleared on success
+  updatedAt     DateTime  @updatedAt
+
+  @@id([kind, year])
+}
+
 // Admin-managed gallery photos. Image bytes are stored directly in the DB
 // (Bytes) and served via /api/gallery/[id].
 model GalleryImage {

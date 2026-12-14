@@ -3,6 +3,8 @@
 // Finished goods: goods in, damaged goods and stock counts (opname).
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { maxEntryDate } from "@/lib/sales-month";
@@ -20,6 +22,8 @@ const isIsoDate = (s: string) =>
 function revalidate() {
   revalidatePath("/admin/stock");
   revalidatePath("/admin/profit");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN"));
 }
 
 export type StockEntryInput = {
