@@ -1,21 +1,14 @@
 import Link from "next/link";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/flavors";
 import { MONTH_NAMES } from "@/lib/months";
-import { maxEntryDate, monthRange, shiftMonth } from "@/lib/sales-month";
-import { todayWib, toMovement, type Movement } from "@/lib/materials";
-import { loadHppData } from "@/lib/hpp-data";
-import { hppTable } from "@/lib/hpp";
-import { stockValue } from "@/lib/product-stock";
-import { loadStockLedger } from "@/lib/product-stock-data";
-import { materialValueAt, monthResult, type CostLine, type MonthResult } from "@/lib/profit";
+import { maxEntryDate } from "@/lib/sales-month";
+import { todayWib } from "@/lib/materials";
+import { loadProfitYear } from "@/lib/profit-data";
+import type { MonthResult } from "@/lib/profit";
 import StatCard from "@/components/Admin/StatCard";
 
 export const dynamic = "force-dynamic";
-
-const ADJUSTMENT = "Penyesuaian saldo";
-const first = (year: number, month: number) => monthRange({ year, month }).first;
 
 export default async function ProfitPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   // null while future entry is allowed (testing): then every month shows.
@@ -23,80 +16,13 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   const thisYear = Number(todayWib().slice(0, 4));
   const asked = Number((await searchParams).y);
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : thisYear;
-  const from = new Date(Date.UTC(year, 0, 1));
-  const to = new Date(Date.UTC(year + 1, 0, 1));
-  const months = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !limit || first(year, m) <= limit);
 
-  const [reports, categories, spent, purchases, txs, movements, hppData, ledger] = await Promise.all([
-    prisma.salesReport.findMany({ where: { periodYear: year }, select: { periodMonth: true, totalAmount: true } }),
-    prisma.expenseCategory.findMany({ select: { id: true, name: true, group: true, sortOrder: true } }),
-    prisma.$queryRaw<{ month: number; categoryId: number; amount: bigint }[]>`
-      SELECT EXTRACT(MONTH FROM "date")::int AS "month", "categoryId", SUM("amount")::bigint AS "amount"
-      FROM "Expense" WHERE "date" >= ${from} AND "date" < ${to} GROUP BY 1, 2`,
-    prisma.$queryRaw<{ month: number; amount: bigint }[]>`
-      SELECT EXTRACT(MONTH FROM "date")::int AS "month", SUM("totalPrice")::bigint AS "amount"
-      FROM "MaterialMovement"
-      WHERE "type" = 'BELI' AND "totalPrice" IS NOT NULL AND "date" >= ${from} AND "date" < ${to}
-      GROUP BY 1`,
-    prisma.$queryRaw<{ month: number; type: "MASUK" | "KELUAR"; amount: bigint }[]>`
-      SELECT EXTRACT(MONTH FROM "date")::int AS "month", "type", SUM("amount")::bigint AS "amount"
-      FROM "CashTransaction"
-      WHERE "type" IN ('MASUK', 'KELUAR') AND "label" <> ${ADJUSTMENT} AND "date" >= ${from} AND "date" < ${to}
-      GROUP BY 1, 2`,
-    prisma.materialMovement.findMany({
-      where: { date: { lte: to } },
-      select: { id: true, materialId: true, type: true, date: true, qty: true, totalPrice: true, brand: true, supplier: true, note: true },
-    }),
-    loadHppData(),
-    loadStockLedger(first(year + 1, 1)),
-  ]);
-
-  // Valuations at each month boundary.
-  const byMaterial = new Map<number, Movement[]>();
-  for (const m of movements) byMaterial.set(m.materialId, [...(byMaterial.get(m.materialId) ?? []), toMovement(m)]);
-  const materialLists = [...byMaterial.values()];
-  const hpp = hppTable(hppData);
-  // Start of each month, then the start of the month after the last one.
-  const boundaries = months.length
-    ? [...months.map((m) => first(year, m)), monthRange(shiftMonth({ year, month: months[months.length - 1] }, 1)).first]
-    : [];
-  const material = new Map(boundaries.map((d) => [d, materialValueAt(materialLists, d)]));
-  const goods = new Map(boundaries.map((d) => [d, stockValue(ledger.moves, ledger.sales, d, (k) => hpp.get(k))]));
-
-  const sortedCats = [...categories].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  const lines = (month: number, group: "USAHA" | "RUMAH"): CostLine[] =>
-    sortedCats
-      .filter((c) => c.group === group)
-      .map((c) => ({
-        label: c.name,
-        amount: spent.filter((s) => s.month === month && s.categoryId === c.id).reduce((t, s) => t + Number(s.amount), 0),
-      }));
-
-  const results: MonthResult[] = months.map((m, i) =>
-    monthResult({
-      month: m,
-      sales: reports.filter((r) => r.periodMonth === m).reduce((s, r) => s + r.totalAmount, 0),
-      business: [
-        { label: "Belanja bahan (stok)", amount: purchases.filter((p) => p.month === m).reduce((s, p) => s + Number(p.amount), 0) },
-        ...lines(m, "USAHA"),
-      ],
-      household: lines(m, "RUMAH"),
-      otherIn: txs.filter((t) => t.month === m && t.type === "MASUK").reduce((s, t) => s + Number(t.amount), 0),
-      otherOut: txs.filter((t) => t.month === m && t.type === "KELUAR").reduce((s, t) => s + Number(t.amount), 0),
-      materialOpen: material.get(boundaries[i])!.value,
-      materialClose: material.get(boundaries[i + 1])!.value,
-      goodsOpen: Math.round(goods.get(boundaries[i])!.value),
-      goodsClose: Math.round(goods.get(boundaries[i + 1])!.value),
-    }),
-  );
+  const { results, unvalued, goodsUnvalued } = await loadProfitYear(year);
 
   const total = (pick: (r: MonthResult) => number) => results.reduce((s, r) => s + pick(r), 0);
   const sales = total((r) => r.sales);
   const operating = total((r) => r.operating);
   const net = total((r) => r.net);
-  const lastBoundary = boundaries[boundaries.length - 1];
-  const unvalued = (lastBoundary && material.get(lastBoundary)?.unvalued) || 0;
-  const goodsUnvalued = (lastBoundary && goods.get(lastBoundary)?.unvalued) || 0;
 
   type Row = { label: string; pick: (r: MonthResult) => number; tone?: "head" | "sub" | "total"; hideZero?: boolean };
   const businessLabels = results[0]?.business.map((l) => l.label) ?? [];

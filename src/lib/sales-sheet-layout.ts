@@ -15,6 +15,33 @@
 
 import { MONTH_NAMES } from "@/lib/months";
 import { agingLabel, AGING_BUCKETS, daysBetween, debtStatus } from "@/lib/sales-ledger";
+import {
+  ALT,
+  blank,
+  dateCell,
+  DEBT_FG,
+  ensureTabs,
+  fill,
+  formula,
+  HEADER,
+  headerRow,
+  NOTE,
+  num,
+  PAID_FG,
+  QTY,
+  reportTop,
+  RP,
+  str,
+  text,
+  TOTAL,
+  type Cell,
+  type Column,
+  type ExistingTab,
+  type Format,
+  type TabContent,
+} from "@/lib/sheet-format";
+
+export { dateSerial, PROTECTION_NOTE, writeTabRequests, type Cell, type TabContent } from "@/lib/sheet-format";
 
 export type BookLine = { flavor: string; size: string; qty: number; unitPrice: number };
 export type BookReceipt = {
@@ -73,7 +100,6 @@ export const BOOK_TABS = [
   { title: TAB.customers, sheetId: 2005 },
 ] as const;
 
-type Column = { title: string; width: number };
 
 export const RECEIPT_COLUMNS: Column[] = [
   { title: "ID Nota", width: 110 },
@@ -140,62 +166,8 @@ const SUMMARY_WIDTHS = [150, 70, 110, 150, 130, 140, 24, 140, 110, 150];
 const letter = (i: number) => String.fromCharCode(65 + i);
 const colLetter = (cols: Column[], title: string) => letter(cols.findIndex((c) => c.title === title));
 
-// ---- styling ---------------------------------------------------------------
-
-type Rgb = { red: number; green: number; blue: number };
-const hex = (h: string): Rgb => ({
-  red: parseInt(h.slice(1, 3), 16) / 255,
-  green: parseInt(h.slice(3, 5), 16) / 255,
-  blue: parseInt(h.slice(5, 7), 16) / 255,
-});
-
-const BROWN = hex("#4a3428");
-const MUTED = hex("#8a7a6d");
-const WHITE = hex("#ffffff");
-const ALT = hex("#faf5ee");
-const TOTAL_BG = hex("#f1e6d8");
-const LINE = hex("#e5d8c7");
-const DEBT_FG = hex("#b4234a");
-const PAID_FG = hex("#4d6b2f");
-
-type Format = Record<string, unknown>;
-export type Cell = { userEnteredValue?: Record<string, string | number>; userEnteredFormat?: Format };
-
-const RP = { numberFormat: { type: "NUMBER", pattern: '"Rp"#,##0' } };
-const QTY = { numberFormat: { type: "NUMBER", pattern: "#,##0" } };
-const DATE = { numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" } };
-
-const text = (fg: Rgb, extra: Format = {}) => ({ textFormat: { foregroundColorStyle: { rgbColor: fg }, ...extra } });
-const fill = (bg: Rgb) => ({ backgroundColorStyle: { rgbColor: bg } });
-const border = (side: "top" | "bottom") => ({
-  borders: { [side]: { style: "SOLID", colorStyle: { rgbColor: LINE } } },
-});
-
-const TITLE: Format = text(BROWN, { bold: true, fontSize: 14 });
-const NOTE: Format = text(MUTED, { italic: true });
-const HEADER: Format = {
-  ...fill(BROWN),
-  ...text(WHITE, { bold: true }),
-  verticalAlignment: "MIDDLE",
-  wrapStrategy: "WRAP",
-};
-const TOTAL: Format = { ...fill(TOTAL_BG), ...border("top"), textFormat: { bold: true } };
-
-const str = (value: string, format: Format = {}): Cell => ({ userEnteredValue: { stringValue: value }, userEnteredFormat: format });
-const num = (value: number, format: Format = {}): Cell => ({ userEnteredValue: { numberValue: value }, userEnteredFormat: format });
-const formula = (value: string, format: Format = {}): Cell => ({ userEnteredValue: { formulaValue: value }, userEnteredFormat: format });
-const blank = (format: Format = {}): Cell => ({ userEnteredFormat: format });
-const dateCell = (iso: string | null, format: Format = {}) => (iso ? num(dateSerial(iso), { ...DATE, ...format }) : blank(format));
-
-// Days since 1899-12-30: the date serial Sheets and Excel use.
-export function dateSerial(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number);
-  return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000;
-}
-
 const monthName = (m: number) => MONTH_NAMES[m - 1];
-const header = (cols: Column[]) => cols.map((c) => str(c.title, HEADER));
-const reportTop = (title: string, note: string): Cell[][] => [[str(title, TITLE)], [str(note, NOTE)], []];
+const header = headerRow;
 const statusFormat = (status: string) => (status === "Lunas" ? text(PAID_FG) : text(DEBT_FG, { bold: true }));
 const owedFormat = (amount: number) => (amount > 0 ? { ...RP, ...text(DEBT_FG, { bold: true }) } : RP);
 
@@ -449,10 +421,6 @@ export function summaryRows(book: YearBook): Cell[][] {
 
 // ---- requests --------------------------------------------------------------
 
-export const PROTECTION_NOTE = "Diisi otomatis dari web Sempe Dollar Murni";
-
-export type TabContent = { rows: Cell[][]; widths: number[]; frozenRows: number; filter: boolean };
-
 export function bookTabs(book: YearBook): Map<string, TabContent> {
   const widths = (cols: Column[]) => cols.map((c) => c.width);
   return new Map<string, TabContent>([
@@ -465,91 +433,10 @@ export function bookTabs(book: YearBook): Map<string, TabContent> {
   ]);
 }
 
-// Wipe a tab and write rows into it, with frozen rows, column widths and (for
-// data tabs) a filter on the header row.
-export function writeTabRequests(sheetId: number, tab: TabContent): object[] {
-  const columns = Math.max(tab.widths.length, ...tab.rows.map((r) => r.length));
-  return [
-    { updateCells: { range: { sheetId }, fields: "userEnteredValue,userEnteredFormat" } },
-    {
-      updateSheetProperties: {
-        properties: {
-          sheetId,
-          gridProperties: { frozenRowCount: tab.frozenRows, rowCount: Math.max(1000, tab.rows.length + 50) },
-        },
-        fields: "gridProperties.frozenRowCount,gridProperties.rowCount",
-      },
-    },
-    {
-      updateCells: {
-        start: { sheetId, rowIndex: 0, columnIndex: 0 },
-        rows: tab.rows.map((values) => ({ values })),
-        fields: "userEnteredValue,userEnteredFormat",
-      },
-    },
-    ...tab.widths.map((pixelSize, i) => ({
-      updateDimensionProperties: {
-        range: { sheetId, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 },
-        properties: { pixelSize },
-        fields: "pixelSize",
-      },
-    })),
-    tab.filter
-      ? {
-          setBasicFilter: {
-            filter: { range: { sheetId, startRowIndex: 0, endRowIndex: tab.rows.length, startColumnIndex: 0, endColumnIndex: columns } },
-          },
-        }
-      : { clearBasicFilter: { sheetId } },
-  ];
-}
-
-// Requests that bring the file's tabs in line with the book:
-//   • a brand-new file's single blank tab becomes "Ringkasan"
-//   • missing tabs are added, in order
-//   • month tabs of the old monthly layout (made by the web) are removed
-//   • every book tab warns before someone edits it by hand
-export function ensureTabsRequests(existing: { sheetId: number; title: string; protections?: string[] }[]): {
-  requests: object[];
-  ids: Map<string, number>;
-} {
-  const ids = new Map(existing.map((s) => [s.title, s.sheetId]));
-  const used = new Set(existing.map((s) => s.sheetId));
-  const requests: object[] = [];
-  const ours = new Set<string>(BOOK_TABS.map((t) => t.title));
+// The sales book's tabs; month tabs of the old monthly layout (made by the
+// web, ids 1001-1999) are removed.
+export function ensureTabsRequests(existing: ExistingTab[]): { requests: object[]; ids: Map<string, number> } {
   const months = new Set<string>(MONTH_NAMES);
-  // Old monthly layout: tabs "Januari".."Desember" with ids 1001-1999.
   const legacy = existing.filter((s) => months.has(s.title) && s.sheetId > 1000 && s.sheetId < 2000);
-
-  if (!ids.has(TAB.summary) && existing.length === 1 && !ours.has(existing[0].title)) {
-    const only = existing[0];
-    requests.push({
-      updateSheetProperties: { properties: { sheetId: only.sheetId, title: TAB.summary, index: 0 }, fields: "title,index" },
-    });
-    ids.delete(only.title);
-    ids.set(TAB.summary, only.sheetId);
-  }
-
-  BOOK_TABS.forEach((tab, index) => {
-    if (ids.has(tab.title)) return;
-    let sheetId: number = tab.sheetId;
-    while (used.has(sheetId)) sheetId += 100;
-    used.add(sheetId);
-    requests.push({ addSheet: { properties: { sheetId, title: tab.title, index } } });
-    ids.set(tab.title, sheetId);
-  });
-
-  for (const s of legacy) {
-    requests.push({ deleteSheet: { sheetId: s.sheetId } });
-    ids.delete(s.title);
-  }
-
-  const alreadyProtected = new Set(existing.filter((s) => s.protections?.includes(PROTECTION_NOTE)).map((s) => s.sheetId));
-  for (const tab of BOOK_TABS) {
-    const sheetId = ids.get(tab.title)!;
-    if (alreadyProtected.has(sheetId)) continue;
-    requests.push({ addProtectedRange: { protectedRange: { range: { sheetId }, description: PROTECTION_NOTE, warningOnly: true } } });
-  }
-
-  return { requests, ids };
+  return ensureTabs(existing, BOOK_TABS, legacy);
 }
