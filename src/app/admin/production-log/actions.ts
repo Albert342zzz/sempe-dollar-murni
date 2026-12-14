@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
@@ -29,6 +31,8 @@ function revalidate() {
   revalidatePath("/admin/recipes");
   revalidatePath("/admin/shopping");
   revalidatePath("/admin");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
 
 export async function saveProduction(input: ProductionInput): Promise<ProductionResult> {

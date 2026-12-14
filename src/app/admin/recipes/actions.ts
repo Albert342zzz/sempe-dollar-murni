@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { convertQty, type Ingredient } from "@/lib/hpp";
@@ -28,6 +30,8 @@ function revalidate() {
   revalidatePath("/admin/shopping");
   revalidatePath("/admin/stock");
   revalidatePath("/admin/profit");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
 
 const validQty = (n: unknown): n is number =>

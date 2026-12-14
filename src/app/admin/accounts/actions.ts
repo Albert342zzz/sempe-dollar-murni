@@ -3,6 +3,8 @@
 // Cash & bank accounts and manual money movements.
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { MAX_AMOUNT } from "@/lib/cashbook";
@@ -29,6 +31,8 @@ function revalidate() {
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/cashbook");
   revalidatePath("/admin/profit");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN"));
 }
 
 function checkDate(date: string): string | null {

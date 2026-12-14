@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { cleanTierName, GENERAL_TIER_LABEL } from "@/lib/price-tiers";
@@ -124,6 +126,8 @@ function revalidatePrices() {
   revalidatePath("/admin/products");
   revalidatePath("/admin/recipes");
   revalidatePath("/admin/sales", "layout");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("HPP"));
 }
 
 async function tierNameError(name: string, exceptId?: number): Promise<string | null> {
