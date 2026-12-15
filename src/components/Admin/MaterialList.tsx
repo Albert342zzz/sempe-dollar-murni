@@ -16,14 +16,8 @@ import {
 import { formatRupiah } from "@/lib/flavors";
 import { deleteMaterial, setMaterialArchived } from "@/app/admin/materials/actions";
 import { formatDay, formatPacks, formatQty, packOf, type MaterialStatus } from "@/lib/materials";
-import {
-  MaterialModal,
-  MovementModal,
-  StatusBadge,
-  primaryButton,
-  secondaryButton,
-  type MaterialInfo,
-} from "./MaterialForms";
+import { MaterialModal, MovementModal, StatusBadge, type MaterialInfo } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 
 export type MaterialRow = MaterialInfo & {
   stock: number;
@@ -104,13 +98,13 @@ export default function MaterialList({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setModal("add")} className={primaryButton}>
+        <button onClick={() => setModal("add")} className={buttonClass()}>
           <FiPlus /> Tambah Bahan
         </button>
         <button
           onClick={() => setModal("buy")}
           disabled={active.length === 0}
-          className={secondaryButton}
+          className={buttonClass({ variant: "secondary" })}
         >
           <FiShoppingCart /> Catat Pembelian
         </button>

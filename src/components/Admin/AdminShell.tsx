@@ -69,7 +69,7 @@ export default function AdminShell({
       <AdminSidebar menuOpen={open} onClose={() => setOpen(false)} />
 
       {/* Page content — pt-14 clears the fixed mobile topbar */}
-      <main className="flex-1 overflow-x-hidden pt-14 md:pt-0">
+      <main className="min-w-0 flex-1 overflow-x-clip pt-14 md:pt-0">
         {demo && (
           <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">
             <strong>Mode demo</strong> — semua data di sini contoh dan direset setiap malam.

@@ -20,7 +20,8 @@ import {
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import { shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
 import StatCard from "@/components/Admin/StatCard";
@@ -284,7 +285,7 @@ export default function SalesEntryManager(props: Props) {
       {/* Month picker */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <button type="button" onClick={() => goTo(shiftMonth(ym, -1))} className={`${secondaryButton} min-h-11 shrink-0 px-3`} aria-label="Bulan sebelumnya">
+          <button type="button" onClick={() => goTo(shiftMonth(ym, -1))} className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 shrink-0 sm:min-h-11" })} aria-label="Bulan sebelumnya">
             <FiChevronLeft />
           </button>
           <Select
@@ -301,12 +302,12 @@ export default function SalesEntryManager(props: Props) {
             options={years.map((y) => ({ value: String(y), label: String(y) }))}
             className="w-28 shrink-0"
           />
-          <button type="button" onClick={() => goTo(shiftMonth(ym, 1))} disabled={!canGoNext} className={`${secondaryButton} min-h-11 shrink-0 px-3`} aria-label="Bulan berikutnya">
+          <button type="button" onClick={() => goTo(shiftMonth(ym, 1))} disabled={!canGoNext} className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 shrink-0 sm:min-h-11" })} aria-label="Bulan berikutnya">
             <FiChevronRight />
           </button>
         </div>
         {reportId && (
-          <Link href={`/admin/reports/${reportId}`} className={`${secondaryButton} sm:ml-auto`}>
+          <Link href={`/admin/reports/${reportId}`} className={buttonClass({ variant: "secondary", className: "sm:ml-auto" })}>
             <FiFileText /> Lihat laporan
           </Link>
         )}
@@ -455,7 +456,7 @@ export default function SalesEntryManager(props: Props) {
               </div>
             );
           })}
-          <button type="button" onClick={addLine} className={`${secondaryButton} w-full justify-center sm:w-auto`}>
+          <button type="button" onClick={addLine} className={buttonClass({ variant: "secondary" })}>
             <FiPlus /> Tambah rasa
           </button>
         </div>
@@ -526,7 +527,7 @@ export default function SalesEntryManager(props: Props) {
             Total nota <span className="text-base font-semibold text-ink">{formatRupiah(draftTotal)}</span>
             {debtAmount > 0 && <span className="ml-2 text-rose-700">· piutang {formatRupiah(debtAmount)}</span>}
           </p>
-          <button type="submit" disabled={pending} className={primaryButton}>
+          <button type="submit" disabled={pending} className={buttonClass()}>
             {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />}
             {editingId ? "Simpan perubahan" : "Simpan nota"}
           </button>

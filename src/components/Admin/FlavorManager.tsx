@@ -8,6 +8,7 @@ import {
   updateFlavor,
   deleteFlavor,
 } from "@/app/admin/products/actions";
+import { buttonClass } from "@/components/Button";
 
 type Flavor = {
   id: string;
@@ -95,14 +96,14 @@ function AddFlavorForm({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:opacity-60"
+          className={buttonClass()}
         >
           {pending ? "Menyimpan..." : "Simpan"}
         </button>
         <button
           type="button"
           onClick={onDone}
-          className="rounded-full border border-brown/20 px-5 py-2 text-sm text-ink/70 transition hover:bg-cream"
+          className={buttonClass({ variant: "secondary" })}
         >
           Batal
         </button>
@@ -178,14 +179,14 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
           <button
             type="submit"
             disabled={editPending}
-            className="rounded-full bg-terracotta px-4 py-1.5 text-sm text-white transition hover:bg-brown disabled:opacity-60"
+            className={buttonClass()}
           >
             {editPending ? "..." : "Simpan"}
           </button>
           <button
             type="button"
             onClick={() => setEditing(false)}
-            className="rounded-full border border-brown/20 px-4 py-1.5 text-sm text-ink/70 transition hover:bg-cream-soft"
+            className={buttonClass({ variant: "secondary" })}
           >
             Batal
           </button>
@@ -227,7 +228,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
       <div className="mt-3 flex items-center gap-2 border-t border-brown/10 pt-3">
         <button
           onClick={() => setEditing(true)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-brown/20 px-3 py-1.5 text-xs text-ink/70 transition hover:bg-cream-soft"
+          className={buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" })}
         >
           <FiEdit2 /> Edit
         </button>
@@ -235,7 +236,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
         {!confirmDelete ? (
           <button
             onClick={() => setConfirmDelete(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-brown/20 px-3 py-1.5 text-xs text-ink/70 transition hover:bg-cream-soft"
+            className={buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" })}
           >
             <FiTrash2 /> Hapus
           </button>

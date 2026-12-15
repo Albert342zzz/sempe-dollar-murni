@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/components/Button";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -52,10 +53,6 @@ export const inputClass =
   "min-h-11 w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
-export const primaryButton =
-  "inline-flex cursor-pointer items-center gap-2 rounded-lg bg-terracotta px-4 py-2.5 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50";
-export const secondaryButton =
-  "inline-flex cursor-pointer items-center gap-2 rounded-lg border border-brown/20 px-4 py-2.5 text-sm text-ink/80 transition hover:bg-cream-soft disabled:cursor-not-allowed disabled:opacity-50";
 
 const STATUS: Record<MaterialStatus, { label: string; className: string }> = {
   AMAN: { label: "Aman", className: "bg-olive/15 text-olive" },
@@ -128,11 +125,11 @@ export function Footer({
           type="button"
           onClick={onClose}
           disabled={pending}
-          className={secondaryButton}
+          className={buttonClass({ variant: "secondary" })}
         >
           Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiCheck />}
           Simpan
         </button>
@@ -423,10 +420,10 @@ export function MovementModal({
         </p>
         <ImpactList products={impact.products} limit={8} />
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Link href="/admin/recipes" className={secondaryButton}>
+          <Link href="/admin/recipes" className={buttonClass({ variant: "secondary" })}>
             Lihat semua di Resep &amp; HPP
           </Link>
-          <button type="button" onClick={onClose} className={primaryButton}>
+          <button type="button" onClick={onClose} className={buttonClass()}>
             <FiCheck /> Tutup
           </button>
         </div>

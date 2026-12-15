@@ -27,15 +27,8 @@ import {
   type MovementResult,
   type MovementType,
 } from "@/lib/materials";
-import {
-  MOVEMENT_LABEL,
-  MaterialModal,
-  MovementModal,
-  StatusBadge,
-  primaryButton,
-  secondaryButton,
-  type MaterialInfo,
-} from "./MaterialForms";
+import { MOVEMENT_LABEL, MaterialModal, MovementModal, StatusBadge, type MaterialInfo } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 
 type ModalState =
   | { kind: "edit" }
@@ -128,7 +121,7 @@ export default function MaterialDetail({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setModal({ kind: "edit" })}
-            className={secondaryButton}
+            className={buttonClass({ variant: "secondary" })}
           >
             <FiEdit2 /> Edit
           </button>
@@ -137,7 +130,7 @@ export default function MaterialDetail({
             onClick={() =>
               run(() => setMaterialArchived(material.id, !material.archived))
             }
-            className={secondaryButton}
+            className={buttonClass({ variant: "secondary" })}
           >
             {material.archived ? <FiRotateCcw /> : <FiArchive />}
             {material.archived ? "Aktifkan" : "Arsipkan"}
@@ -146,7 +139,7 @@ export default function MaterialDetail({
             <button
               disabled={pending}
               onClick={removeMaterial}
-              className={secondaryButton}
+              className={buttonClass({ variant: "secondary" })}
             >
               <FiTrash2 /> Hapus
             </button>
@@ -202,16 +195,16 @@ export default function MaterialDetail({
 
       {!material.archived && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => open("BELI")} className={primaryButton}>
+          <button onClick={() => open("BELI")} className={buttonClass()}>
             <FiShoppingCart /> Beli
           </button>
-          <button onClick={() => open("PAKAI")} className={secondaryButton}>
+          <button onClick={() => open("PAKAI")} className={buttonClass({ variant: "secondary" })}>
             <FiMinusCircle /> Pakai
           </button>
-          <button onClick={() => open("RUSAK")} className={secondaryButton}>
+          <button onClick={() => open("RUSAK")} className={buttonClass({ variant: "secondary" })}>
             <FiTrash2 /> Rusak
           </button>
-          <button onClick={() => open("OPNAME")} className={secondaryButton}>
+          <button onClick={() => open("OPNAME")} className={buttonClass({ variant: "secondary" })}>
             <FiClipboard /> Stok Opname
           </button>
         </div>

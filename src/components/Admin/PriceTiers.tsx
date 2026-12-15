@@ -11,7 +11,8 @@ import {
   type ActionState,
 } from "@/app/admin/products/actions";
 import { GENERAL_TIER_LABEL, TIER_NAME_MAX } from "@/lib/price-tiers";
-import { inputClass, primaryButton, secondaryButton } from "./MaterialForms";
+import { inputClass } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 
 export type TierInfo = {
@@ -155,10 +156,10 @@ function NameForm({
         {hint && <span className="mt-1 block text-xs text-ink/50">{hint}</span>}
       </label>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>
@@ -231,10 +232,10 @@ function TierPanel({
             harga umum (angka abu-abu). Terisi {filled} dari {flavors.length * sizes.length}.
           </p>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => setRenaming(true)} className={`${secondaryButton} min-h-9 px-3 py-1.5 text-xs`}>
+            <button type="button" onClick={() => setRenaming(true)} className={buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" })}>
               <FiEdit2 /> Ganti nama
             </button>
-            <button type="button" onClick={remove} disabled={pending} className={`${secondaryButton} min-h-9 px-3 py-1.5 text-xs hover:text-red-600`}>
+            <button type="button" onClick={remove} disabled={pending} className={buttonClass({ variant: "secondary", size: "sm", className: "hover:text-red-600 sm:text-xs" })}>
               <FiTrash2 /> Hapus
             </button>
           </div>
@@ -276,7 +277,7 @@ function TierPanel({
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={pending} className={primaryButton}>
+        <button type="button" onClick={save} disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan harga {tier.name}
         </button>
         {saved && !pending && <span className="text-sm font-medium text-olive">✓ Tersimpan</span>}

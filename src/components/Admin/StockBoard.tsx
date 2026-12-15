@@ -6,7 +6,8 @@ import { FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import type { StockMoveType, StockRow } from "@/lib/product-stock";
 import { deleteStockMovement, saveStockEntry } from "@/app/admin/stock/actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import StatCard from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
@@ -97,7 +98,7 @@ export default function StockBoard({
 
       <div className="flex flex-wrap gap-2">
         {ORDER.map((t) => (
-          <button key={t} type="button" onClick={() => setEntry(t)} className={entry === t ? primaryButton : secondaryButton}>
+          <button key={t} type="button" onClick={() => setEntry(t)} className={buttonClass({ variant: entry === t ? "primary" : "secondary" })}>
             <FiPlus /> {TYPE[t].label}
           </button>
         ))}
@@ -313,10 +314,10 @@ function EntryForm({
       {type === "OPNAME" && <p className="text-xs text-ink/60">Angka abu-abu = stok menurut catatan di akhir bulan ini.</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <span className="mr-auto text-xs text-ink/60">{filled.length} produk diisi</span>
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending || !filled.length} className={primaryButton}>
+        <button type="submit" disabled={pending || !filled.length} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>

@@ -17,7 +17,8 @@ import {
 } from "@/lib/cashbook";
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
-import { inputClass, primaryButton, secondaryButton } from "./MaterialForms";
+import { inputClass } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 import { AccountSelect, useAccounts } from "./AccountPicker";
 
 export type StockMaterial = { id: number; name: string; unit: string };
@@ -297,11 +298,11 @@ export default function CashEntryForm({
 
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+          <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
             Batal
           </button>
         )}
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : entry ? <FiCheck /> : <FiPlus />}
           {entry ? "Simpan" : "Catat"}
         </button>

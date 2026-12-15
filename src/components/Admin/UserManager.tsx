@@ -20,6 +20,7 @@ import {
 import Modal from "@/components/Modal";
 import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
+import { buttonClass } from "@/components/Button";
 
 type Role = "USER" | "ADMIN";
 
@@ -274,7 +275,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
       <button
         type="submit"
         disabled={!email.trim() || pending}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-terracotta py-2.5 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+        className={buttonClass({ full: true })}
       >
         {pending && <Spinner className="h-4 w-4" />}
         {pending ? "Menambahkan..." : "Tambah"}
@@ -343,7 +344,7 @@ export default function UserManager({
       <div>
         <button
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+          className={buttonClass()}
         >
           <FiUserPlus /> Tambah Pengguna
         </button>

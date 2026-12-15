@@ -15,7 +15,8 @@ import {
   type AccountResult,
   type TransactionInput,
 } from "@/app/admin/accounts/actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import StatCard from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
@@ -33,7 +34,7 @@ export type AccountCard = AccountInfo & {
 type JournalRow = Flow & { accountId: number };
 
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
-const small = `${secondaryButton} min-h-9 px-3 py-1.5 text-xs`;
+const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
 const LABELS = ["Pemasukan lain", "Modal masuk", "Bunga bank", "Biaya admin bank", "Tarik tunai", "Setor tunai", "Prive"];
 const TX_TYPES: { value: TransactionInput["type"]; label: string }[] = [
   { value: "MASUK", label: "Pemasukan" },
@@ -102,10 +103,10 @@ export default function AccountsBoard({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setPanel({ kind: "tx" })} className={primaryButton}>
+        <button type="button" onClick={() => setPanel({ kind: "tx" })} className={buttonClass()}>
           <FiPlus /> Catat pemasukan / transfer
         </button>
-        <button type="button" onClick={() => setPanel({ kind: "account" })} className={secondaryButton}>
+        <button type="button" onClick={() => setPanel({ kind: "account" })} className={buttonClass({ variant: "secondary" })}>
           <FiPlus /> Tambah akun
         </button>
       </div>
@@ -325,10 +326,10 @@ function AccountForm({
       </div>
       <p className="text-xs text-ink/60">Saldo awal = isi akun pada awal tanggal itu. Transaksi sebelum tanggal itu tidak dihitung.</p>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>
@@ -381,7 +382,7 @@ function AdjustForm({
         <button type="button" onClick={onCancel} disabled={pending} className={small}>
           Batal
         </button>
-        <button type="submit" disabled={pending || actual === "" || actual === "-"} className={`${primaryButton} min-h-9 px-3 py-1.5 text-xs`}>
+        <button type="submit" disabled={pending || actual === "" || actual === "-"} className={buttonClass({ size: "sm", className: "sm:text-xs" })}>
           {pending ? <Spinner className="h-3.5 w-3.5" /> : <FiSave />} Sesuaikan
         </button>
       </div>
@@ -504,10 +505,10 @@ function TransactionForm({
         </label>
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>
