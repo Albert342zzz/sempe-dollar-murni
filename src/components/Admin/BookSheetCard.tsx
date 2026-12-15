@@ -5,7 +5,8 @@ import { FiAlertTriangle, FiCheck, FiCopy, FiExternalLink, FiUploadCloud } from 
 import { SiGooglesheets } from "react-icons/si";
 import { linkBookSheet, pushBookSheet, unlinkBookSheet, type BookSheetState } from "@/app/admin/sheets/actions";
 import type { BookKind } from "@/lib/book-sheets-sync";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 
 type Props = {
@@ -19,7 +20,6 @@ type Props = {
   demo: boolean;
 };
 
-const smallButton = secondaryButton.replace("px-4 py-2.5", "px-3 py-2");
 
 export default function BookSheetCard({ kind, title, description, tabs, year, serviceEmail, sheet, demo }: Props) {
   const [pending, startTransition] = useTransition();
@@ -104,7 +104,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
                 aria-label={`Link Google Sheets ${title}`}
                 required
               />
-              <button type="submit" disabled={pending} className={`${primaryButton} justify-center whitespace-nowrap`}>
+              <button type="submit" disabled={pending} className={buttonClass({ className: "whitespace-nowrap" })}>
                 {busy === "link" ? <Spinner className="h-4 w-4" /> : <SiGooglesheets />} Hubungkan
               </button>
             </form>
@@ -152,7 +152,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
           type="button"
           onClick={() => run("push", () => pushBookSheet(kind, year))}
           disabled={pending}
-          className={`${smallButton} w-full justify-center sm:w-auto`}
+          className={buttonClass({ variant: "secondary" })}
         >
           {busy === "push" ? <Spinner className="h-4 w-4" /> : <FiUploadCloud />} Perbarui sekarang
         </button>

@@ -21,6 +21,7 @@ import {
 } from "@/app/admin/gallery/actions";
 import Spinner from "@/components/Spinner";
 import Modal from "@/components/Modal";
+import { buttonClass } from "@/components/Button";
 
 type Img = { id: number; url: string; alt: string };
 
@@ -141,7 +142,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
               <button
                 onClick={() => setPage(current - 1)}
                 disabled={current <= 1}
-                className="rounded-lg border border-brown/20 px-3 py-1.5 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-40"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
               >
                 Sebelumnya
               </button>
@@ -151,7 +152,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
               <button
                 onClick={() => setPage(current + 1)}
                 disabled={current >= totalPages}
-                className="rounded-lg border border-brown/20 px-3 py-1.5 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-40"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
               >
                 Berikutnya
               </button>
@@ -416,7 +417,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+        className={buttonClass()}
       >
         <FiUploadCloud /> Tambah Foto
       </button>
@@ -489,14 +490,14 @@ function AddForm({ onDone }: { onDone: () => void }) {
           <div className="mt-6 flex justify-end gap-2">
             <button
               onClick={() => !busy && setOpen(false)}
-              className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft"
+              className={buttonClass({ variant: "secondary" })}
             >
               Batal
             </button>
             <button
               onClick={submit}
               disabled={!file || busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+              className={buttonClass()}
             >
               {busy && <Spinner className="h-4 w-4" />}
               {busy ? "Mengunggah…" : "Tambah"}

@@ -27,7 +27,7 @@ import {
 } from "@/lib/hpp";
 import Select from "@/components/Select";
 import { HppTrendChart } from "./charts/HppCharts";
-import { secondaryButton } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 import { ChangeBadge, ImpactList, markupTone } from "./PriceImpact";
 import PriceSimulator from "./PriceSimulator";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
@@ -298,7 +298,7 @@ export default function RecipeManager({
                     <span className="text-ink/50">Resep belum diisi.</span>
                     <button
                       onClick={() => setModal({ kind: "recipe", flavorId: f.id })}
-                      className={secondaryButton}
+                      className={buttonClass({ variant: "secondary" })}
                     >
                       <FiPlus /> Isi resep
                     </button>
@@ -437,7 +437,7 @@ export default function RecipeManager({
                   <div className="flex shrink-0 gap-1">
                     <button
                       onClick={() => setModal({ kind: "recipe", flavorId: f.id })}
-                      className={secondaryButton}
+                      className={buttonClass({ variant: "secondary" })}
                     >
                       {recipe ? <FiEdit2 /> : <FiPlus />}
                       {recipe ? "Edit" : "Isi"}
@@ -506,7 +506,7 @@ export default function RecipeManager({
                 </div>
                 <button
                   onClick={() => setModal({ kind: "packaging", sizeId: s.id })}
-                  className={`${secondaryButton} shrink-0`}
+                  className={buttonClass({ variant: "secondary", className: "shrink-0" })}
                 >
                   {items.length > 0 ? <FiEdit2 /> : <FiPlus />}
                   {items.length > 0 ? "Edit" : "Isi"}

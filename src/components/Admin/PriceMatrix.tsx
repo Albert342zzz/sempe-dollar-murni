@@ -6,6 +6,7 @@ import {
   type ActionState,
 } from "@/app/admin/products/actions";
 import Spinner from "@/components/Spinner";
+import { buttonClass } from "@/components/Button";
 
 type Size = { id: number; label: string };
 type Flavor = { id: string; name: string };
@@ -69,7 +70,7 @@ export default function PriceMatrix({
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-2.5 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-60"
+            className={buttonClass()}
           >
             {pending && <Spinner className="h-4 w-4" />}
             {pending ? "Menyimpan..." : "Simpan Harga"}

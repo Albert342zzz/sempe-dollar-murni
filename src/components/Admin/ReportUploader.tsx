@@ -9,6 +9,7 @@ import { formatRupiah } from "@/lib/flavors";
 import Spinner from "@/components/Spinner";
 import Modal from "@/components/Modal";
 import Select from "@/components/Select";
+import { buttonClass } from "@/components/Button";
 
 const now = new Date();
 const YEARS = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
@@ -61,7 +62,7 @@ export default function ReportUploader() {
           setDone(null);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+        className={buttonClass()}
       >
         <FiUploadCloud /> Unggah Laporan
       </button>
@@ -138,7 +139,7 @@ export default function ReportUploader() {
               <div className="mt-4 flex justify-end">
                 <button
                   onClick={() => router.push(`/admin/reports/${done.reportId}`)}
-                  className="rounded-lg bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown"
+                  className={buttonClass()}
                 >
                   Lihat laporan
                 </button>
@@ -165,14 +166,14 @@ export default function ReportUploader() {
                     setOpen(false);
                   }}
                   disabled={pending}
-                  className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-50"
+                  className={buttonClass({ variant: "secondary" })}
                 >
                   Simpan yang lama
                 </button>
                 <button
                   onClick={() => submit("replace")}
                   disabled={pending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown disabled:opacity-50"
+                  className={buttonClass()}
                 >
                   {pending && <Spinner className="h-4 w-4" />}
                   Ganti dengan yang baru
@@ -183,14 +184,14 @@ export default function ReportUploader() {
           <div className="mt-6 flex justify-end gap-2">
             <button
               onClick={() => !pending && setOpen(false)}
-              className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft"
+              className={buttonClass({ variant: "secondary" })}
             >
               Batal
             </button>
             <button
               onClick={() => submit()}
               disabled={!file || pending}
-              className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+              className={buttonClass()}
             >
               {pending && <Spinner className="h-4 w-4" />}
               {pending ? "Memproses..." : "Unggah"}

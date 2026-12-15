@@ -37,7 +37,8 @@ import {
 import Modal from "@/components/Modal";
 import StatCard from "./StatCard";
 import CashEntryForm, { type StockMaterial } from "./CashEntryForm";
-import { inputClass, primaryButton, secondaryButton } from "./MaterialForms";
+import { inputClass } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 
 const TABS = [
   { key: "daily", label: "Harian" },
@@ -440,7 +441,7 @@ function CategoryManager({
         <p className="text-sm text-ink/60">
           Kategori adalah kolom-kolom buku kas. Ganti nama, tambah, atau arsipkan sesuai kebutuhan.
         </p>
-        <button onClick={() => setEditing("new")} className={primaryButton}>
+        <button onClick={() => setEditing("new")} className={buttonClass()}>
           <FiPlus /> Tambah Kategori
         </button>
       </div>
@@ -609,10 +610,10 @@ function CategoryModal({ category, onClose }: { category?: CashCategory; onClose
         </fieldset>
         {error && <p className="mt-3 text-sm text-terracotta">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={pending} className={secondaryButton}>
+          <button type="button" onClick={onClose} disabled={pending} className={buttonClass({ variant: "secondary" })}>
             Batal
           </button>
-          <button type="submit" disabled={pending} className={primaryButton}>
+          <button type="submit" disabled={pending} className={buttonClass()}>
             Simpan
           </button>
         </div>

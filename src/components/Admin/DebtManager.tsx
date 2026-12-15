@@ -9,7 +9,8 @@ import { AGING_BUCKETS, agingLabel, daysBetween, paidSum } from "@/lib/sales-led
 import { maxEntryDate } from "@/lib/sales-month";
 import { todayWib } from "@/lib/materials";
 import { deleteOpeningDebt, saveOpeningDebt } from "@/app/admin/sales/ledger-actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import StatCard from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -165,11 +166,11 @@ export default function DebtManager({ items, year, years, openings, customers, c
                   />
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setPayingKey(d.key)} className={`${secondaryButton} min-h-10 py-1.5 text-olive`}>
+                    <button type="button" onClick={() => setPayingKey(d.key)} className={buttonClass({ variant: "secondary", size: "sm", className: "text-olive" })}>
                       <FiCreditCard /> Catat pembayaran
                     </button>
                     {d.kind === "receipt" && d.month && (
-                      <Link href={`/admin/sales?y=${d.year}&m=${d.month}`} className={`${secondaryButton} min-h-10 py-1.5`}>
+                      <Link href={`/admin/sales?y=${d.year}&m=${d.month}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
                         <FiExternalLink /> Lihat nota
                       </Link>
                     )}
@@ -376,11 +377,11 @@ function OpeningSection({
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {editingId && (
-            <button type="button" onClick={reset} disabled={pending} className={secondaryButton}>
+            <button type="button" onClick={reset} disabled={pending} className={buttonClass({ variant: "secondary" })}>
               <FiX /> Batal ubah
             </button>
           )}
-          <button type="submit" disabled={pending} className={primaryButton}>
+          <button type="submit" disabled={pending} className={buttonClass()}>
             {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />} {editingId ? "Simpan perubahan" : "Simpan saldo awal"}
           </button>
         </div>

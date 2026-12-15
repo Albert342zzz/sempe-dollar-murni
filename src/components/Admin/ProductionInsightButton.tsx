@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { FiCpu, FiRefreshCw } from "react-icons/fi";
 import { generateProductionInsight } from "@/app/admin/production/actions";
 import Spinner from "@/components/Spinner";
+import { buttonClass } from "@/components/Button";
 
 export default function ProductionInsightButton() {
   const [pending, start] = useTransition();
@@ -29,7 +30,7 @@ export default function ProductionInsightButton() {
       <button
         onClick={run}
         disabled={pending}
-        className="mt-4 inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-60"
+        className={buttonClass({ className: "mt-4" })}
       >
         {pending ? <Spinner className="h-4 w-4" /> : text ? <FiRefreshCw /> : <FiCpu />}
         {pending ? "Menganalisis…" : text ? "Buat ulang" : "Buat rekomendasi AI"}

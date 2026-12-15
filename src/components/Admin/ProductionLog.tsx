@@ -9,7 +9,8 @@ import { formatDay, formatPacks, formatQty } from "@/lib/materials";
 import { batchUsage, formatBatches, shortages, type StockMaterial } from "@/lib/production";
 import type { Ingredient } from "@/lib/hpp";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import StatCard from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
@@ -148,7 +149,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
     <div className="space-y-6">
       {/* Month */}
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => router.push(`/admin/production-log?m=${shiftMonth(month, -1)}`)} className={`${secondaryButton} min-h-11 px-3`} aria-label="Bulan sebelumnya">
+        <button type="button" onClick={() => router.push(`/admin/production-log?m=${shiftMonth(month, -1)}`)} className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 sm:min-h-11" })} aria-label="Bulan sebelumnya">
           <FiChevronLeft />
         </button>
         <p className="min-w-0 flex-1 text-center font-semibold capitalize text-ink sm:flex-none sm:px-4">{monthLabel(month)}</p>
@@ -156,7 +157,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
           type="button"
           onClick={() => router.push(`/admin/production-log?m=${shiftMonth(month, 1)}`)}
           disabled={isCurrent}
-          className={`${secondaryButton} min-h-11 px-3`}
+          className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 sm:min-h-11" })}
           aria-label="Bulan berikutnya"
         >
           <FiChevronRight />
@@ -332,7 +333,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {short.length > 0 && <p className="mr-auto text-sm text-red-700">Stok {short.map((s) => s.name).join(", ")} tidak cukup.</p>}
-              <button type="submit" disabled={pending || !canSave} className={primaryButton}>
+              <button type="submit" disabled={pending || !canSave} className={buttonClass()}>
                 {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />}
                 {editing ? "Simpan perubahan" : "Simpan & potong stok"}
               </button>

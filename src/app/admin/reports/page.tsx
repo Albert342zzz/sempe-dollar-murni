@@ -6,6 +6,7 @@ import { monthLabel } from "@/lib/months";
 import ReportUploader from "@/components/Admin/ReportUploader";
 import { DeleteReportButton } from "@/components/Admin/ReportControls";
 import ReportRow from "@/components/Admin/ReportRow";
+import { buttonClass } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function ReportsPage() {
         <ReportUploader />
         <Link
           href="/admin/sales"
-          className="inline-flex items-center gap-2 rounded-lg border border-brown/20 px-5 py-2.5 text-sm text-ink/80 transition hover:bg-cream-soft"
+          className={buttonClass({ variant: "secondary" })}
         >
           <FiEdit3 /> Catat Penjualan
         </Link>

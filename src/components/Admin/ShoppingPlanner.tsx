@@ -7,7 +7,7 @@ import { formatRupiah } from "@/lib/flavors";
 import { formatPacks, formatQty, packsToBuy } from "@/lib/materials";
 import { shoppingList, type PlannedProduct } from "@/lib/hpp";
 import type { HppData } from "@/lib/hpp-data";
-import { primaryButton, secondaryButton } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 
 const keyOf = (flavorId: string, sizeId: number) => `${flavorId}:${sizeId}`;
 const rp = (n: number) => formatRupiah(Math.round(n));
@@ -211,7 +211,7 @@ export default function ShoppingPlanner({
             <button
               onClick={copyList}
               disabled={toBuy.length === 0}
-              className={primaryButton}
+              className={buttonClass()}
             >
               {copied ? <FiCheck /> : <FiCopy />}
               {copied ? "Tersalin" : "Salin Daftar"}
@@ -331,7 +331,7 @@ export default function ShoppingPlanner({
           <button
             onClick={() => setEdits({})}
             disabled={Object.keys(edits).length === 0}
-            className={secondaryButton}
+            className={buttonClass({ variant: "secondary" })}
           >
             <FiRotateCcw /> Batalkan perubahan
           </button>

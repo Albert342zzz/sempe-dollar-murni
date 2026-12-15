@@ -12,7 +12,8 @@ import {
   unlinkSpreadsheet,
   type SheetState,
 } from "@/app/admin/sales/actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 
 type Props = {
@@ -26,7 +27,6 @@ type Props = {
 
 type Busy = "link" | "push" | "pull" | "unlink" | null;
 
-const smallButton = secondaryButton.replace("px-4 py-2.5", "px-3 py-2");
 
 export default function SheetSyncPanel({ year, month, configured, serviceEmail, sheet, demo }: Props) {
   const [pending, startTransition] = useTransition();
@@ -118,7 +118,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
                 placeholder="https://docs.google.com/spreadsheets/d/…"
                 required
               />
-              <button type="submit" disabled={pending} className={`${primaryButton} justify-center whitespace-nowrap`}>
+              <button type="submit" disabled={pending} className={buttonClass({ className: "whitespace-nowrap" })}>
                 {icon("link", <SiGooglesheets />)} Hubungkan
               </button>
             </form>
@@ -164,14 +164,14 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
-          <button type="button" onClick={push} disabled={pending} className={`${smallButton} flex-1 justify-center sm:flex-none`}>
+          <button type="button" onClick={push} disabled={pending} className={buttonClass({ variant: "secondary", className: "flex-1 sm:flex-none" })}>
             {icon("push", <FiUploadCloud />)} Kirim ulang
           </button>
           <button
             type="button"
             onClick={() => run("pull", () => pullFromSheet(year, month, false))}
             disabled={pending}
-            className={`${smallButton} flex-1 justify-center sm:flex-none`}
+            className={buttonClass({ variant: "secondary", className: "flex-1 sm:flex-none" })}
           >
             {icon("pull", <FiDownloadCloud />)} Impor<span className="hidden sm:inline">{monthName}</span>
           </button>
@@ -223,14 +223,14 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
             ))}
           </dl>
           <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => setResult(null)} disabled={pending} className={smallButton}>
+            <button type="button" onClick={() => setResult(null)} disabled={pending} className={buttonClass({ variant: "secondary", size: "sm" })}>
               Simpan yang di web
             </button>
             <button
               type="button"
               onClick={() => run("pull", () => pullFromSheet(year, month, true))}
               disabled={pending}
-              className={primaryButton.replace("px-4 py-2.5", "px-3 py-2")}
+              className={buttonClass({ size: "sm" })}
             >
               {icon("pull", <FiDownloadCloud />)} Ganti dengan Sheets
             </button>

@@ -7,7 +7,8 @@ import { PAYMENT_METHODS } from "@/lib/sales-ledger";
 import { maxEntryDate } from "@/lib/sales-month";
 import { todayWib } from "@/lib/materials";
 import { addPayment, deletePayment } from "@/app/admin/sales/ledger-actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
@@ -96,10 +97,10 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
         <span className="mr-auto text-xs text-ink/60">
           {value >= remaining ? "Nota jadi lunas." : value > 0 ? `Sisa setelah ini ${formatRupiah(remaining - value)}.` : ""}
         </span>
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan pembayaran
         </button>
       </div>

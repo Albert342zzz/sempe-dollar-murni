@@ -6,6 +6,7 @@ import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
 import StatCard from "@/components/Admin/StatCard";
 import HppAlertCard from "@/components/Admin/HppAlertCard";
+import { buttonClass } from "@/components/Button";
 
 // Render on each request to read fresh data from the DB; never prerender at
 // build time (the build has no database connection).
@@ -165,7 +166,7 @@ export default async function AdminDashboard() {
         </div>
         <Link
           href="/admin/reports"
-          className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown"
+          className={buttonClass()}
         >
           <FiUploadCloud /> Kelola Laporan
         </Link>
@@ -184,7 +185,7 @@ export default async function AdminDashboard() {
           </p>
           <Link
             href="/admin/reports"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-3 text-sm text-white transition hover:bg-brown"
+            className={buttonClass({ className: "mt-6" })}
           >
             <FiUploadCloud /> Unggah Laporan
           </Link>

@@ -8,6 +8,7 @@ import { currentYearMonth } from "@/lib/sales-month";
 import { TrendLineChart } from "@/components/Admin/charts/SalesCharts";
 import TrendInsightButton from "@/components/Admin/TrendInsightButton";
 import StatCard from "@/components/Admin/StatCard";
+import { buttonClass } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function AnalyticsPage() {
           </p>
           <Link
             href="/admin/reports"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-3 text-sm text-white transition hover:bg-brown"
+            className={buttonClass({ className: "mt-6" })}
           >
             <FiUploadCloud /> Unggah Laporan
           </Link>

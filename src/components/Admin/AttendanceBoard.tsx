@@ -24,7 +24,8 @@ import {
   setAttendance,
   type AttendanceResult,
 } from "@/app/admin/attendance/actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import StatCard from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
@@ -32,7 +33,7 @@ type Employee = { id: number; name: string; active: boolean; opening: Opening };
 type DayMark = { status: AttendanceStatus; note: string };
 type Leave = { employeeId: number; date: string; note: string };
 
-const small = `${secondaryButton} min-h-9 px-3 py-1.5 text-xs`;
+const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
 const iconButton = "rounded-lg p-2 text-ink/60 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50";
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 const NO_TALLY: Tally = { masuk: 0, ijin: 0 };
@@ -509,10 +510,10 @@ function EmployeeForm({
         otomatis. Setelah THR dibayar, isi 0 dengan tanggal THR supaya hitungan mulai lagi.
       </p>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>

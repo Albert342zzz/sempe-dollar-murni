@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { FiEdit2, FiGitMerge, FiPlus, FiSave, FiSearch, FiTag, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, type LedgerState } from "@/app/admin/sales/ledger-actions";
-import { inputClass, primaryButton, secondaryButton } from "@/components/Admin/MaterialForms";
+import { inputClass } from "@/components/Admin/MaterialForms";
+import { buttonClass } from "@/components/Button";
 import StatCard from "@/components/Admin/StatCard";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
@@ -130,7 +131,7 @@ export default function CustomerManager({
           className="w-48"
         />
         {!adding && (
-          <button type="button" onClick={() => setAdding(true)} className={`${primaryButton} sm:ml-auto`}>
+          <button type="button" onClick={() => setAdding(true)} className={buttonClass({ className: "sm:ml-auto" })}>
             <FiPlus /> Tambah toko
           </button>
         )}
@@ -277,7 +278,7 @@ function RowActions({
 }) {
   const { pending, error, run } = useAction();
   const used = row.receipts > 0 || row.openings > 0;
-  const small = `${secondaryButton} min-h-9 px-3 py-1.5 text-xs`;
+  const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" onClick={onEdit} className={small}>
@@ -357,10 +358,10 @@ function CustomerForm({
         <p className="text-xs text-ink/60">Nama di {row.receipts} nota toko ini ikut diganti.</p>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan
         </button>
       </div>
@@ -448,10 +449,10 @@ function PriceForm({
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+        <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
           <FiX /> Batal
         </button>
-        <button type="button" onClick={save} disabled={pending} className={primaryButton}>
+        <button type="button" onClick={save} disabled={pending} className={buttonClass()}>
           {pending ? <Spinner className="h-4 w-4" /> : <FiSave />} Simpan harga
         </button>
       </div>
@@ -491,7 +492,7 @@ function MergeForm({
           className="min-w-0 flex-1"
         />
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} disabled={pending} className={secondaryButton}>
+          <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
             Batal
           </button>
           <button
@@ -502,7 +503,7 @@ function MergeForm({
                 run(() => mergeCustomer(row.id, chosen.id), onDone);
               }
             }}
-            className={primaryButton}
+            className={buttonClass()}
           >
             {pending ? <Spinner className="h-4 w-4" /> : <FiGitMerge />} Gabungkan
           </button>
