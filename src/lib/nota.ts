@@ -71,19 +71,86 @@ export function payModeOf(debt: number, total: number): PayMode {
   return debt >= total ? "BELUM" : "SEBAGIAN";
 }
 
-// Shop names seen on receipts, most recent first (for quick picking).
-export function recentShops(receipts: { customer: string; date: string | null; id: number }[], limit = 6): string[] {
-  const latest = new Map<string, { name: string; date: string; id: number }>();
-  for (const r of receipts) {
-    const name = r.customer.trim();
-    if (!name) continue;
+// A shop's latest receipt (from the last few months), to repeat its order.
+export type ShopLast = {
+  name: string;
+  date: string | null;
+  total: number;
+  lines: { flavorId: string | null; size: string; qty: number }[];
+};
+
+export type ShopEntry = { name: string; last: ShopLast | null };
+
+// The shops to pick from: those with a recent order first (latest first), then
+// the rest of the customer list. With a search text, only the matching ones.
+export function shopList(lasts: ShopLast[], customers: string[], query: string, limit = 12): ShopEntry[] {
+  const q = shopKey(query);
+  const seen = new Set<string>();
+  const out: ShopEntry[] = [];
+  const add = (name: string, last: ShopLast | null) => {
     const k = shopKey(name);
-    const seen = latest.get(k);
-    const date = r.date ?? "";
-    if (!seen || date > seen.date || (date === seen.date && r.id > seen.id)) latest.set(k, { name, date, id: r.id });
-  }
-  return [...latest.values()]
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-    .slice(0, limit)
-    .map((s) => s.name);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    if (q && !k.includes(q)) return;
+    out.push({ name: name.trim(), last });
+  };
+  const sorted = [...lasts].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  for (const l of sorted) add(l.name, l);
+  for (const c of customers) add(c, null);
+  return out.slice(0, limit);
 }
+
+// Initials for the round badge in front of a shop name: "Toko Sari Rasa" -> "SR".
+export function initials(name: string): string {
+  const words = name
+    .replace(/^(toko|tk\.?|warung|wr\.?)\s+/i, "")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9]/gi, ""))
+    .filter(Boolean);
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+}
+
+// A WhatsApp number (62…) found in a shop's contact text, or null.
+export function waPhone(contact: string): string | null {
+  const m = contact.replace(/[\s().-]/g, "").match(/(?:\+?62|0)(8\d{7,11})(?!\d)/);
+  return m ? `62${m[1]}` : null;
+}
+
+export const longDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+export const rupiahText = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+
+// How a receipt stands: paid at the sale, then debt payments since.
+export function payStatus(total: number, debt: number, paidLater = 0): string {
+  if (debt <= 0) return "Lunas";
+  const owed = Math.max(0, debt - paidLater);
+  if (owed === 0) return "Lunas (utang sudah dibayar)";
+  const paid = total - owed;
+  return paid > 0 ? `Sudah dibayar ${rupiahText(paid)}, sisa utang ${rupiahText(owed)}` : `Belum dibayar, utang ${rupiahText(owed)}`;
+}
+
+export type ReceiptForText = {
+  date: string | null;
+  customer: string;
+  lines: { name: string; size: string; qty: number; unitPrice: number }[];
+  debt: number;
+  paidLater?: number;
+  note?: string;
+};
+
+// The receipt as a WhatsApp message (*bold* is WhatsApp's own markup).
+export function receiptText(r: ReceiptForText): string {
+  const total = r.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  const out = ["*SEMPE DOLLAR MURNI*", "Nota penjualan"];
+  if (r.date) out.push(`Tanggal: ${longDate(r.date)}`);
+  if (r.customer.trim()) out.push(`Toko: ${r.customer.trim()}`);
+  out.push("");
+  for (const l of r.lines) out.push(`${l.name} ${l.size}`, `   ${l.qty} x ${rupiahText(l.unitPrice)} = ${rupiahText(l.qty * l.unitPrice)}`);
+  out.push("--------------------", `*Total: ${rupiahText(total)}*`, payStatus(total, r.debt, r.paidLater ?? 0));
+  if (r.note?.trim()) out.push(`Catatan: ${r.note.trim()}`);
+  out.push("", "Terima kasih.");
+  return out.join("\n");
+}
+
+export const waLink = (phone: string | null, text: string) => `https://wa.me/${phone ?? ""}?text=${encodeURIComponent(text)}`;

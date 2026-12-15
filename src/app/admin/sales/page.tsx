@@ -11,8 +11,12 @@ import { isDemoMode } from "@/lib/demo/guard";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
 import { accountOptions } from "@/lib/accounts-data";
 import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
+import { waPhone, type ShopLast } from "@/lib/nota";
+import { todayWib } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
+
+const RECENT_DAYS = 120;
 
 export default async function SalesEntryPage({
   searchParams,
@@ -27,14 +31,14 @@ export default async function SalesEntryPage({
   const ym = !ALLOW_FUTURE_ENTRY && isFutureMonth(requested) ? currentYearMonth() : requested;
   const initialDate = params.d && isDateInMonth(params.d, ym) ? params.d : undefined;
 
-  const [accounts, flavors, sizes, prices, reports, customers, sheet, tiers] = await Promise.all([
+  const [accounts, flavors, sizes, prices, reports, customers, sheet, tiers, recent] = await Promise.all([
     accountOptions(),
-    prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
+    prisma.flavor.findMany({ select: { id: true, name: true, accent: true }, orderBy: { createdAt: "asc" } }),
     prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
     monthReports(ym),
     prisma.salesCustomer.findMany({
-      select: { name: true, tierId: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
+      select: { name: true, contact: true, tierId: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
       orderBy: { name: "asc" },
       take: 1000,
     }),
@@ -43,6 +47,13 @@ export default async function SalesEntryPage({
     prisma.priceTier.findMany({
       where: { customers: { some: {} } },
       select: { id: true, name: true, prices: { select: { flavorId: true, price: true, size: { select: { label: true } } } } },
+    }),
+    // Phone screen: each shop's latest order of the last months ("Ulangi").
+    prisma.salesReceipt.findMany({
+      where: { customer: { not: "" }, date: { gte: new Date(Date.parse(`${todayWib()}T00:00:00Z`) - RECENT_DAYS * 86_400_000) } },
+      select: { customer: true, date: true, records: { select: { flavor: true, size: true, qty: true, amount: true }, orderBy: { id: "asc" } } },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+      take: 500,
     }),
   ]);
 
@@ -111,6 +122,25 @@ export default async function SalesEntryPage({
     if (note) priceNotes[customerKey(c.name)] = note;
   }
 
+  const shopLasts: ShopLast[] = [];
+  const seenShops = new Set<string>();
+  for (const r of recent) {
+    const k = customerKey(r.customer);
+    if (!k || seenShops.has(k) || !r.records.length) continue;
+    seenShops.add(k);
+    shopLasts.push({
+      name: r.customer,
+      date: r.date ? r.date.toISOString().slice(0, 10) : null,
+      total: r.records.reduce((s, x) => s + x.amount, 0),
+      lines: r.records.map((x) => ({ flavorId: flavorIdByName.get(x.flavor) ?? null, size: x.size, qty: x.qty })),
+    });
+  }
+  const shopPhones: Record<string, string> = {};
+  for (const c of customers) {
+    const phone = waPhone(c.contact);
+    if (phone) shopPhones[customerKey(c.name)] = phone;
+  }
+
   // Catalog sizes first, then packagings that are only sold (e.g. "FBM").
   const sizeLabels = sizes.map((s) => s.label);
   for (const c of SIZE_CODES) if (!sizeLabels.includes(c.label)) sizeLabels.push(c.label);
@@ -132,6 +162,8 @@ export default async function SalesEntryPage({
           customers={customers.map((c) => c.name)}
           customerPrices={customerPrices}
           priceNotes={priceNotes}
+          shopLasts={shopLasts}
+          shopPhones={shopPhones}
           autoSync={!!sheet && isSheetsConfigured()}
           initialDate={initialDate}
         />

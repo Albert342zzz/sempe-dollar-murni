@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, recentShops, shopKey } from "./nota";
+import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, initials, receiptText, shopKey, shopList, waLink, waPhone } from "./nota";
 
 const flavorIds = ["original", "keju"];
 const sizes = ["250 gr", "500 gr"];
@@ -48,13 +48,35 @@ describe("nota helpers", () => {
     expect(payModeOf(70_000, 100_000)).toBe("SEBAGIAN");
   });
 
-  it("lists the latest shops first, once each", () => {
-    const shops = recentShops([
-      { id: 1, customer: "Toko A", date: "2027-01-02" },
-      { id: 2, customer: "toko a ", date: "2027-01-05" },
-      { id: 3, customer: "Toko B", date: "2027-01-04" },
-      { id: 4, customer: "", date: "2027-01-06" },
-    ]);
-    expect(shops).toEqual(["toko a", "Toko B"]);
+  it("lists shops with a recent order first, then the rest, once each", () => {
+    const last = (name: string, date: string) => ({ name, date, total: 1, lines: [] });
+    const all = shopList([last("Toko B", "2027-01-04"), last("toko a ", "2027-01-05")], ["Toko A", "Toko C", "Toko B", ""], "");
+    expect(all.map((s) => s.name)).toEqual(["toko a", "Toko B", "Toko C"]);
+    expect(all[2].last).toBeNull();
+    expect(shopList([last("Toko B", "2027-01-04")], ["Toko C"], "  toko C ").map((s) => s.name)).toEqual(["Toko C"]);
+    expect(shopList([], ["A", "B", "C"], "", 2)).toHaveLength(2);
+  });
+
+  it("makes initials and finds WhatsApp numbers", () => {
+    expect(initials("Toko Sari Rasa")).toBe("SR");
+    expect(initials("Bu Yanti")).toBe("BY");
+    expect(initials("  ")).toBe("?");
+    expect(waPhone("Jl. Mawar 3, 0812-3456-7890")).toBe("6281234567890");
+    expect(waPhone("+62 812 3456 789")).toBe("628123456789");
+    expect(waPhone("telp (021) 555 1234")).toBeNull();
+    expect(waPhone("")).toBeNull();
+  });
+
+  it("writes the receipt as a WhatsApp message", () => {
+    const base = { date: "2027-01-04", customer: "Toko A", lines: [{ name: "Keju", size: "250 gr", qty: 2, unitPrice: 12_000 }] };
+    const lunas = receiptText({ ...base, debt: 0 });
+    expect(lunas).toContain("Toko: Toko A");
+    expect(lunas).toContain("2 x Rp 12.000 = Rp 24.000");
+    expect(lunas).toContain("*Total: Rp 24.000*");
+    expect(lunas).toContain("\nLunas\n");
+    expect(receiptText({ ...base, debt: 24_000 })).toContain("Belum dibayar, utang Rp 24.000");
+    expect(receiptText({ ...base, debt: 14_000 })).toContain("Sudah dibayar Rp 10.000, sisa utang Rp 14.000");
+    expect(receiptText({ ...base, debt: 14_000, paidLater: 14_000 })).toContain("Lunas (utang sudah dibayar)");
+    expect(waLink(null, "a b")).toBe("https://wa.me/?text=a%20b");
   });
 });
