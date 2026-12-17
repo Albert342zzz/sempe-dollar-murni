@@ -7,6 +7,7 @@ import AdminSidebar from "./AdminSidebar";
 
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
+  "/admin/assistant": "Asisten AI",
   "/admin/products": "Produk",
   "/admin/orders": "Pesanan",
   "/admin/sales": "Nota Penjualan",
