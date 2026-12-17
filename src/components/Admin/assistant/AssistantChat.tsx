@@ -3,10 +3,11 @@
 // The admin assistant chat. One question at a time; earlier questions and
 // answers go along as history so follow-ups ("kalau bulan lalu?") work.
 // Phone first: big text, big buttons (shared Button), the input stays at the
-// bottom of the screen.
+// bottom. Two shapes: "page" (the /admin/assistant page) and "panel" (the
+// floating chat window opened from the round button on every admin page).
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { FiAlertCircle, FiDatabase, FiMessageSquare, FiPlus, FiSend } from "react-icons/fi";
+import { FiAlertCircle, FiDatabase, FiMessageSquare, FiPlus, FiSend, FiX } from "react-icons/fi";
 import Button from "@/components/Button";
 import AssistantMarkdown from "@/components/Admin/assistant/AssistantMarkdown";
 import { stepLabels, type StepInfo } from "@/lib/assistant/step-labels";
@@ -21,6 +22,8 @@ type Props = {
   // e.g. "Gemini (gemini-3.5-flash)"; shown small under the input.
   providerLabel: string | null;
   suggestions: string[];
+  variant?: "page" | "panel";
+  onClose?: () => void; // panel: the close button
 };
 
 const MAX_LENGTH = 1000;
@@ -37,7 +40,9 @@ function historyOf(messages: Msg[]) {
   return turns;
 }
 
-export default function AssistantChat({ enabled, providerLabel, suggestions }: Props) {
+export default function AssistantChat({ enabled, providerLabel, suggestions, variant = "page", onClose }: Props) {
+  const panel = variant === "panel";
+  const inputId = panel ? "assistant-panel-input" : "assistant-input";
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,8 +50,10 @@ export default function AssistantChat({ enabled, providerLabel, suggestions }: P
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Keep the newest message (or the "thinking" bubble) in view.
+  // Keep the newest message (or the "thinking" bubble) in view; an empty chat
+  // stays at the top, where its greeting is.
   useEffect(() => {
+    if (messages.length === 0 && !busy) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy]);
 
@@ -116,25 +123,51 @@ export default function AssistantChat({ enabled, providerLabel, suggestions }: P
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh">
-      <header className="border-b border-brown/10 px-4 py-4 sm:px-6 md:px-8">
+    <div className={panel ? "flex h-full min-h-0 flex-col" : "flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh"}>
+      <header className={panel ? "bg-ink px-4 py-3 text-cream" : "border-b border-brown/10 px-4 py-4 sm:px-6 md:px-8"}>
         <div className="mx-auto flex max-w-3xl items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-terracotta text-xl text-white shadow-sm">
+          <div
+            className={`flex shrink-0 items-center justify-center bg-terracotta text-white shadow-sm ${
+              panel ? "h-9 w-9 rounded-full text-base" : "h-11 w-11 rounded-2xl text-xl"
+            }`}
+          >
             <FiMessageSquare />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold text-ink sm:text-2xl">Asisten AI</h1>
-            <p className="text-sm text-ink/60">Tanya soal penjualan dengan bahasa sehari-hari.</p>
+            {panel ? (
+              <p className="font-semibold leading-tight">Asisten AI</p>
+            ) : (
+              <h1 className="text-xl font-semibold text-ink sm:text-2xl">Asisten AI</h1>
+            )}
+            <p className={panel ? "truncate text-xs text-cream/60" : "text-sm text-ink/60"}>
+              Tanya soal penjualan dengan bahasa sehari-hari.
+            </p>
           </div>
           {messages.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={reset} disabled={busy} className="shrink-0">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={reset}
+              disabled={busy}
+              className={panel ? "shrink-0 border-cream/30 bg-transparent text-cream hover:bg-cream/10" : "shrink-0"}
+            >
               <FiPlus /> Baru
             </Button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup asisten"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-cream/60 transition hover:bg-cream/10 hover:text-cream"
+            >
+              <FiX className="text-xl" />
+            </button>
           )}
         </div>
       </header>
 
-      <div className="flex-1 px-4 py-6 sm:px-6 md:px-8">
+      <div className={panel ? "min-h-0 flex-1 overflow-y-auto bg-cream-soft px-4 py-5" : "flex-1 px-4 py-6 sm:px-6 md:px-8"}>
         <div className="mx-auto max-w-3xl space-y-5">
           {!enabled ? (
             <div className="rounded-2xl border border-dashed border-brown/25 bg-cream p-8 text-center">
@@ -152,7 +185,7 @@ export default function AssistantChat({ enabled, providerLabel, suggestions }: P
               </div>
               <h2 className="mt-4 text-xl font-semibold text-ink">Mau tahu apa hari ini?</h2>
               <p className="mt-1 text-ink/60">Pilih contoh di bawah, atau tulis pertanyaanmu sendiri.</p>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div className={`mt-6 grid gap-3 ${panel ? "" : "sm:grid-cols-2"}`}>
                 {suggestions.map((s) => (
                   <Button
                     key={s}
@@ -176,14 +209,18 @@ export default function AssistantChat({ enabled, providerLabel, suggestions }: P
 
       <form
         onSubmit={submit}
-        className="sticky bottom-0 border-t border-brown/10 bg-cream-soft/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6 md:px-8"
+        className={
+          panel
+            ? "border-t border-brown/10 bg-cream px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            : "sticky bottom-0 border-t border-brown/10 bg-cream-soft/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6 md:px-8"
+        }
       >
         <div className="mx-auto flex max-w-3xl items-end gap-2">
-          <label htmlFor="assistant-input" className="sr-only">
+          <label htmlFor={inputId} className="sr-only">
             Pertanyaan
           </label>
           <textarea
-            id="assistant-input"
+            id={inputId}
             ref={inputRef}
             rows={1}
             value={input}
