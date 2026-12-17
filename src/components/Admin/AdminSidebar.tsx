@@ -36,10 +36,11 @@ import {
   FiHome,
   FiColumns,
   FiShare2,
-  FiMessageSquare,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
+import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
+import { hasReminder } from "@/lib/reminders";
 
 type NavItem = { icon: IconType; label: string; href: string };
 type NavGroup = { icon: IconType; label: string; items: NavItem[] };
@@ -47,7 +48,6 @@ type NavGroup = { icon: IconType; label: string; items: NavItem[] };
 // Single links and collapsible groups, in display order.
 const nav: (NavItem | NavGroup)[] = [
   { icon: FiGrid, label: "Dashboard", href: "/admin" },
-  { icon: FiMessageSquare, label: "Asisten AI", href: "/admin/assistant" },
   {
     icon: FiDollarSign,
     label: "Penjualan",
@@ -129,6 +129,8 @@ function NavLink({
 }) {
   const Icon = item.icon;
   const active = isActive(pathname, item.href);
+  const { reminders } = useReminders();
+  const due = hasReminder(reminders, item.href);
   return (
     <Link
       href={item.href}
@@ -144,9 +146,12 @@ function NavLink({
         }`}
       />
       <span>{item.label}</span>
-      {active && (
-        <span className="ml-auto h-1.5 w-1.5 rounded-full bg-white/50" />
+      {due ? (
+        <ReminderDot className="ml-auto" ring={active ? "ring-terracotta" : "ring-ink"} />
+      ) : (
+        active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-white/50" />
       )}
+      {due && <span className="sr-only">(perlu diisi)</span>}
     </Link>
   );
 }
@@ -158,6 +163,7 @@ type Props = {
 
 export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
   const pathname = usePathname();
+  const { reminders } = useReminders();
   const activeGroup =
     nav.find(
       (n): n is NavGroup =>
@@ -243,6 +249,8 @@ export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
               >
                 <Icon className="shrink-0 text-base" />
                 <span>{entry.label}</span>
+                {/* A closed group shows a dot when one of its menus needs filling in. */}
+                {!open && entry.items.some((i) => hasReminder(reminders, i.href)) && <ReminderDot className="ml-1" ring="ring-ink" />}
                 <FiChevronDown
                   className={`ml-auto shrink-0 transition-transform duration-200 ${
                     open ? "rotate-180" : ""

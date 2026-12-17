@@ -13,6 +13,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 export async function wipeDemo(db: PrismaClient) {
   // Children before parents (several relations are onDelete: Restrict).
   await db.archiveMonth.deleteMany(); // made-up archive only (see seedArchive)
+  await db.reminderSkip.deleteMany();
   await db.expense.deleteMany(); // categories stay: they come with the migration
   await db.attendance.deleteMany();
   await db.employee.deleteMany();

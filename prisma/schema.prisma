@@ -619,3 +619,14 @@ model ArchiveMonth {
 
   @@unique([year, month])
 }
+
+// "Hari ini memang tidak ada": the admin said a daily reminder (no sales, no
+// production, …) is fine for that day, so its red dot goes away on every
+// device. See lib/reminders.ts.
+model ReminderSkip {
+  key       String // the reminder, e.g. "nota"
+  date      DateTime @db.Date // the day it was about
+  createdAt DateTime @default(now())
+
+  @@id([key, date])
+}
