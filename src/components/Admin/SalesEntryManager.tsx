@@ -22,6 +22,7 @@ import { shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
+import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
 import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
 import StatCard from "@/components/Admin/StatCard";
@@ -68,6 +69,7 @@ type Props = {
   sheetPanel?: ReactNode; // Google Sheets sync, rendered under the totals
   autoSync?: boolean; // the year has a linked sheet that is updated after each change
   initialDate?: string; // date picked before switching to this month
+  shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…), for invoices
 };
 
 // A line being edited in the form (strings so inputs can be empty).
@@ -89,7 +91,7 @@ const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount
 let nextKey = 1;
 
 export default function SalesEntryManager(props: Props) {
-  const { year, month, receipts, looseLines, flavors, sizes, prices, customers, customerPrices, reportId, extraReports, sheetPanel, autoSync, initialDate } =
+  const { year, month, receipts, looseLines, flavors, sizes, prices, customers, customerPrices, reportId, extraReports, sheetPanel, autoSync, initialDate, shopPhones } =
     props;
   const ym = { year, month };
   const router = useRouter();
@@ -559,6 +561,7 @@ export default function SalesEntryManager(props: Props) {
                         {r.customer || "Tanpa nama toko"}
                       </span>
                       <span className="whitespace-nowrap text-sm font-semibold text-ink">{formatRupiah(sum(r.lines))}</span>
+                      <InvoiceButton receiptId={r.id} phone={shopPhones?.[shopKey(r.customer)] ?? null} size="sm" label="Invoice" />
                       <button type="button" onClick={() => startEdit(r)} disabled={pending} className="rounded-lg p-1.5 text-ink/50 transition hover:bg-cream hover:text-ink disabled:opacity-40" aria-label={`Ubah nota No. ${r.no}`}>
                         <FiEdit2 />
                       </button>

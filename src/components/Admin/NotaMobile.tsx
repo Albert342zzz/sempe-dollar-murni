@@ -35,6 +35,7 @@ import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
 import Spinner from "@/components/Spinner";
 import { buttonClass } from "@/components/Button";
+import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
 
 type Flavor = { id: string; name: string; accent?: string };
 
@@ -55,7 +56,7 @@ type Props = {
 };
 
 type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
-type Saved = { customer: string; total: number; debt: number; date: string; note: string; lines: PaperLine[] };
+type Saved = { id?: number; customer: string; total: number; debt: number; date: string; note: string; lines: PaperLine[] };
 type View =
   | { kind: "list" }
   | { kind: "detail"; id: number }
@@ -173,6 +174,7 @@ export default function NotaMobile(props: Props) {
           <p className="text-2xl font-semibold text-ink">Nota tersimpan</p>
         </div>
         <ReceiptPaper date={saved.date} customer={saved.customer} lines={saved.lines} status={payStatus(saved.total, saved.debt)} owed={saved.debt} note={saved.note} />
+        {saved.id && <InvoiceButton receiptId={saved.id} phone={phoneOf(saved.customer)} />}
         <WaShare
           phone={phoneOf(saved.customer)}
           text={receiptText({ date: saved.date, customer: saved.customer, lines: saved.lines, debt: saved.debt, note: saved.note })}
@@ -509,6 +511,7 @@ function NotaDetail({
         )
       )}
 
+      <InvoiceButton receiptId={r.id} phone={phone} />
       <WaShare
         phone={phone}
         text={receiptText({ date: r.date, customer: r.customer, lines, debt: r.debt, paidLater: paidOf(r), note: r.note })}
@@ -696,6 +699,7 @@ function NotaForm({
         if (!res.ok) setError(res.error ?? "Gagal menyimpan.");
         else
           onSaved({
+            id: res.id,
             customer: customer.trim(),
             total: totals.amount,
             debt,

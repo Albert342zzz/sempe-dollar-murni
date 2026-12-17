@@ -193,6 +193,7 @@ export default async function SalesEntryPage({
         extraReports={Math.max(0, reports.length - 1)}
         autoSync={!!sheet && isSheetsConfigured()}
         initialDate={initialDate}
+        shopPhones={shopPhones}
         sheetPanel={
           <SheetSyncPanel
             key="sheets"

@@ -24,7 +24,8 @@ import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { getSheets, isSheetsConfigured, parseSpreadsheetId, SheetsError } from "@/lib/google-sheets";
 import { autoPushYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
 
-export type ReceiptState = { ok: boolean; error?: string };
+// id: the saved receipt (new or edited), e.g. to open its invoice right away.
+export type ReceiptState = { ok: boolean; error?: string; id?: number };
 
 export type ReceiptLineInput = {
   flavorId: string;
@@ -94,6 +95,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   if (!Number.isInteger(debt) || debt < 0) return { ok: false, error: "Piutang tidak valid." };
   if (debt > total) return { ok: false, error: "Piutang tidak boleh lebih dari total nota." };
   const customerId = await customerIdFor(customer);
+  let savedId: number;
 
   if (input.id) {
     const existing = await prisma.salesReceipt.findUnique({
@@ -120,20 +122,23 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
       }),
     ]);
     await refreshReport(existing.reportId);
+    savedId = existing.id;
   } else {
     const reportId = await ensureMonthReport(ym);
     const code = await nextReceiptCode(ym);
-    await prisma.salesReceipt.create({
+    const created = await prisma.salesReceipt.create({
       data: { reportId, code, date, customer, customerId, note, debt, records: { create: rows.map((r) => ({ ...r, reportId })) } },
+      select: { id: true },
     });
     await refreshReport(reportId);
+    savedId = created.id;
   }
 
   revalidate();
   // Keep the Google Sheets book in step (the year's piutang list shows older
   // years' receipts too, so later linked years are refreshed as well).
   after(() => autoPushYears(ym.year, ...laterYears(ym.year)));
-  return { ok: true };
+  return { ok: true, id: savedId };
 }
 
 // Years after `year` up to the current one: their "Piutang" tab lists
