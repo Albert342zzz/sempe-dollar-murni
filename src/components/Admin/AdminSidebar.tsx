@@ -36,6 +36,7 @@ import {
   FiHome,
   FiColumns,
   FiShare2,
+  FiMessageSquare,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
@@ -46,6 +47,7 @@ type NavGroup = { icon: IconType; label: string; items: NavItem[] };
 // Single links and collapsible groups, in display order.
 const nav: (NavItem | NavGroup)[] = [
   { icon: FiGrid, label: "Dashboard", href: "/admin" },
+  { icon: FiMessageSquare, label: "Asisten AI", href: "/admin/assistant" },
   {
     icon: FiDollarSign,
     label: "Penjualan",
