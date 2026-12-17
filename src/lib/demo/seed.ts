@@ -12,6 +12,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function wipeDemo(db: PrismaClient) {
   // Children before parents (several relations are onDelete: Restrict).
+  await db.archiveMonth.deleteMany(); // made-up archive only (see seedArchive)
   await db.expense.deleteMany(); // categories stay: they come with the migration
   await db.attendance.deleteMany();
   await db.employee.deleteMany();
@@ -196,6 +197,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
 
   await seedCashBook(db, now);
   await seedFinance(db, now, shops);
+  await seedArchive(db, now, data.salesReports);
 
   await db.siteEvent.createMany({ data: data.events });
   await db.faq.createMany({ data: data.faqs.map((f, i) => ({ ...f, sortOrder: i })) });
@@ -207,6 +209,40 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     materials: data.materials.length,
     events: data.events.length,
   };
+}
+
+// Archive ("arsip pembukuan lama"): made-up monthly totals for the years before
+// the demo's sales reports, so the yearly charts and Rekap's "Arsip lama" tab
+// have something to show. Growth, a December and pre-Lebaran peak, some noise.
+// Deterministic, so every reset matches. Never real numbers.
+export async function seedArchive(db: PrismaClient, now: Date, reports: { periodYear: number; periodMonth: number }[]) {
+  const first = reports.reduce((m, r) => Math.min(m, r.periodYear * 12 + r.periodMonth - 1), now.getUTCFullYear() * 12 + now.getUTCMonth());
+  const start = (now.getUTCFullYear() - 7) * 12; // January, seven years back
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const share = { "150gr": 0.12, "230gr": 0.2, "250gr": 0.1, "350gr": 0.3, "500gr": 0.12, "700gr": 0.08, "3kg (kaleng)": 0.08 };
+  const rows = [];
+  for (let k = start; k < first; k++) {
+    const year = Math.floor(k / 12);
+    const month = (k % 12) + 1;
+    const growth = 1 + 0.12 * (year - Math.floor(start / 12));
+    const season = month === 12 || month === 3 || month === 4 ? 1.35 : 1;
+    const sales = Math.round((18_000_000 * growth * season * (0.85 + rand() * 0.3)) / 1000) * 1000;
+    const pcs = Math.round(sales / 42_000);
+    const sizeQty = Object.fromEntries(Object.entries(share).map(([s, p]) => [s, Math.max(0, Math.round(pcs * p * (0.8 + rand() * 0.4)))]));
+    const part = (p: number) => Math.round((sales * p * (0.85 + rand() * 0.3)) / 1000) * 1000;
+    const batches = Math.max(1, Math.round(pcs / 40));
+    rows.push({
+      year,
+      month,
+      sales,
+      costs: { bahanBaku: part(0.42), transportasi: part(0.04), rumahTangga: part(0.1), listrikAir: part(0.03), lainLain: part(0.05) },
+      sizeQty,
+      production: { materialKg: batches * 20, batches, weightKg: Math.round(pcs * 0.38), bySize: sizeQty },
+      source: "Contoh (data demo)",
+    });
+  }
+  await db.archiveMonth.createMany({ data: rows });
 }
 
 // Cash book: everyday spending from the start of last month until today, made-up

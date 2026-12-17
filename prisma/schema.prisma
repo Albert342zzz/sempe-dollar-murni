@@ -599,3 +599,23 @@ model TierPrice {
 
   @@unique([tierId, flavorId, sizeId])
 }
+
+// Monthly totals from the old bookkeeping workbooks (the years before the web
+// books), imported with scripts/import-archive.mts. Kept apart from the live
+// books on purpose: nothing here touches receipts, payments, cash, stock or
+// production records, so piutang, saldo and Laba Rugi stay exactly as entered.
+// A month that has detailed sales in the web (SalesReport) always uses those;
+// the archive only fills months without them (see lib/archive/merge.ts).
+model ArchiveMonth {
+  id         Int      @id @default(autoincrement())
+  year       Int
+  month      Int // 1-12
+  sales      Int? // total sales (IDR)
+  costs      Json? // { cost key: IDR }, keys in lib/archive/types.ts
+  sizeQty    Json? // { size label: pcs sold }
+  production Json? // { materialKg, batches, weightKg, stock, bySize: { label: qty } }
+  source     String // which file and sheet the numbers came from
+  importedAt DateTime @default(now())
+
+  @@unique([year, month])
+}

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { monthLabel } from "@/lib/months";
 import { currentYearMonth } from "@/lib/sales-month";
+import { loadArchive } from "@/lib/archive/data";
+import { mergeMonthlySales, yearlyTotals, type YearTotal } from "@/lib/archive/merge";
 
 // =============================================================================
 // CROSS-REPORT ANALYTICS — deterministic, does NOT use AI.
@@ -104,7 +106,11 @@ function detectAnomalies(
   return out;
 }
 
-export function computeAnalytics(reports: InputReport[]): Analytics {
+// `recent`: when given, the trend, anomalies and forecast use only the last
+// that many months (with years of archive, a 2013 month compared with today's
+// average would always look like a drop). The best month and the month count
+// still look at everything.
+export function computeAnalytics(reports: InputReport[], opts: { recent?: number } = {}): Analytics {
   // Aggregate per month (sum when several reports share the same month).
   const map = new Map<
     string,
@@ -139,13 +145,16 @@ export function computeAnalytics(reports: InputReport[]): Analytics {
     }
   }
 
-  const keys = [...map.keys()].sort();
-  const months: MonthPoint[] = keys.map((k) => {
+  const allKeys = [...map.keys()].sort();
+  const point = (k: string): MonthPoint => {
     const m = map.get(k)!;
     return { period: k, label: monthLabel(m.month, m.year), amount: m.amount, qty: m.qty };
-  });
+  };
+  const allMonths = allKeys.map(point);
+  const keys = opts.recent ? allKeys.slice(-opts.recent) : allKeys;
+  const months = keys.map(point);
 
-  const monthCount = months.length;
+  const monthCount = allMonths.length;
   const empty: Analytics = {
     months,
     momGrowthPct: null,
@@ -158,13 +167,13 @@ export function computeAnalytics(reports: InputReport[]): Analytics {
 
   // Month-over-month growth.
   let momGrowthPct: number | null = null;
-  if (monthCount >= 2) {
-    const a = months[monthCount - 1].amount;
-    const b = months[monthCount - 2].amount;
+  if (months.length >= 2) {
+    const a = months[months.length - 1].amount;
+    const b = months[months.length - 2].amount;
     momGrowthPct = b > 0 ? ((a - b) / b) * 100 : null;
   }
 
-  const bestMonth = months.reduce((best, m) => (m.amount > best.amount ? m : best), months[0]);
+  const bestMonth = allMonths.reduce((best, m) => (m.amount > best.amount ? m : best), allMonths[0]);
 
   // Anomalies: Total + top 5 flavors + top 5 sizes (avoid small/noisy categories).
   const totalByFlavor = new Map<string, number>();
@@ -193,9 +202,9 @@ export function computeAnalytics(reports: InputReport[]): Analytics {
 
   // Next-month forecast (linear regression on the monthly totals).
   let forecast: Forecast = null;
-  if (monthCount >= 2) {
+  if (months.length >= 2) {
     const { slope, intercept } = linreg(months.map((m) => m.amount));
-    const predicted = Math.max(0, Math.round(slope * monthCount + intercept));
+    const predicted = Math.max(0, Math.round(slope * months.length + intercept));
     const last = map.get(keys[keys.length - 1])!;
     const np = nextPeriod(last.year, last.month);
     forecast = { label: monthLabel(np.month, np.year), amount: predicted };
@@ -232,8 +241,29 @@ export async function loadInputReports(now = new Date()): Promise<InputReport[]>
   }));
 }
 
-// Load all sales reports and compute analytics. Used by the analytics page and
-// the AI-narrative server action.
-export async function getSalesAnalytics(): Promise<Analytics> {
-  return computeAnalytics(await loadInputReports());
+// The trend, anomalies and forecast look at this many recent months.
+export const RECENT_MONTHS = 24;
+
+export type SalesAnalytics = Analytics & {
+  years: YearTotal[]; // every year, archive included
+  archiveMonths: number; // months that come from the archive
+};
+
+// Load all sales reports, plus the archive for months without a report, and
+// compute analytics. Used by the analytics page and the AI-narrative action.
+// The production plan keeps using loadInputReports() only: it needs flavors,
+// which the archive doesn't have.
+export async function getSalesAnalytics(): Promise<SalesAnalytics> {
+  const [reports, archive] = await Promise.all([loadInputReports(), loadArchive()]);
+  const { year, month } = currentYearMonth();
+  const now = year * 12 + month - 1;
+  const merged = mergeMonthlySales(
+    reports.map((r) => ({ year: r.periodYear, month: r.periodMonth, amount: r.totalAmount, qty: r.totalQty })),
+    archive.filter((a) => a.year * 12 + a.month - 1 < now),
+  );
+  const fromArchive: InputReport[] = merged
+    .filter((m) => m.source === "archive")
+    .map((m) => ({ periodYear: m.year, periodMonth: m.month, totalAmount: m.amount, totalQty: m.qty, records: [] }));
+  const a = computeAnalytics([...fromArchive, ...reports], { recent: RECENT_MONTHS });
+  return { ...a, years: yearlyTotals(merged), archiveMonths: fromArchive.length };
 }
