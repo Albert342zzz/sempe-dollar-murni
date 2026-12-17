@@ -5,6 +5,9 @@ import { flavors, formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
 import StatCard from "@/components/Admin/StatCard";
+import YearlySalesCard from "@/components/Admin/YearlySalesCard";
+import { salesByMonthAndYear } from "@/lib/archive/data";
+import { currentYearMonth } from "@/lib/sales-month";
 import HppAlertCard from "@/components/Admin/HppAlertCard";
 import { buttonClass } from "@/components/Button";
 
@@ -85,9 +88,11 @@ function FlavorBars({
 }
 
 export default async function AdminDashboard() {
-  const reports = await prisma.salesReport.findMany({
-    include: { records: true },
-  });
+  const [reports, { years }] = await Promise.all([
+    prisma.salesReport.findMany({ include: { records: true } }),
+    // Every year in one chart, the old workbooks' archive included.
+    salesByMonthAndYear(),
+  ]);
 
   // Aggregate stats across all reports.
   const totalRevenue = reports.reduce((s, r) => s + r.totalAmount, 0);
@@ -215,6 +220,8 @@ export default async function AdminDashboard() {
               sub="laporan terbaru"
             />
           </div>
+
+          <YearlySalesCard years={years} thisYear={currentYearMonth().year} />
 
           {/* Charts */}
           <div className="mt-6 grid gap-6 lg:grid-cols-3">

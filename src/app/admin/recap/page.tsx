@@ -4,6 +4,13 @@ import { ALLOW_FUTURE_ENTRY, currentYearMonth, maxEntryDate } from "@/lib/sales-
 import { startedMonths, type YearView } from "@/lib/history";
 import { cashViews, debtViews, hppViews, materialViews, salesViews } from "@/lib/history-data";
 import YearTable from "@/components/Admin/YearTable";
+import { archiveYears, loadArchive } from "@/lib/archive/data";
+import { archiveViews } from "@/lib/archive/views";
+
+// The old workbooks' monthly totals (only for years that have them).
+async function archiveTab(year: number, months: number[]): Promise<YearView[]> {
+  return archiveViews(await loadArchive({ year }), months);
+}
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +20,7 @@ const TABS = [
   { key: "kas", label: "Kas & Bank", title: "Kas & bank per bulan", load: cashViews, empty: { text: "Belum ada akun kas atau bank.", href: "/admin/accounts", link: "Tambah di Kas & Bank" } },
   { key: "bahan", label: "Harga Bahan", title: "Harga & stok bahan per bulan", load: materialViews, empty: { text: "Belum ada bahan.", href: "/admin/materials", link: "Buka Bahan Baku" } },
   { key: "hpp", label: "HPP", title: "HPP per bulan", load: hppViews, empty: { text: "Belum ada resep.", href: "/admin/recipes", link: "Isi Resep & HPP" } },
+  { key: "arsip", label: "Arsip lama", title: "Arsip pembukuan lama", load: archiveTab, empty: { text: "Tidak ada arsip untuk tahun ini.", href: "/admin/recap", link: "Kembali ke tahun ini" } },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -26,11 +34,19 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const thisYear = currentYearMonth().year;
   const maxYear = ALLOW_FUTURE_ENTRY ? thisYear + 1 : thisYear;
+  // Years go back to the first year of the archive (the old workbooks).
+  const archived = await archiveYears();
+  const minYear = Math.min(2020, archived[0] ?? 2020);
   const asked = Number(params.y);
-  const year = Number.isInteger(asked) && asked >= 2020 && asked <= maxYear ? asked : thisYear;
-  const tab = TABS.find((t) => t.key === params.tab) ?? TABS[0];
+  const year = Number.isInteger(asked) && asked >= minYear && asked <= maxYear ? asked : thisYear;
+  const hasArchive = archived.includes(year);
+  const tabs = TABS.filter((t) => t.key !== "arsip" || hasArchive);
+  const tab = tabs.find((t) => t.key === params.tab) ?? tabs[0];
   const months = startedMonths(year, maxEntryDate());
-  const views: YearView[] = await tab.load(year, months);
+  let views: YearView[] = await tab.load(year, months);
+  // A year kept only in the old workbooks: show its archived sales instead.
+  const fromArchive = tab.key === "penjualan" && hasArchive && views.every((v) => v.rows.length === 0);
+  if (fromArchive) views = (await archiveTab(year, months)).filter((v) => v.key !== "arsip-produksi");
 
   const href = (y: number, t: TabKey) => `/admin/recap?y=${y}&tab=${t}`;
   const navLink = "rounded-lg p-2 text-ink/60 transition hover:bg-cream hover:text-ink";
@@ -45,7 +61,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <div className="flex items-center gap-1">
-          {year > 2020 ? (
+          {year > minYear ? (
             <Link href={href(year - 1, tab.key)} aria-label="Tahun sebelumnya" className={navLink}>
               <FiChevronLeft />
             </Link>
@@ -64,7 +80,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
       </div>
 
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Rekap">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Link
             key={t.key}
             href={href(year, t.key)}
@@ -77,6 +93,12 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
+
+      {fromArchive && (
+        <p className="mb-3 rounded-xl bg-cream-soft px-4 py-2 text-sm text-ink/70">
+          {year} belum dicatat di web, jadi angkanya diambil dari arsip pembukuan lama (total per bulan).
+        </p>
+      )}
 
       {views.length === 0 ? (
         <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/60">

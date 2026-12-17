@@ -45,3 +45,6 @@ next-env.d.ts
 
 # dummy data seeder (local demo only)
 /prisma/seed-orders.ts
+
+# Local, private files (import mappings that name real workbook headers)
+/private/

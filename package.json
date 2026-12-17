@@ -16,7 +16,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-demo": "tsx prisma/seed-demo.ts",
     "db:studio": "prisma studio",
-    "assistant": "tsx scripts/ask-assistant.mts"
+    "assistant": "tsx scripts/ask-assistant.mts",
+    "archive:import": "tsx scripts/import-archive.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
