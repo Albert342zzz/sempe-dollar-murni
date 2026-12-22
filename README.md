@@ -97,8 +97,8 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
 # 1. Install
 pnpm install
 
-# 2. Configure — copy the example and fill in real values
-cp .env.example .env
+# 2. Configure — copy the example and fill in real values (local file: .env.dev)
+cp .env.example .env.dev
 
 # 3. Database — apply migrations & seed flavors/sizes/prices/gallery
 pnpm prisma migrate deploy
@@ -147,10 +147,10 @@ The same repo runs a second deployment for showcasing the admin panel with **fak
 
 Demo‑only features need **both** `DEMO_MODE=true` and a marker that only the demo seed writes to the database, so they can never run against production data.
 
-**Workflow:** new features land on `demo` first, then get merged into `main`. Locally, `.env` points at the demo database (safe to break); production credentials stay in a gitignored `.env.prod`. Schema changes must be applied to both databases:
+**Workflow:** new features land on `demo` first, then get merged into `main`. Locally, `.env.dev` points at the demo database (safe to break; `pnpm dev`, Prisma and the scripts read it); production credentials stay in a gitignored `.env.prod`. Schema changes must be applied to both databases:
 
 ```bash
-pnpm db:deploy        # demo database (.env)
+pnpm db:deploy        # demo database (.env.dev)
 pnpm db:deploy:prod   # production database (.env.prod)
 ```
 

@@ -7,7 +7,7 @@
 //     (no orders, user profiles or sales reports — i.e. a brand-new project).
 // The real production database has data and no marker, so it is always refused.
 
-import "dotenv/config";
+import "../scripts/load-env.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "../src/generated/prisma/client";

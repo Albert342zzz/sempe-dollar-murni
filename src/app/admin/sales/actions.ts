@@ -17,6 +17,7 @@ import {
 } from "@/lib/sales-entries";
 import { cleanCustomerName, customerIdFor } from "@/lib/sales-customers";
 import { paidSum } from "@/lib/sales-ledger";
+import { duplicateQuestion, findTwinReceipt } from "@/lib/nota";
 import { isDateInMonth, isValidYearMonth, maxEntryDate } from "@/lib/sales-month";
 import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
@@ -25,7 +26,9 @@ import { getSheets, isSheetsConfigured, parseSpreadsheetId, SheetsError } from "
 import { autoPushYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
 
 // id: the saved receipt (new or edited), e.g. to open its invoice right away.
-export type ReceiptState = { ok: boolean; error?: string; id?: number };
+// duplicate: not saved because the same receipt seems to exist already; the
+// form asks, then sends it again with allowDuplicate.
+export type ReceiptState = { ok: boolean; error?: string; id?: number; duplicate?: boolean };
 
 export type ReceiptLineInput = {
   flavorId: string;
@@ -43,6 +46,7 @@ export type ReceiptInput = {
   note?: string; // "Keterangan"
   debt?: number; // "Piutang awal": left unpaid at the sale, 0..receipt total
   lines: ReceiptLineInput[];
+  allowDuplicate?: boolean; // the admin confirmed it really is a second receipt
 };
 
 const MAX_LINES = 50;
@@ -124,6 +128,20 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
     await refreshReport(existing.reportId);
     savedId = existing.id;
   } else {
+    // The most common slip when moving from a spreadsheet: the same receipt
+    // entered twice (saved twice, or typed again). Ask before saving it.
+    // Nameless sales (walk-in buyers) often repeat on purpose, so only named
+    // shops are checked.
+    if (!input.allowDuplicate && customer) {
+      const sameDay = await prisma.salesReceipt.findMany({
+        where: { date, ...(customerId ? { customerId } : { customer }) },
+        select: { code: true, records: { select: { amount: true } } },
+      });
+      const twin = findTwinReceipt(sameDay, total);
+      if (twin) {
+        return { ok: false, duplicate: true, error: duplicateQuestion(twin.code, customer, total) };
+      }
+    }
     const reportId = await ensureMonthReport(ym);
     const code = await nextReceiptCode(ym);
     const created = await prisma.salesReceipt.create({

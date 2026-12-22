@@ -9,7 +9,7 @@
 // detailed books (and the live year) stay untouched.
 //
 // Production: node scripts/with-env.mjs .env.prod "pnpm archive:import … --write"
-import "dotenv/config";
+import "./load-env.mjs";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import * as XLSX from "xlsx";

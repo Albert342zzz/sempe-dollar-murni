@@ -1,8 +1,8 @@
 // Ask the admin assistant from the terminal, without the web UI:
 //   pnpm assistant "Berapa penjualan bulan ini dibanding bulan lalu?"
-// Uses the database, ASSISTANT_PROVIDER and the provider's API key from .env
+// Uses the database, ASSISTANT_PROVIDER and the provider's API key from .env.dev
 // (the demo database locally). With a paid provider every run costs money.
-import "dotenv/config";
+import "./load-env.mjs";
 import { assistantProvider, runAssistant } from "../src/lib/assistant/agent";
 
 const question = process.argv.slice(2).join(" ").trim();
@@ -12,7 +12,7 @@ if (!question) {
 }
 const provider = assistantProvider();
 if (!provider) {
-  console.error('Set ASSISTANT_PROVIDER ("gemini" or "anthropic") and that provider\'s API key in .env');
+  console.error('Set ASSISTANT_PROVIDER ("gemini" or "anthropic") and that provider\'s API key in .env.dev');
   process.exit(1);
 }
 

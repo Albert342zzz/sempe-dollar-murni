@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, initials, receiptText, shopKey, shopList, waLink, waPhone } from "./nota";
+import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, initials, receiptText, shopKey, shopList, waLink, waPhone, findTwinReceipt, duplicateQuestion } from "./nota";
 
 const flavorIds = ["original", "keju"];
 const sizes = ["250 gr", "500 gr"];
@@ -78,5 +78,25 @@ describe("nota helpers", () => {
     expect(receiptText({ ...base, debt: 14_000 })).toContain("Sudah dibayar Rp 10.000, sisa utang Rp 14.000");
     expect(receiptText({ ...base, debt: 14_000, paidLater: 14_000 })).toContain("Lunas (utang sudah dibayar)");
     expect(waLink(null, "a b")).toBe("https://wa.me/?text=a%20b");
+  });
+});
+
+describe("twin receipts", () => {
+  const sameDay = [
+    { code: "2027-01-003", records: [{ amount: 100_000 }, { amount: 50_000 }] },
+    { code: "2027-01-007", records: [{ amount: 90_000 }] },
+  ];
+
+  it("finds a receipt of that day with exactly the same total", () => {
+    expect(findTwinReceipt(sameDay, 150_000)?.code).toBe("2027-01-003");
+    expect(findTwinReceipt(sameDay, 150_001)).toBeNull();
+    expect(findTwinReceipt([], 150_000)).toBeNull();
+  });
+
+  it("asks in plain words", () => {
+    expect(duplicateQuestion("2027-01-003", "Toko Contoh", 150_000)).toBe(
+      "Nota 2027-01-003 untuk Toko Contoh di tanggal ini dengan total Rp 150.000 sudah tercatat. Simpan lagi sebagai nota baru?",
+    );
+    expect(duplicateQuestion("", " ", 5_000)).toContain("Sebuah nota untuk pembeli tanpa nama");
   });
 });

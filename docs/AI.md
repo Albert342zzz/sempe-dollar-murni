@@ -40,9 +40,9 @@ raw data ─► [ your code: parse + calculate ] ─► numbers / aggregates
 
 ## Shared setup
 
-- **Model:** `gemini-2.5-flash` (fast and free‑tier friendly), via the official `@google/genai` SDK.
-- **"Thinking" is disabled** for faster responses and to save quota.
-- Needs `GEMINI_API_KEY` in `.env`. Without it, features gracefully use their non‑AI fallback.
+- **Model:** set by `AI_PROVIDER` in one place, `src/lib/ai/text.ts`: `anthropic` uses Claude Haiku 5.5 (paid, cheapest Claude; low effort, a daily ceiling per feature), unset (or `gemini`) keeps `gemini-2.5-flash` (free tier, thinking off) via `@google/genai`; any other value turns the AI off and logs it, so a typo never sends data to the free tier.
+- **Spend:** the daily ceilings are counted per server instance (like the rate limits below), so on Vercel they are a soft guard. The real cap is the monthly spend limit set in the Claude Console.
+- Needs `ANTHROPIC_API_KEY` (Claude) or `GEMINI_API_KEY` (Gemini) in `.env.dev` locally, or in the Vercel Environment Variables. Without it, features gracefully use their non‑AI fallback.
 - Setting `USE_AI_INSIGHT=false` forces the non‑AI fallback (no AI calls) for the report narrative, the analytics narrative, **and the flavor recommender**. The chat assistant is not affected by this toggle.
 
 ---

@@ -133,7 +133,7 @@ tools run concurrently, and all results go back in a single message.
 | Invented numbers | Instructions forbid numbers that don't come from tools; Stage 2 evals check this |
 | Prompt injection through data (shop names, notes) | Instructions treat tool results as data; read-only tools; write tools need approval |
 | Bad tool arguments | zod validation; failures go back to the model as `is_error` results |
-| Secrets in a public repo | API keys only in `.env` / Vercel env; `.env.example` holds placeholders |
+| Secrets in a public repo | API keys only in `.env.dev` (local) / Vercel env; `.env.example` holds placeholders |
 | Raw API errors reaching users | Adapters map SDK errors to `ProviderError` (rate limit, auth, unavailable); the route returns short messages and logs the details |
 
 The in-memory rate limiter is per server instance (see `src/lib/rate-limit.ts`).
@@ -181,7 +181,7 @@ Every stage is built and tested on the demo first.
 ## Trying it
 
 ```bash
-# .env: ASSISTANT_PROVIDER="gemini" (+ GEMINI_API_KEY)
+# .env.dev: ASSISTANT_PROVIDER="gemini" (+ GEMINI_API_KEY)
 #   or  ASSISTANT_PROVIDER="anthropic" (+ ANTHROPIC_API_KEY from the Claude Console)
 pnpm assistant "Berapa penjualan Desember 2026? Rasa apa yang paling laku?"
 ```
