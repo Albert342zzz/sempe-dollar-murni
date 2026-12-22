@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../scripts/load-env.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "../src/generated/prisma/client";
