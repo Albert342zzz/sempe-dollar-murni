@@ -3,6 +3,7 @@
 // sync, so all of them keep the same rule: a month's sales live in ONE report.
 
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { aggregate, type ParsedRecord, type ParsedReceipt } from "@/lib/sales-parser";
 import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
@@ -43,8 +44,11 @@ export async function ensureMonthReport(ym: YearMonth): Promise<number> {
 }
 
 // The next "ID Nota" for a new receipt in the month.
-export async function nextReceiptCode(ym: YearMonth): Promise<string> {
-  const used = await prisma.salesReceipt.findMany({
+export async function nextReceiptCode(
+  ym: YearMonth,
+  db: Pick<Prisma.TransactionClient, "salesReceipt"> = prisma,
+): Promise<string> {
+  const used = await db.salesReceipt.findMany({
     where: { report: { periodYear: ym.year, periodMonth: ym.month } },
     select: { code: true },
   });
@@ -140,7 +144,7 @@ export async function replaceMonth(
     async (tx) => {
       const oldPayments = await tx.salesPayment.findMany({
         where: paymentsOfMonth(ym),
-        select: { date: true, amount: true, method: true, note: true, createdAt: true, receipt: { select: { code: true } } },
+        select: { date: true, amount: true, method: true, note: true, accountId: true, createdAt: true, receipt: { select: { code: true } } },
         orderBy: [{ date: "asc" }, { id: "asc" }],
       });
       await tx.salesReport.deleteMany({ where: { periodYear: ym.year, periodMonth: ym.month } });
@@ -179,7 +183,7 @@ export async function replaceMonth(
       const kept = oldPayments.flatMap((p, i) => {
         const target = targets[i];
         if (target === null) return [];
-        return [{ receiptId: created[target].id, date: p.date, amount: p.amount, method: p.method, note: p.note, createdAt: p.createdAt }];
+        return [{ receiptId: created[target].id, date: p.date, amount: p.amount, method: p.method, note: p.note, accountId: p.accountId, createdAt: p.createdAt }];
       });
       if (kept.length) await tx.salesPayment.createMany({ data: kept });
       await tx.salesRecord.createMany({

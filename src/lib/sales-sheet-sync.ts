@@ -241,6 +241,13 @@ function autoPushYear(year: number): Promise<void> {
   return settled;
 }
 
+// Years after `year` up to the current one: their "Piutang" tab lists
+// receipts from earlier years that are still owed.
+export function laterYears(year: number): number[] {
+  const now = new Date().getUTCFullYear() + 1;
+  return Array.from({ length: Math.max(0, Math.min(now, year + 5) - year) }, (_, i) => year + 1 + i);
+}
+
 // Automatic push after sales or payments changed. A payment touches both the
 // receipt's year and the payment's year, so callers pass every year involved.
 // Does nothing when Sheets isn't set up or a year has no file; never throws
