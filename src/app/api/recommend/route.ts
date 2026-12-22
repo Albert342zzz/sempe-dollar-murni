@@ -1,22 +1,10 @@
-import { GoogleGenAI } from "@google/genai";
 import { flavors } from "@/lib/flavors";
 import { limitByIp } from "@/lib/rate-limit";
+import { generateText } from "@/lib/ai/text";
 
-// Flavor recommendation based on customer preference (Gemini + template fallback).
+// Flavor recommendation based on customer preference (AI + template fallback).
 
 export const runtime = "nodejs";
-
-const CHAT_MODEL = "gemini-2.5-flash";
-
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY,
-    });
-  }
-  return client;
-}
 
 const menu = flavors.map((f) => `- ${f.name}: ${f.description}`).join("\n");
 
@@ -56,7 +44,7 @@ export async function POST(req: Request) {
   if (!useAi) return Response.json({ text: fallbackRecommendation(pref) });
 
   // Over the rate limit: serve the keyword fallback instead of erroring. The
-  // customer still gets a useful answer and no Gemini quota is spent.
+  // customer still gets a useful answer and no AI call is spent.
   if (!limitByIp(req, "recommend", RECOMMEND_LIMIT, RECOMMEND_WINDOW_MS).ok) {
     return Response.json({ text: fallbackRecommendation(pref) });
   }
@@ -69,12 +57,7 @@ Dari DAFTAR RASA berikut, pilih 2-3 rasa yang paling cocok. Jawab Bahasa Indones
 DAFTAR RASA:
 ${menu}`;
 
-    const res = await getClient().models.generateContent({
-      model: CHAT_MODEL,
-      contents: prompt,
-      config: { maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } },
-    });
-    const text = res.text?.trim();
+    const text = await generateText("recommend", { prompt });
     return Response.json({ text: text && text.length > 0 ? text : fallbackRecommendation(pref) });
   } catch (err) {
     console.error("Recommend AI error:", err);
