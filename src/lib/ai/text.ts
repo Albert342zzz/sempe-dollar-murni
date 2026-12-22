@@ -125,7 +125,8 @@ export async function generateText(job: TextJob, input: Input): Promise<string |
 }
 
 // The answer as it is written, piece by piece. Ends without text when the AI
-// is off or over its ceiling; errors are thrown, so the caller can say sorry.
+// is off or over its ceiling; errors (and a cut-off answer) are thrown, so the
+// caller can say sorry.
 export async function* streamText(job: TextJob, input: Input): AsyncGenerator<string> {
   const provider = textProvider(job);
   if (!provider || !withinDailyLimit(job)) return;
@@ -134,6 +135,10 @@ export async function* streamText(job: TextJob, input: Input): AsyncGenerator<st
     for await (const event of stream) {
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
     }
+    // A decline or the token ceiling cuts the answer off; throw so the caller
+    // adds its sorry message instead of leaving half a sentence.
+    const { stop_reason } = await stream.finalMessage();
+    if (stop_reason === "refusal" || stop_reason === "max_tokens") throw new Error(`[ai] ${job} stream stopped: ${stop_reason}`);
     return;
   }
   const res = await gemini().models.generateContentStream({

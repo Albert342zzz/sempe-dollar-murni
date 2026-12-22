@@ -9,7 +9,7 @@ import { parseSalesFile } from "@/lib/sales-book-reader";
 import { buildInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
 import { monthReports, previewReplace, replaceMonth } from "@/lib/sales-entries";
-import { autoPushYears } from "@/lib/sales-sheet-sync";
+import { autoPushYears, laterYears } from "@/lib/sales-sheet-sync";
 
 export type UploadState = {
   ok: boolean;
@@ -99,7 +99,7 @@ export async function uploadReport(formData: FormData): Promise<UploadState> {
 
   revalidatePath("/admin/reports");
   revalidatePath("/admin/sales");
-  after(() => autoPushYears(year));
+  after(() => autoPushYears(year, ...laterYears(year)));
   return { ok: true, reportId, droppedPayments };
 }
 
@@ -109,7 +109,7 @@ export async function deleteReport(id: number): Promise<UploadState> {
   const report = await prisma.salesReport.delete({ where: { id } });
   revalidatePath("/admin/reports");
   revalidatePath("/admin/sales");
-  after(() => autoPushYears(report.periodYear));
+  after(() => autoPushYears(report.periodYear, ...laterYears(report.periodYear)));
   return { ok: true };
 }
 
