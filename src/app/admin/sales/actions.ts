@@ -23,7 +23,7 @@ import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
 import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { getSheets, isSheetsConfigured, parseSpreadsheetId, SheetsError } from "@/lib/google-sheets";
-import { autoPushYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
+import { autoPushYears, laterYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
 
 // id: the saved receipt (new or edited), e.g. to open its invoice right away.
 // duplicate: not saved because the same receipt seems to exist already; the
@@ -50,6 +50,8 @@ export type ReceiptInput = {
 };
 
 const MAX_LINES = 50;
+// Advisory lock key (first half) for numbering new receipts; the second half is the month.
+const RECEIPT_LOCK = 7_310_001;
 
 function revalidate() {
   revalidatePath("/admin/sales", "layout");
@@ -79,7 +81,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   const flavorName = new Map(flavors.map((f) => [f.id, f.name]));
   const sizeOk = new Set([...sizes.map((s) => s.label), ...SIZE_CODES.map((c) => c.label)]);
 
-  const rows = [];
+  const rows: { flavor: string; size: string; qty: number; unitPrice: number; amount: number }[] = [];
   for (const [i, line] of lines.entries()) {
     const n = i + 1;
     const qty = Number(line.qty);
@@ -132,24 +134,32 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
     // entered twice (saved twice, or typed again). Ask before saving it.
     // Nameless sales (walk-in buyers) often repeat on purpose, so only named
     // shops are checked.
-    if (!input.allowDuplicate && customer) {
-      const sameDay = await prisma.salesReceipt.findMany({
-        where: { date, ...(customerId ? { customerId } : { customer }) },
-        select: { code: true, records: { select: { amount: true } } },
-      });
-      const twin = findTwinReceipt(sameDay, total);
-      if (twin) {
-        return { ok: false, duplicate: true, error: duplicateQuestion(twin.code, customer, total) };
-      }
-    }
     const reportId = await ensureMonthReport(ym);
-    const code = await nextReceiptCode(ym);
-    const created = await prisma.salesReceipt.create({
-      data: { reportId, code, date, customer, customerId, note, debt, records: { create: rows.map((r) => ({ ...r, reportId })) } },
-      select: { id: true },
+    // One new receipt at a time per month (a lock held until the transaction
+    // ends), so two phones saving at once can't both pass the twin check or
+    // take the same next number.
+    const saved = await prisma.$transaction(async (tx): Promise<{ twin: string } | { id: number }> => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(${RECEIPT_LOCK}::integer, ${ym.year * 100 + ym.month}::integer)`;
+      if (!input.allowDuplicate && customer) {
+        const sameDay = await tx.salesReceipt.findMany({
+          where: { date, ...(customerId ? { customerId } : { customer }) },
+          select: { code: true, records: { select: { amount: true } } },
+        });
+        const twin = findTwinReceipt(sameDay, total);
+        if (twin) return { twin: twin.code };
+      }
+      const code = await nextReceiptCode(ym, tx);
+      const created = await tx.salesReceipt.create({
+        data: { reportId, code, date, customer, customerId, note, debt, records: { create: rows.map((r) => ({ ...r, reportId })) } },
+        select: { id: true },
+      });
+      return { id: created.id };
     });
+    if ("twin" in saved) {
+      return { ok: false, duplicate: true, error: duplicateQuestion(saved.twin, customer, total) };
+    }
     await refreshReport(reportId);
-    savedId = created.id;
+    savedId = saved.id;
   }
 
   revalidate();
@@ -157,13 +167,6 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   // years' receipts too, so later linked years are refreshed as well).
   after(() => autoPushYears(ym.year, ...laterYears(ym.year)));
   return { ok: true, id: savedId };
-}
-
-// Years after `year` up to the current one: their "Piutang" tab lists
-// receipts from earlier years that are still owed.
-function laterYears(year: number): number[] {
-  const now = new Date().getUTCFullYear() + 1;
-  return Array.from({ length: Math.max(0, Math.min(now, year + 5) - year) }, (_, i) => year + 1 + i);
 }
 
 export async function deleteReceipt(id: number): Promise<ReceiptState> {
@@ -289,7 +292,7 @@ export async function pullFromSheet(year: number, month: number, replace: boolea
       aiSummary: templateInsight(parsed.aggregates, monthLabel(ym.month, ym.year)),
     });
     revalidate();
-    after(() => autoPushYears(ym.year));
+    after(() => autoPushYears(ym.year, ...laterYears(ym.year)));
     const skipped = parsed.skippedRowNumbers.length;
     return {
       ok: true,

@@ -18,10 +18,11 @@ const DAILY_LIMIT = Number(process.env.ASSISTANT_DAILY_LIMIT) || 100;
 
 const Body = z.object({
   question: z.string().trim().min(1).max(1000),
-  // Earlier turns of the same chat (the browser keeps them); trimmed again in the agent.
+  // Earlier turns of the same chat (the browser sends them all). Cut down
+  // here, not refused, so a long chat keeps working; the agent trims again.
   history: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(8000) }))
-    .max(40)
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().transform((t) => t.slice(0, 8000)) }))
+    .transform((h) => h.slice(-40))
     .default([]),
 });
 
