@@ -130,7 +130,9 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   } else {
     // The most common slip when moving from a spreadsheet: the same receipt
     // entered twice (saved twice, or typed again). Ask before saving it.
-    if (!input.allowDuplicate) {
+    // Nameless sales (walk-in buyers) often repeat on purpose, so only named
+    // shops are checked.
+    if (!input.allowDuplicate && customer) {
       const sameDay = await prisma.salesReceipt.findMany({
         where: { date, ...(customerId ? { customerId } : { customer }) },
         select: { code: true, records: { select: { amount: true } } },
