@@ -26,6 +26,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/profit": "Laba Rugi",
   "/admin/recap": "Rekap Tahunan",
   "/admin/sheets": "Google Sheets",
+  "/admin/setup": "Persiapan Buku",
   "/admin/attendance": "Absensi Karyawan",
   "/admin/stock": "Stok Barang Jadi",
   "/admin/materials": "Bahan Baku",

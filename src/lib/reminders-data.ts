@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { daysBefore, materialStatus, replayMovements, todayWib, toMovement } from "@/lib/materials";
 import { paidSum } from "@/lib/sales-ledger";
 import { buildReminders, DEBT_OVERDUE_DAYS, hourWib, type Reminder } from "@/lib/reminders";
+import { missingRequired, setupReminderActive, setupYear } from "@/lib/book-setup";
+import { loadSetupSteps } from "@/lib/book-setup-data";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -41,7 +43,13 @@ export async function loadReminders(now = new Date()): Promise<Reminder[]> {
     prisma.bookSpreadsheet.count({ where: { lastPushError: { not: null } } }),
   ]);
   const activeIds = employees.map((e) => e.id);
-  const [y, t] = await Promise.all([countsFor(yesterday, activeIds), countsFor(today, activeIds)]);
+  // Around the turn of the year: the coming book year's set-up steps.
+  const setupFor = setupReminderActive(today) ? setupYear(today) : null;
+  const [y, t, setup] = await Promise.all([
+    countsFor(yesterday, activeIds),
+    countsFor(today, activeIds),
+    setupFor ? loadSetupSteps(setupFor) : Promise.resolve(null),
+  ]);
 
   return buildReminders({
     today,
@@ -57,5 +65,6 @@ export async function loadReminders(now = new Date()): Promise<Reminder[]> {
       return materialStatus(stock, Number(m.minStock.toString())) !== "AMAN";
     }).length,
     sheetErrors: sales + books,
+    setup: setupFor && setup ? { year: setupFor, missing: missingRequired(setup).map((s) => s.title) } : undefined,
   });
 }

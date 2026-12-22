@@ -59,7 +59,10 @@ Pending since the last release (14):
 
 ## 5. Opening data for 1 January 2027
 
-Entered in the admin (production) by the business, dated **1 January 2027**:
+Entered in the admin (production) by the business, dated **1 January 2027**.
+**Keuangan → Persiapan Buku** (`/admin/setup`) shows the list below with what
+is already filled in and links to each page; the reminder bell also shows it
+in December and January until the required steps are done.
 
 - [ ] **Kas & Bank:** every account with its opening balance
 - [ ] **Bahan Baku:** stock count (opname) of every material

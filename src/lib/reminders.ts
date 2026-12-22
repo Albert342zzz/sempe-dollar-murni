@@ -35,6 +35,8 @@ export type ReminderInput = {
   overdueDebts: number;
   lowStock: number;
   sheetErrors: number;
+  // The coming book year's required set-up steps not done yet (December–January).
+  setup?: { year: number; missing: string[] };
 };
 
 const DAILY: Record<DailyKey, { href: string; missing: (c: DayCounts) => boolean; title: (when: string) => string; detail?: (c: DayCounts) => string }> = {
@@ -64,6 +66,16 @@ export function buildReminders(input: ReminderInput): Reminder[] {
     }
   }
 
+  if (input.setup && input.setup.missing.length > 0) {
+    const { year, missing } = input.setup;
+    out.push({
+      key: "persiapan",
+      href: "/admin/setup",
+      title: `Persiapan buku ${year} belum lengkap`,
+      detail: `${missing.length} langkah lagi: ${missing.join(", ")}`,
+      skippable: false,
+    });
+  }
   if (input.overdueDebts > 0) {
     out.push({
       key: "piutang",
