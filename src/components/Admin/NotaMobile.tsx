@@ -677,7 +677,8 @@ function NotaForm({
     onCancel();
   }
 
-  function save() {
+  // allowDuplicate: the admin confirmed it is a second receipt, not the same one twice.
+  function save(allowDuplicate = false) {
     setError(null);
     if (!lines.length) {
       setError("Isi jumlah barang dulu.");
@@ -695,8 +696,11 @@ function NotaForm({
           note,
           debt,
           lines,
+          allowDuplicate,
         });
-        if (!res.ok) setError(res.error ?? "Gagal menyimpan.");
+        if (!res.ok && res.duplicate) {
+          if (window.confirm(res.error)) save(true);
+        } else if (!res.ok) setError(res.error ?? "Gagal menyimpan.");
         else
           onSaved({
             id: res.id,
@@ -981,7 +985,7 @@ function NotaForm({
             </label>
 
             {error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}
-            <button type="button" onClick={save} disabled={pending || totals.qty === 0} className={bigPrimary}>
+            <button type="button" onClick={() => save()} disabled={pending || totals.qty === 0} className={bigPrimary}>
               {pending ? <Spinner className="h-5 w-5" /> : <FiCheck />} Simpan nota
             </button>
             <button type="button" onClick={closeSheet} disabled={pending} className={bigSecondary}>

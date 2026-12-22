@@ -220,10 +220,16 @@ export default function SalesEntryManager(props: Props) {
   function submit(ev: React.FormEvent) {
     ev.preventDefault();
     if (pending) return;
+    send(false);
+  }
+
+  // allowDuplicate: the admin confirmed it is a second receipt, not the same one twice.
+  function send(allowDuplicate: boolean) {
     setError(null);
     start(async () => {
       try {
         const res = await saveReceipt({
+          allowDuplicate,
           id: editingId ?? undefined,
           year,
           month,
@@ -233,6 +239,10 @@ export default function SalesEntryManager(props: Props) {
           debt: debtAmount,
           lines: lines.map((l) => ({ flavorId: l.flavorId, sizeLabel: l.size, qty: Number(l.qty), unitPrice: Number(l.price) })),
         });
+        if (!res.ok && res.duplicate) {
+          if (window.confirm(res.error)) send(true);
+          return;
+        }
         if (!res.ok) {
           setError(res.error ?? "Gagal menyimpan.");
           return;

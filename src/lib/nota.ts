@@ -154,3 +154,15 @@ export function receiptText(r: ReceiptForText): string {
 }
 
 export const waLink = (phone: string | null, text: string) => `https://wa.me/${phone ?? ""}?text=${encodeURIComponent(text)}`;
+
+// Same receipt entered twice? Among the shop's receipts of that day, one with
+// exactly the same total (the check in saveReceipt asks before saving).
+export function findTwinReceipt<T extends { records: { amount: number }[] }>(sameDay: T[], total: number): T | null {
+  return sameDay.find((r) => r.records.reduce((s, l) => s + l.amount, 0) === total) ?? null;
+}
+
+export function duplicateQuestion(code: string, customer: string, total: number): string {
+  const which = code ? `Nota ${code}` : "Sebuah nota";
+  const shop = customer.trim() || "pembeli tanpa nama";
+  return `${which} untuk ${shop} di tanggal ini dengan total ${rupiahText(total)} sudah tercatat. Simpan lagi sebagai nota baru?`;
+}
