@@ -25,9 +25,23 @@ import {
   FiChevronDown,
   FiGlobe,
   FiDollarSign,
+  FiEdit3,
+  FiActivity,
+  FiBook,
+  FiCreditCard,
+  FiCalendar,
+  FiArchive,
+  FiPieChart,
+  FiBriefcase,
+  FiHome,
+  FiColumns,
+  FiShare2,
+  FiCheckSquare,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { eloquia } from "@/lib/fonts";
+import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
+import { hasReminder } from "@/lib/reminders";
 
 type NavItem = { icon: IconType; label: string; href: string };
 type NavGroup = { icon: IconType; label: string; items: NavItem[] };
@@ -40,8 +54,23 @@ const nav: (NavItem | NavGroup)[] = [
     label: "Penjualan",
     items: [
       { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" },
+      { icon: FiEdit3, label: "Nota", href: "/admin/sales" },
+      { icon: FiCreditCard, label: "Piutang", href: "/admin/sales/piutang" },
+      { icon: FiHome, label: "Toko", href: "/admin/sales/toko" },
       { icon: FiFileText, label: "Laporan", href: "/admin/reports" },
       { icon: FiTrendingUp, label: "Analitik", href: "/admin/analytics" },
+    ],
+  },
+  {
+    icon: FiCreditCard,
+    label: "Keuangan",
+    items: [
+      { icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" },
+      { icon: FiBriefcase, label: "Kas & Bank", href: "/admin/accounts" },
+      { icon: FiPieChart, label: "Laba Rugi", href: "/admin/profit" },
+      { icon: FiColumns, label: "Rekap Tahunan", href: "/admin/recap" },
+      { icon: FiShare2, label: "Google Sheets", href: "/admin/sheets" },
+      { icon: FiCheckSquare, label: "Persiapan Buku", href: "/admin/setup" },
     ],
   },
   {
@@ -51,6 +80,9 @@ const nav: (NavItem | NavGroup)[] = [
       { icon: FiBox, label: "Produk", href: "/admin/products" },
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
       { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
+      { icon: FiActivity, label: "Catat Produksi", href: "/admin/production-log" },
+      { icon: FiCalendar, label: "Absensi Karyawan", href: "/admin/attendance" },
+      { icon: FiArchive, label: "Stok Barang Jadi", href: "/admin/stock" },
       { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },
       { icon: FiShoppingCart, label: "Daftar Belanja", href: "/admin/shopping" },
     ],
@@ -69,9 +101,18 @@ const nav: (NavItem | NavGroup)[] = [
 ];
 
 // Detail pages (e.g. /admin/materials/3) keep their parent link highlighted.
-function isActive(pathname: string, href: string) {
+function matches(pathname: string, href: string) {
   if (href === "/admin") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const allItems = nav.flatMap((n) => ("items" in n ? n.items : [n]));
+
+// Only the most specific match is active, so /admin/sales/piutang lights up
+// "Piutang" and not "Nota" (/admin/sales) as well.
+function isActive(pathname: string, href: string) {
+  if (!matches(pathname, href)) return false;
+  return !allItems.some((i) => i.href.length > href.length && matches(pathname, i.href));
 }
 
 const itemClass =
@@ -90,6 +131,8 @@ function NavLink({
 }) {
   const Icon = item.icon;
   const active = isActive(pathname, item.href);
+  const { reminders } = useReminders();
+  const due = hasReminder(reminders, item.href);
   return (
     <Link
       href={item.href}
@@ -105,9 +148,12 @@ function NavLink({
         }`}
       />
       <span>{item.label}</span>
-      {active && (
-        <span className="ml-auto h-1.5 w-1.5 rounded-full bg-white/50" />
+      {due ? (
+        <ReminderDot className="ml-auto" ring={active ? "ring-terracotta" : "ring-ink"} />
+      ) : (
+        active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-white/50" />
       )}
+      {due && <span className="sr-only">(perlu diisi)</span>}
     </Link>
   );
 }
@@ -119,6 +165,7 @@ type Props = {
 
 export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
   const pathname = usePathname();
+  const { reminders } = useReminders();
   const activeGroup =
     nav.find(
       (n): n is NavGroup =>
@@ -167,7 +214,7 @@ export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
       <div className="mx-4 h-px bg-cream/10" />
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+      <nav className="scrollbar-dark flex-1 space-y-0.5 overflow-y-auto py-4 pr-1 pl-3">
         <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
           Menu
         </p>
@@ -204,6 +251,8 @@ export default function AdminSidebar({ menuOpen = false, onClose }: Props) {
               >
                 <Icon className="shrink-0 text-base" />
                 <span>{entry.label}</span>
+                {/* A closed group shows a dot when one of its menus needs filling in. */}
+                {!open && entry.items.some((i) => hasReminder(reminders, i.href)) && <ReminderDot className="ml-1" ring="ring-ink" />}
                 <FiChevronDown
                   className={`ml-auto shrink-0 transition-transform duration-200 ${
                     open ? "rotate-180" : ""

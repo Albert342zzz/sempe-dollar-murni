@@ -17,22 +17,18 @@ import {
   setMaterialArchived,
 } from "@/app/admin/materials/actions";
 import { formatRupiah } from "@/lib/flavors";
+import Link from "next/link";
 import {
   formatDay,
+  formatPacks,
   formatQty,
+  packOf,
   type MaterialStatus,
   type MovementResult,
   type MovementType,
 } from "@/lib/materials";
-import {
-  MOVEMENT_LABEL,
-  MaterialModal,
-  MovementModal,
-  StatusBadge,
-  primaryButton,
-  secondaryButton,
-  type MaterialInfo,
-} from "./MaterialForms";
+import { MOVEMENT_LABEL, MaterialModal, MovementModal, StatusBadge, type MaterialInfo } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
 
 type ModalState =
   | { kind: "edit" }
@@ -76,6 +72,7 @@ export default function MaterialDetail({
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("purchases");
 
   const { unit } = material;
+  const pack = packOf(material);
   const rows =
     tab === "stock" ? history : history.filter((h) => h.type === "BELI");
   const open = (type: MovementType, movement?: MovementResult) =>
@@ -124,7 +121,7 @@ export default function MaterialDetail({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setModal({ kind: "edit" })}
-            className={secondaryButton}
+            className={buttonClass({ variant: "secondary" })}
           >
             <FiEdit2 /> Edit
           </button>
@@ -133,7 +130,7 @@ export default function MaterialDetail({
             onClick={() =>
               run(() => setMaterialArchived(material.id, !material.archived))
             }
-            className={secondaryButton}
+            className={buttonClass({ variant: "secondary" })}
           >
             {material.archived ? <FiRotateCcw /> : <FiArchive />}
             {material.archived ? "Aktifkan" : "Arsipkan"}
@@ -142,7 +139,7 @@ export default function MaterialDetail({
             <button
               disabled={pending}
               onClick={removeMaterial}
-              className={secondaryButton}
+              className={buttonClass({ variant: "secondary" })}
             >
               <FiTrash2 /> Hapus
             </button>
@@ -156,19 +153,36 @@ export default function MaterialDetail({
           value={
             <span className="flex flex-wrap items-center gap-2">
               {formatQty(stock)} {unit} <StatusBadge status={status} />
+              {formatPacks(stock, unit, pack) && (
+                <span className="block w-full text-sm font-medium text-brown">{formatPacks(stock, unit, pack)}</span>
+              )}
             </span>
           }
         />
         <Stat
           label="Stok Minimum"
-          value={`${formatQty(material.minStock)} ${unit}`}
+          value={
+            <>
+              {formatQty(material.minStock)} {unit}
+              {pack && <span className="block text-sm font-normal text-ink/60">1 {pack.name} = {formatQty(pack.size)} {unit}</span>}
+            </>
+          }
         />
         <Stat
           label="Harga Rata-rata"
           value={
-            avgPrice === null
-              ? "Belum ada"
-              : `${formatRupiah(Math.round(avgPrice))}/${unit}`
+            avgPrice === null ? (
+              "Belum ada"
+            ) : (
+              <>
+                {formatRupiah(Math.round(avgPrice))}/{unit}
+                {pack && (
+                  <span className="block text-sm font-normal text-ink/60">
+                    {formatRupiah(Math.round(avgPrice * pack.size))}/{pack.name}
+                  </span>
+                )}
+              </>
+            )
           }
         />
         <Stat
@@ -181,16 +195,16 @@ export default function MaterialDetail({
 
       {!material.archived && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => open("BELI")} className={primaryButton}>
+          <button onClick={() => open("BELI")} className={buttonClass()}>
             <FiShoppingCart /> Beli
           </button>
-          <button onClick={() => open("PAKAI")} className={secondaryButton}>
+          <button onClick={() => open("PAKAI")} className={buttonClass({ variant: "secondary" })}>
             <FiMinusCircle /> Pakai
           </button>
-          <button onClick={() => open("RUSAK")} className={secondaryButton}>
+          <button onClick={() => open("RUSAK")} className={buttonClass({ variant: "secondary" })}>
             <FiTrash2 /> Rusak
           </button>
-          <button onClick={() => open("OPNAME")} className={secondaryButton}>
+          <button onClick={() => open("OPNAME")} className={buttonClass({ variant: "secondary" })}>
             <FiClipboard /> Stok Opname
           </button>
         </div>
@@ -269,6 +283,11 @@ export default function MaterialDetail({
                   <p className="min-w-0 truncate text-xs text-ink/60">
                     {m.note ?? ""}
                   </p>
+                  {m.productionId ? (
+                    <Link href="/admin/production-log" className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-terracotta hover:bg-cream-soft">
+                      Dari produksi →
+                    </Link>
+                  ) : (
                   <div className="flex shrink-0 gap-1">
                     <button
                       onClick={() => open(m.type, m)}
@@ -285,6 +304,7 @@ export default function MaterialDetail({
                       <FiTrash2 /> Hapus
                     </button>
                   </div>
+                  )}
                 </div>
               </li>
             ))}
@@ -357,6 +377,12 @@ export default function MaterialDetail({
                       </>
                     )}
                     <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {m.productionId ? (
+                        <Link href="/admin/production-log" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
+                          Dari produksi
+                        </Link>
+                      ) : (
+                      <>
                       <button
                         onClick={() => open(m.type, m)}
                         disabled={pending}
@@ -373,6 +399,8 @@ export default function MaterialDetail({
                       >
                         <FiTrash2 />
                       </button>
+                      </>
+                      )}
                     </td>
                   </tr>
                 ))}

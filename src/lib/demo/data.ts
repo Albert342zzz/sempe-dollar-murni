@@ -6,7 +6,7 @@
 
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
 import { todayWib, type Movement, type MovementType } from "@/lib/materials";
-import { aggregate, type ParsedRecord } from "@/lib/sales-parser";
+import { aggregate, type ParsedRecord, type ParsedReceipt } from "@/lib/sales-parser";
 import { templateInsight } from "@/lib/sales-insight";
 import { DEMO_ADMIN_EMAIL } from "./guard";
 
@@ -53,6 +53,7 @@ export type DemoSalesReport = {
   validRows: number;
   aiSummary: string;
   records: ParsedRecord[];
+  receipts: ParsedReceipt[]; // empty for the older monthly reports
 };
 
 export type DemoOrder = {
@@ -149,10 +150,59 @@ function buildSales(rng: Rng, today: string): DemoSalesReport[] {
       validRows: agg.validRows,
       aiSummary: templateInsight(agg, label),
       records,
+      receipts: [],
     });
   });
+
+  // The month in progress, entered on the web nota by nota (like the real owner
+  // will): a few receipts from fictional shops for every day before today.
+  const day = +today.slice(8, 10);
+  if (day > 1) {
+    const y = +today.slice(0, 4);
+    const m = +today.slice(5, 7);
+    const flavorWeights = flavors.map((f) => FLAVOR_SHARE[f.id]);
+    const sizeWeights = sizes.map((s) => SIZE_SHARE[s]);
+    const records: ParsedRecord[] = [];
+    const receipts: ParsedReceipt[] = [];
+    for (let d = 1; d < day; d++) {
+      const date = `${today.slice(0, 8)}${String(d).padStart(2, "0")}`;
+      const count = 1 + Math.floor(rng() * 3);
+      for (let k = 0; k < count; k++) {
+        receipts.push({ date, customer: pick(rng, SHOPS) });
+        const lines = 1 + Math.floor(rng() * 4);
+        const taken = new Set<string>();
+        for (let i = 0; i < lines; i++) {
+          const f = weighted(rng, flavors, flavorWeights);
+          const size = weighted(rng, sizes, sizeWeights);
+          if (taken.has(`${f.id}|${size}`)) continue;
+          taken.add(`${f.id}|${size}`);
+          const qty = size.startsWith("3kg") ? 1 + Math.floor(rng() * 3) : 5 + Math.floor(rng() * 20);
+          const unitPrice = priceBySize[size];
+          records.push({ flavor: f.name, size, qty, unitPrice, amount: qty * unitPrice, receipt: receipts.length - 1 });
+        }
+      }
+    }
+    const agg = aggregate(records, 0);
+    reports.push({
+      filename: "Input web",
+      uploadedAt: wibMoment(today, 8),
+      periodMonth: m,
+      periodYear: y,
+      totalAmount: agg.totalAmount,
+      totalQty: agg.totalQty,
+      validRows: agg.validRows,
+      aiSummary: templateInsight(agg, `${MONTHS[m - 1]} ${y}`),
+      records,
+      receipts,
+    });
+  }
   return reports;
 }
+
+const SHOPS = [
+  "Toko Contoh Makmur", "Warung Contoh Bu Sri", "Oleh-oleh Contoh Jaya", "Toko Contoh Sentosa",
+  "Kios Contoh Pasar", "Reseller Contoh Andi", "Toko Contoh Berkah", "Minimarket Contoh",
+];
 
 // ---------------------------------------------------------------- people
 

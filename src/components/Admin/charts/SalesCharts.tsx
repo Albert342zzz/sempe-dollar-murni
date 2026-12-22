@@ -29,6 +29,7 @@ export const SIZE_PIE_COLORS = [
 ];
 
 const rupiahShort = (v: number) => {
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(1)}M`;
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}jt`;
   if (v >= 1_000) return `${Math.round(v / 1_000)}rb`;
   return String(v);
@@ -159,6 +160,41 @@ export function TrendLineChart({
           activeDot={{ r: 5 }}
         />
       </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+// Total sales per year, as stacked bars: the part from the old workbooks (the
+// archive) in a quieter color under the part from the web books.
+const ARCHIVE_BAR = "#c9a98f";
+
+export function YearlySalesChart({
+  data,
+}: {
+  data: { year: number; archive: number; web: number; partial: boolean }[];
+}) {
+  if (data.length === 0) {
+    return <p className="text-sm text-ink/50">Belum ada data.</p>;
+  }
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <BarChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e7ddd0" vertical={false} />
+        <XAxis dataKey="year" tick={axis} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+        <YAxis tickFormatter={rupiahShort} tick={axis} tickLine={false} axisLine={false} width={52} />
+        <Tooltip
+          formatter={(v, name) => [rupiahFull(Number(v)), name === "archive" ? "Arsip pembukuan lama" : "Pembukuan web"]}
+          labelFormatter={(y, items) => {
+            const d = items?.[0]?.payload as { archive: number; web: number; partial: boolean } | undefined;
+            const total = d ? rupiahFull(d.archive + d.web) : "";
+            return `Tahun ${y}: ${total}${d?.partial ? " (tidak semua bulan tercatat)" : ""}`;
+          }}
+          contentStyle={{ borderRadius: 12, border: "1px solid #e7ddd0" }}
+          cursor={{ fill: "#f4ebe1" }}
+        />
+        <Bar dataKey="archive" stackId="year" fill={ARCHIVE_BAR} />
+        <Bar dataKey="web" stackId="year" fill={TERRACOTTA} radius={[6, 6, 0, 0]} />
+      </BarChart>
     </ResponsiveContainer>
   );
 }

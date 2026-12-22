@@ -1,28 +1,12 @@
-import { GoogleGenAI } from "@google/genai";
 import type { ProductionPlan } from "@/lib/production-plan";
+import { generateText } from "@/lib/ai/text";
 
 // =============================================================================
 // PRODUCTION PLAN NARRATIVE
 // =============================================================================
 // PRIVACY: only receives aggregate quantities (per flavor/size forecasts).
-// No customer names or individual transactions. Safe on the Gemini free tier.
+// No customer names or individual transactions. Safe to send to the AI provider (lib/ai/text.ts).
 // =============================================================================
-
-const CHAT_MODEL = "gemini-2.5-flash";
-
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY,
-    });
-  }
-  return client;
-}
-
-function aiEnabled(): boolean {
-  return process.env.USE_AI_INSIGHT !== "false";
-}
 
 function summarize(p: ProductionPlan): string {
   const list = (items: ProductionPlan["byFlavor"], n = 8) =>
@@ -64,9 +48,9 @@ export function templateProductionInsight(p: ProductionPlan): string {
   return parts.join(" ");
 }
 
-// Gemini narrative (falls back to the template on error or when disabled).
+// AI narrative (falls back to the template on error or when disabled).
 export async function buildProductionInsight(p: ProductionPlan): Promise<string> {
-  if (p.monthCount === 0 || !aiEnabled()) return templateProductionInsight(p);
+  if (p.monthCount === 0) return templateProductionInsight(p);
 
   try {
     const prompt = `Kamu perencana produksi untuk UMKM keripik Sempe Dollar Murni. Berdasarkan ANGKA prakiraan kuantitas berikut, tulis rekomendasi produksi singkat dalam Bahasa Indonesia (3-5 kalimat, praktis untuk pemilik usaha). Sebutkan fokus rasa & ukuran prioritas, ingatkan soal bahan/stok bila relevan, dan beri 1 saran actionable. Jangan mengarang angka di luar data.
@@ -74,12 +58,7 @@ export async function buildProductionInsight(p: ProductionPlan): Promise<string>
 DATA (satuan pcs):
 ${summarize(p)}`;
 
-    const res = await getClient().models.generateContent({
-      model: CHAT_MODEL,
-      contents: prompt,
-      config: { maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
-    });
-    const text = res.text?.trim();
+    const text = await generateText("insight", { prompt });
     return text && text.length > 0 ? text : templateProductionInsight(p);
   } catch (err) {
     console.error("Production insight AI error:", err);

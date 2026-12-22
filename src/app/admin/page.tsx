@@ -4,6 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { flavors, formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
+import StatCard from "@/components/Admin/StatCard";
+import YearlySalesCard from "@/components/Admin/YearlySalesCard";
+import { salesByMonthAndYear } from "@/lib/archive/data";
+import { currentYearMonth } from "@/lib/sales-month";
+import HppAlertCard from "@/components/Admin/HppAlertCard";
+import { buttonClass } from "@/components/Button";
 
 // Render on each request to read fresh data from the DB; never prerender at
 // build time (the build has no database connection).
@@ -26,16 +32,6 @@ const namaBulan = [
 
 // Map flavor name → accent color (for the best-selling flavor bars).
 const accentByName = new Map(flavors.map((f) => [f.name.toLowerCase(), f.accent]));
-
-function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      <p className="mt-1 text-xs text-ink/50">{sub}</p>
-    </div>
-  );
-}
 
 function SalesBarChart({ data }: { data: { label: string; value: number }[] }) {
   const max = Math.max(...data.map((d) => d.value), 1);
@@ -92,9 +88,11 @@ function FlavorBars({
 }
 
 export default async function AdminDashboard() {
-  const reports = await prisma.salesReport.findMany({
-    include: { records: true },
-  });
+  const [reports, { years }] = await Promise.all([
+    prisma.salesReport.findMany({ include: { records: true } }),
+    // Every year in one chart, the old workbooks' archive included.
+    salesByMonthAndYear(),
+  ]);
 
   // Aggregate stats across all reports.
   const totalRevenue = reports.reduce((s, r) => s + r.totalAmount, 0);
@@ -173,11 +171,13 @@ export default async function AdminDashboard() {
         </div>
         <Link
           href="/admin/reports"
-          className="inline-flex items-center gap-2 rounded-full bg-terracotta px-4 py-2 text-sm text-white transition hover:bg-brown"
+          className={buttonClass()}
         >
           <FiUploadCloud /> Kelola Laporan
         </Link>
       </div>
+
+      <HppAlertCard />
 
       {reportCount === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
@@ -190,7 +190,7 @@ export default async function AdminDashboard() {
           </p>
           <Link
             href="/admin/reports"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-3 text-sm text-white transition hover:bg-brown"
+            className={buttonClass({ className: "mt-6" })}
           >
             <FiUploadCloud /> Unggah Laporan
           </Link>
@@ -220,6 +220,8 @@ export default async function AdminDashboard() {
               sub="laporan terbaru"
             />
           </div>
+
+          <YearlySalesCard years={years} thisYear={currentYearMonth().year} />
 
           {/* Charts */}
           <div className="mt-6 grid gap-6 lg:grid-cols-3">

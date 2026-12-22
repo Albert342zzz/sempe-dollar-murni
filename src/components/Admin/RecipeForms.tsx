@@ -8,11 +8,14 @@ import {
   compatibleUnits,
   doughCostPerKg,
   ingredientsCost,
+  sizeKg,
   type Ingredient,
   type MaterialCost,
   type RecipeData,
+  type SizeInfo,
 } from "@/lib/hpp";
 import Modal from "@/components/Modal";
+import Select from "@/components/Select";
 import { Field, Footer, inputClass, useSave } from "./MaterialForms";
 
 type Row = { key: number; materialId: number; qty: string; unit: string };
@@ -61,24 +64,17 @@ function IngredientRows({
             key={r.key}
             className="flex flex-wrap items-center gap-2 border-b border-brown/10 pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
           >
-            <select
-              aria-label="Bahan"
-              value={r.materialId || ""}
-              onChange={(e) => {
-                const m = materials.find((x) => x.id === Number(e.target.value));
+            <Select
+              label="Bahan"
+              placeholder="Pilih bahan"
+              value={r.materialId ? String(r.materialId) : ""}
+              onChange={(v) => {
+                const m = materials.find((x) => x.id === Number(v));
                 if (m) update(r.key, { materialId: m.id, unit: m.unit });
               }}
-              className={`${inputClass} basis-full sm:basis-0 sm:flex-1`}
-            >
-              <option value="" disabled>
-                Pilih bahan
-              </option>
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+              options={options.map((m) => ({ value: String(m.id), label: m.name }))}
+              className="basis-full sm:basis-0 sm:flex-1"
+            />
             <input
               aria-label="Jumlah"
               type="number"
@@ -89,17 +85,15 @@ function IngredientRows({
               onChange={(e) => update(r.key, { qty: e.target.value })}
               className={`${inputClass} flex-1 sm:!w-20 sm:flex-none`}
             />
-            <select
-              aria-label="Satuan"
+            <Select
+              label="Satuan"
+              placeholder="—"
               value={r.unit}
               disabled={!selected}
-              onChange={(e) => update(r.key, { unit: e.target.value })}
-              className={`${inputClass} !w-24 shrink-0 sm:!w-20`}
-            >
-              {(selected ? compatibleUnits(selected.unit) : [""]).map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
+              onChange={(v) => update(r.key, { unit: v })}
+              options={(selected ? compatibleUnits(selected.unit) : []).map((u) => ({ value: u, label: u }))}
+              className="w-24 shrink-0"
+            />
             <button
               type="button"
               aria-label="Hapus baris"
@@ -213,18 +207,13 @@ export function RecipeModal({
               label="Salin dari rasa lain"
               hint="Isi form di bawah diganti dengan resep rasa itu, lalu bisa diubah."
             >
-              <select
+              <Select
+                label="Salin dari rasa lain"
+                placeholder="Pilih rasa"
                 value=""
-                onChange={(e) => copyFrom(e.target.value)}
-                className={inputClass}
-              >
-                <option value="">Pilih rasa</option>
-                {others.map((o) => (
-                  <option key={o.recipe.flavorId} value={o.recipe.flavorId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                onChange={copyFrom}
+                options={others.map((o) => ({ value: o.recipe.flavorId, label: o.name }))}
+              />
             </Field>
           )}
 
@@ -274,7 +263,7 @@ export function PackagingModal({
   materials,
   onClose,
 }: {
-  size: { id: number; label: string };
+  size: SizeInfo;
   items: Ingredient[];
   materials: MaterialCost[];
   onClose: () => void;
@@ -283,12 +272,17 @@ export function PackagingModal({
   const [rows, setRows] = useState<Row[]>(() =>
     initial.length > 0 ? toRows(initial) : [blankRow()]
   );
+  const [grams, setGrams] = useState(size.netGrams ? String(size.netGrams) : "");
   const items = toItems(rows);
   const previewItems = validItems(items);
+  const labelKg = sizeKg(size.label);
+  const labelGrams = labelKg === null ? null : Math.round(labelKg * 1000);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    save(() => savePackaging(size.id, items));
+    // Empty, or the same as the label, means "as labelled".
+    const n = grams.trim() === "" ? null : Number(grams);
+    save(() => savePackaging(size.id, items, n === labelGrams ? null : n));
   }
 
   // Packaging materials first; the rest stay selectable.
@@ -305,6 +299,27 @@ export function PackagingModal({
     >
       <form onSubmit={submit}>
         <fieldset disabled={pending} className="space-y-4">
+          <Field
+            label="Berat isi per bungkus (gram)"
+            hint={
+              labelGrams === null
+                ? "Wajib diisi: berat tidak terbaca dari nama ukuran."
+                : `Kosongkan kalau isinya memang ${labelGrams.toLocaleString("id-ID")} g sesuai label. Isi kalau beda, misalnya label 800gr tapi isinya 700 g.`
+            }
+          >
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="100000"
+              step="1"
+              required={labelGrams === null}
+              value={grams}
+              onChange={(e) => setGrams(e.target.value)}
+              placeholder={labelGrams === null ? "" : String(labelGrams)}
+              className={inputClass}
+            />
+          </Field>
           <div>
             <p className="mb-1.5 text-sm font-medium text-ink">
               Kemasan untuk 1 bungkus

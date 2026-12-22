@@ -12,15 +12,28 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function wipeDemo(db: PrismaClient) {
   // Children before parents (several relations are onDelete: Restrict).
+  await db.archiveMonth.deleteMany(); // made-up archive only (see seedArchive)
+  await db.reminderSkip.deleteMany();
+  await db.expense.deleteMany(); // categories stay: they come with the migration
+  await db.attendance.deleteMany();
+  await db.employee.deleteMany();
+  await db.cashTransaction.deleteMany();
+  await db.productMovement.deleteMany();
+  await db.customerPrice.deleteMany();
   await db.recipeItem.deleteMany();
   await db.recipe.deleteMany();
   await db.packagingItem.deleteMany();
   await db.materialMovement.deleteMany();
+  await db.production.deleteMany();
   await db.material.deleteMany();
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
+  await db.salesPayment.deleteMany();
+  await db.salesOpeningDebt.deleteMany();
   await db.salesRecord.deleteMany();
+  await db.salesReceipt.deleteMany();
   await db.salesReport.deleteMany();
+  await db.salesCustomer.deleteMany();
   await db.siteEvent.deleteMany();
   await db.userInvite.deleteMany();
   await db.userProfile.deleteMany();
@@ -29,6 +42,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.flavorPrice.deleteMany();
   await db.flavor.deleteMany();
   await db.size.deleteMany();
+  await db.cashAccount.deleteMany(); // after everything that points at an account
 }
 
 export async function seedDemo(db: PrismaClient, now = new Date()) {
@@ -46,6 +60,16 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     data: flavors.flatMap((f) => sizeRows.map((s) => ({ flavorId: f.id, sizeId: s.id, price: s.price }))),
   });
 
+  // Shop list from the names on the demo receipts.
+  const shopNames = [...new Set(data.salesReports.flatMap((r) => r.receipts.map((rc) => rc.customer)).filter(Boolean))];
+  const shops = await db.salesCustomer.createManyAndReturn({
+    data: shopNames.map((name) => ({ name, key: name.toLowerCase() })),
+    select: { id: true, name: true },
+  });
+  const shopId = new Map(shops.map((s) => [s.name, s.id]));
+  const today = now.toISOString().slice(0, 10);
+  let receiptNo = 0;
+
   for (const r of data.salesReports) {
     const report = await db.salesReport.create({
       data: {
@@ -61,7 +85,51 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
         aiSummary: r.aiSummary,
       },
     });
-    await db.salesRecord.createMany({ data: r.records.map((rec) => ({ ...rec, reportId: report.id })) });
+    // Every 6th receipt is left unpaid (fully or 60%), like shops that pay later.
+    const totals = r.receipts.map((_, i) => r.records.filter((x) => x.receipt === i).reduce((s, x) => s + x.amount, 0));
+    const debts = r.receipts.map((_, i) => (++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
+    const prefix = `${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}-`;
+    const receipts = r.receipts.length
+      ? await db.salesReceipt.createManyAndReturn({
+          data: r.receipts.map((rc, i) => ({
+            reportId: report.id,
+            code: prefix + String(i + 1).padStart(3, "0"),
+            date: rc.date ? asDate(rc.date) : null,
+            customer: rc.customer,
+            customerId: shopId.get(rc.customer) ?? null,
+            debt: debts[i],
+            note: debts[i] ? "Bayar tempo" : "",
+          })),
+          select: { id: true, date: true, debt: true },
+        })
+      : [];
+    // Older unpaid receipts got paid since: in full, or half as an installment.
+    const payments = receipts
+      .filter((rc) => rc.debt > 0 && rc.date && rc.date.getTime() < now.getTime() - 14 * 86_400_000)
+      .map((rc, i) => {
+        const date = new Date(Math.min(rc.date!.getTime() + 10 * 86_400_000, asDate(today).getTime()));
+        return { receiptId: rc.id, date, amount: i % 2 === 0 ? rc.debt : Math.round(rc.debt / 2), method: i % 3 === 0 ? "Transfer" : "Tunai" };
+      });
+    if (payments.length) await db.salesPayment.createMany({ data: payments });
+    await db.salesRecord.createMany({
+      data: r.records.map(({ receipt, ...rec }) => ({
+        ...rec,
+        reportId: report.id,
+        receiptId: receipt !== undefined ? receipts[receipt]?.id ?? null : null,
+      })),
+    });
+  }
+
+  // One shop still owed money from before the year started.
+  const firstShop = shops[0];
+  if (firstShop) {
+    const year = now.getUTCFullYear();
+    const opening = await db.salesOpeningDebt.create({
+      data: { year, customerId: firstShop.id, date: asDate(`${year - 1}-12-15`), amount: 750_000, note: "Nota lama dari buku tahun lalu" },
+    });
+    await db.salesPayment.create({
+      data: { openingDebtId: opening.id, date: asDate(`${year}-01-01` > today ? today : `${year}-01-01`), amount: 250_000, method: "Tunai" },
+    });
   }
 
   await db.userProfile.createMany({ data: data.users });
@@ -82,9 +150,20 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   }
 
   const materialId = new Map<string, number>();
+  // How some materials are bought, so stock also shows in packs.
+  const packs: Record<string, [string, number]> = {
+    "Tepung Tapioka": ["karung", 25],
+    "Tepung Terigu": ["karung", 25],
+    "Gula Pasir": ["karung", 50],
+    "Minyak Goreng": ["jerigen", 18],
+    "Mentega": ["dus", 15],
+    "Pouch Kecil": ["pak", 100],
+    "Label Stiker": ["rol", 500],
+  };
   for (const m of data.materials) {
+    const [packName, packSize] = packs[m.name] ?? ["", null];
     const row = await db.material.create({
-      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock },
+      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize },
     });
     materialId.set(m.name, row.id);
     await db.materialMovement.createMany({
@@ -117,6 +196,10 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     }),
   });
 
+  await seedCashBook(db, now);
+  await seedFinance(db, now, shops);
+  await seedArchive(db, now, data.salesReports);
+
   await db.siteEvent.createMany({ data: data.events });
   await db.faq.createMany({ data: data.faqs.map((f, i) => ({ ...f, sortOrder: i })) });
   await db.outlet.createMany({ data: data.outlets });
@@ -127,4 +210,170 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     materials: data.materials.length,
     events: data.events.length,
   };
+}
+
+// Archive ("arsip pembukuan lama"): made-up monthly totals for the years before
+// the demo's sales reports, so the yearly charts and Rekap's "Arsip lama" tab
+// have something to show. Growth, a December and pre-Lebaran peak, some noise.
+// Deterministic, so every reset matches. Never real numbers.
+export async function seedArchive(db: PrismaClient, now: Date, reports: { periodYear: number; periodMonth: number }[]) {
+  const first = reports.reduce((m, r) => Math.min(m, r.periodYear * 12 + r.periodMonth - 1), now.getUTCFullYear() * 12 + now.getUTCMonth());
+  const start = (now.getUTCFullYear() - 7) * 12; // January, seven years back
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const share = { "150gr": 0.12, "230gr": 0.2, "250gr": 0.1, "350gr": 0.3, "500gr": 0.12, "700gr": 0.08, "3kg (kaleng)": 0.08 };
+  const rows = [];
+  for (let k = start; k < first; k++) {
+    const year = Math.floor(k / 12);
+    const month = (k % 12) + 1;
+    const growth = 1 + 0.12 * (year - Math.floor(start / 12));
+    const season = month === 12 || month === 3 || month === 4 ? 1.35 : 1;
+    const sales = Math.round((18_000_000 * growth * season * (0.85 + rand() * 0.3)) / 1000) * 1000;
+    const pcs = Math.round(sales / 42_000);
+    const sizeQty = Object.fromEntries(Object.entries(share).map(([s, p]) => [s, Math.max(0, Math.round(pcs * p * (0.8 + rand() * 0.4)))]));
+    const part = (p: number) => Math.round((sales * p * (0.85 + rand() * 0.3)) / 1000) * 1000;
+    const batches = Math.max(1, Math.round(pcs / 40));
+    rows.push({
+      year,
+      month,
+      sales,
+      costs: { bahanBaku: part(0.42), transportasi: part(0.04), rumahTangga: part(0.1), listrikAir: part(0.03), lainLain: part(0.05) },
+      sizeQty,
+      production: { materialKg: batches * 20, batches, weightKg: Math.round(pcs * 0.38), bySize: sizeQty },
+      source: "Contoh (data demo)",
+    });
+  }
+  await db.archiveMonth.createMany({ data: rows });
+}
+
+// Cash book: everyday spending from the start of last month until today, made-up
+// sample entries. Deterministic, so every reset matches.
+async function seedCashBook(db: PrismaClient, now: Date) {
+  const categories = await db.expenseCategory.findMany();
+  const byName = (name: string) => categories.find((c) => c.name === name)?.id;
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
+
+  const today = now.toISOString().slice(0, 10);
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const rows: {
+    date: Date;
+    categoryId: number;
+    name: string;
+    qty?: number;
+    unitPrice?: number;
+    amount: number;
+    note?: string;
+  }[] = [];
+  const add = (date: Date, category: string, name: string, amount: number, extra: Partial<(typeof rows)[number]> = {}) => {
+    const categoryId = byName(category);
+    if (categoryId) rows.push({ date, categoryId, name, amount, ...extra });
+  };
+
+  for (let d = start; d.toISOString().slice(0, 10) <= today; d = new Date(d.getTime() + 86_400_000)) {
+    const sunday = d.getUTCDay() === 0;
+    const day = d.getUTCDate();
+    if (!sunday) {
+      // Wages come from the attendance (seedFinance).
+      const gas = 4 + Math.floor(rand() * 8);
+      add(d, "Bahan Baku & Produksi", "gas", gas * 20_000, { qty: gas, unitPrice: 20_000 });
+      if (rand() < 0.3) add(d, "Bahan Baku & Produksi", "kelapa", 40 * 4_000, { qty: 40, unitPrice: 4_000 });
+      if (rand() < 0.2) add(d, "Bahan Baku & Produksi", "telur", 200_000);
+    }
+    add(d, "Rumah Tangga", pick(["belanja", "makan", "jajan"]), 10_000 * (2 + Math.floor(rand() * 12)));
+    if (rand() < 0.4) add(d, "Rumah Tangga", pick(["belanja", "air minum"]), 10_000 * (3 + Math.floor(rand() * 10)));
+    if (day % 7 === 3) add(d, "Transportasi", "bensin", 100_000 + 50_000 * Math.floor(rand() * 3));
+    if (day === 20) add(d, "Listrik & Air", "listrik", 500_000);
+    if (day === 21) add(d, "Listrik & Air", "air", 150_000);
+    if (day === 14) add(d, "Lain-lain", "perlengkapan", 100_000);
+  }
+  await db.expense.createMany({ data: rows });
+}
+
+// Accounts, employees with attendance (and a daily wage line in the cash book),
+// finished goods stock, and special prices for two shops. Deterministic.
+async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; name: string }[]) {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const today = now.toISOString().slice(0, 10);
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const days: Date[] = [];
+  for (let d = start; d.toISOString().slice(0, 10) <= today; d = new Date(d.getTime() + 86_400_000)) days.push(d);
+
+  // Accounts
+  const kas = await db.cashAccount.create({
+    data: { name: "Kas", kind: "KAS", openingBalance: 2_500_000, openingDate: start, isDefault: true, sortOrder: 10 },
+  });
+  const bank = await db.cashAccount.create({
+    data: { name: "Bank usaha", kind: "BANK", openingBalance: 15_000_000, openingDate: start, sortOrder: 20 },
+  });
+  const txs: { date: Date; type: "MASUK" | "KELUAR" | "TRANSFER"; accountId: number; toAccountId?: number; amount: number; label: string }[] = [];
+  for (const d of days) {
+    const day = d.getUTCDate();
+    if (d.getUTCDay() === 6) txs.push({ date: d, type: "TRANSFER", accountId: kas.id, toAccountId: bank.id, amount: 3_000_000, label: "Setor tunai" });
+    if (day === 28) txs.push({ date: d, type: "KELUAR", accountId: bank.id, amount: 15_000, label: "Biaya admin bank" });
+    if (day === 28) txs.push({ date: d, type: "MASUK", accountId: bank.id, amount: 12_500, label: "Bunga bank" });
+  }
+  await db.cashTransaction.createMany({ data: txs });
+
+  // Employees and attendance
+  const people = await db.employee.createManyAndReturn({
+    // A–C were already working before (days carried over); D and E are new.
+    data: ["Karyawan A", "Karyawan B", "Karyawan C", "Karyawan D", "Karyawan E"].map((name, i) => ({
+      name,
+      sortOrder: (i + 1) * 10,
+      ...(i < 3 ? { openingDays: [240, 185, 96][i], openingDate: new Date(start.getTime() - 86_400_000) } : {}),
+    })),
+    select: { id: true },
+  });
+  const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
+  const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
+  const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
+  const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number }[] = [];
+  for (const d of days) {
+    if (d.getUTCDay() === 0) continue; // Sunday off
+    let present = 0;
+    for (const p of people) {
+      const ijin = rand() < 0.06;
+      marks.push({ employeeId: p.id, date: d, status: ijin ? "IJIN" : "MASUK", note: ijin ? reasons[Math.floor(rand() * reasons.length)] : "" });
+      if (!ijin) present++;
+    }
+    if (wageCategory && present) {
+      wages.push({ date: d, categoryId: wageCategory.id, name: "Upah karyawan", qty: present, unitPrice: 60_000, amount: present * 60_000 });
+    }
+  }
+  await db.attendance.createMany({ data: marks });
+  await db.expense.createMany({ data: wages });
+
+  // Finished goods: an opening count, then goods in twice a week.
+  const prices = await db.flavorPrice.findMany({ select: { flavorId: true, sizeId: true, price: true } });
+  const moves: { date: Date; flavorId: string; sizeId: number; type: "MASUK" | "OPNAME"; qty: number; note: string }[] = prices.map((p) => ({
+    date: start,
+    flavorId: p.flavorId,
+    sizeId: p.sizeId,
+    type: "OPNAME",
+    qty: 20 + Math.floor(rand() * 60),
+    note: "Opname awal",
+  }));
+  for (const d of days) {
+    if (![1, 4].includes(d.getUTCDay())) continue;
+    for (const p of prices) {
+      if (rand() < 0.5) moves.push({ date: d, flavorId: p.flavorId, sizeId: p.sizeId, type: "MASUK", qty: 10 + Math.floor(rand() * 40), note: "" });
+    }
+  }
+  await db.productMovement.createMany({ data: moves });
+
+  // Special prices for the first two shops: 10% under the list.
+  await db.customerPrice.createMany({
+    data: shops.slice(0, 2).flatMap((s) => prices.map((p) => ({ customerId: s.id, flavorId: p.flavorId, sizeId: p.sizeId, price: Math.round((p.price * 0.9) / 500) * 500 }))),
+  });
+
+  // A "Kulakan" price group (the migration creates it) for the next few shops:
+  // 15% under the list. Its old prices went with the flavors above.
+  const kulakan = await db.priceTier.upsert({ where: { name: "Kulakan" }, create: { name: "Kulakan", sortOrder: 1 }, update: {} });
+  await db.tierPrice.createMany({
+    data: prices.map((p) => ({ tierId: kulakan.id, flavorId: p.flavorId, sizeId: p.sizeId, price: Math.round((p.price * 0.85) / 500) * 500 })),
+  });
+  await db.salesCustomer.updateMany({ where: { id: { in: shops.slice(2, 6).map((s) => s.id) } }, data: { tierId: kulakan.id } });
 }

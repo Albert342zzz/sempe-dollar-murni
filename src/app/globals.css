@@ -26,6 +26,19 @@ body {
   color: var(--foreground);
 }
 
+/* Tailwind v4 dropped the pointer cursor on buttons. Bring it back for every
+   clickable control in one place (base layer, so a utility such as
+   cursor-not-allowed on an element still wins). */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="color"]):not(:disabled),
+  input:is([type="file"])::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 /* Keyboard focus ring (shows only for keyboard navigation, not mouse clicks) */
 :focus-visible {
   outline: 2px solid var(--color-terracotta);
@@ -51,5 +64,39 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in-up {
     animation: none;
+  }
+}
+
+/* Themed scrollbar for dark panels (admin sidebar). CSS only: a thin cream
+   thumb on a clear track that brightens while the panel is hovered. */
+@utility scrollbar-dark {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar {
+    width: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    margin-block: 6px;
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: rgb(244 235 225 / 0.15);
+  }
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: rgb(244 235 225 / 0.28);
+  }
+  &::-webkit-scrollbar-thumb:hover,
+  &::-webkit-scrollbar-thumb:active {
+    background-color: rgb(244 235 225 / 0.45);
+  }
+
+  /* Browsers without the ::-webkit-scrollbar pseudo-elements (Firefox) */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(244 235 225 / 0.2) transparent;
   }
 }

@@ -6,6 +6,7 @@ import { FiMapPin, FiEdit2, FiTrash2, FiCheck, FiX, FiPlus } from "react-icons/f
 import { addOutlet, updateOutlet, deleteOutlet } from "@/app/admin/outlets/actions";
 import Modal from "@/components/Modal";
 import Spinner from "@/components/Spinner";
+import { buttonClass } from "@/components/Button";
 
 type Outlet = { id: number; name: string; address: string };
 
@@ -21,7 +22,7 @@ export default function OutletManager({ outlets }: { outlets: Outlet[] }) {
     <div className="space-y-5">
       <button
         onClick={() => setAdding(true)}
-        className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+        className={buttonClass()}
       >
         <FiPlus /> Tambah Cabang
       </button>
@@ -111,14 +112,14 @@ function AddModal({ onClose }: { onClose: () => void }) {
       <div className="mt-6 flex justify-end gap-2">
         <button
           onClick={() => !pending && onClose()}
-          className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft"
+          className={buttonClass({ variant: "secondary" })}
         >
           Batal
         </button>
         <button
           onClick={submit}
           disabled={!name.trim() || !address.trim() || pending}
-          className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+          className={buttonClass()}
         >
           {pending ? <Spinner className="h-4 w-4" /> : <FiPlus />}
           Tambah

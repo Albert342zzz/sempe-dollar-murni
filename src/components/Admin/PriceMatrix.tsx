@@ -6,6 +6,7 @@ import {
   type ActionState,
 } from "@/app/admin/products/actions";
 import Spinner from "@/components/Spinner";
+import { buttonClass } from "@/components/Button";
 
 type Size = { id: number; label: string };
 type Flavor = { id: string; name: string };
@@ -26,11 +27,10 @@ export default function PriceMatrix({
   const [state, action, pending] = useActionState(updateFlavorPrices, initial);
 
   return (
-    <div className="mb-8 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
-      <h2 className="text-lg font-semibold text-ink">Harga per Rasa</h2>
-      <p className="mb-5 text-sm text-ink/50">
-        Atur harga tiap rasa untuk masing-masing ukuran. Harga ini dipakai di
-        halaman produk & saat checkout.
+    <div>
+      <p className="mb-5 text-sm text-ink/60">
+        Harga umum tiap rasa dan ukuran. Dipakai di website (halaman produk &amp;
+        checkout) dan untuk toko yang tidak masuk golongan harga mana pun.
       </p>
 
       <form action={action}>
@@ -70,7 +70,7 @@ export default function PriceMatrix({
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-2.5 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-60"
+            className={buttonClass()}
           >
             {pending && <Spinner className="h-4 w-4" />}
             {pending ? "Menyimpan..." : "Simpan Harga"}

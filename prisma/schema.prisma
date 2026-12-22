@@ -12,25 +12,33 @@ datasource db {
 
 // Rasa Sempe (id memakai slug, mis. "original", "keju")
 model Flavor {
-  id          String        @id
-  name        String
-  description String
-  accent      String
-  image       String
-  createdAt   DateTime      @default(now())
-  orderItems  OrderItem[]
-  prices      FlavorPrice[]
-  recipe      Recipe?
+  id             String            @id
+  name           String
+  description    String
+  accent         String
+  image          String
+  createdAt      DateTime          @default(now())
+  orderItems     OrderItem[]
+  prices         FlavorPrice[]
+  recipe         Recipe?
+  productions    Production[]
+  stock          ProductMovement[]
+  customerPrices CustomerPrice[]
+  tierPrices     TierPrice[]
 }
 
 // Ukuran kemasan. `price` dipakai sebagai harga default/awal saat
 // membuat harga per rasa. Harga sebenarnya ada di FlavorPrice.
 model Size {
-  id        Int             @id @default(autoincrement())
-  label     String          @unique // "250gr", "500gr", "1kg"
-  price     Int
-  prices    FlavorPrice[]
-  packaging PackagingItem[]
+  id             Int               @id @default(autoincrement())
+  label          String            @unique // "250gr", "500gr", "1kg"
+  price          Int
+  netGrams       Int? // real net weight when it differs from the label; null = as labelled
+  prices         FlavorPrice[]
+  packaging      PackagingItem[]
+  stock          ProductMovement[]
+  customerPrices CustomerPrice[]
+  tierPrices     TierPrice[]
 }
 
 // Harga per kombinasi rasa + ukuran (dalam Rupiah).
@@ -104,9 +112,9 @@ model UserInvite {
 // Sales report for one period (month/year), uploaded as Excel by admin.
 // Figures are calculated deterministically by code (not AI); aiSummary is narrative only.
 model SalesReport {
-  id             Int           @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   filename       String
-  uploadedAt     DateTime      @default(now())
+  uploadedAt     DateTime       @default(now())
   periodMonth    Int // 1-12, selected by admin on upload
   periodYear     Int
   totalAmount    Int // total sales (IDR)
@@ -116,22 +124,130 @@ model SalesReport {
   skippedRowNums Int[] // Excel row numbers that were skipped
   aiSummary      String? // narrative summary (Gemini or template fallback)
   records        SalesRecord[]
+  receipts       SalesReceipt[]
 
   @@index([periodYear, periodMonth])
 }
 
 // One sales row: flavor + size + quantity.
 model SalesRecord {
-  id        Int         @id @default(autoincrement())
-  report    SalesReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  id        Int           @id @default(autoincrement())
+  report    SalesReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
   reportId  Int
   flavor    String // flavor label (e.g. "Keju") or raw code if unrecognized
   size      String // size label (e.g. "350gr")
   qty       Int
   unitPrice Int
   amount    Int
+  receipt   SalesReceipt? @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receiptId Int? // null for older monthly uploads without receipts
 
   @@index([reportId])
+  @@index([receiptId])
+}
+
+// One "nota": a sale to one customer on one day, with one or more lines
+// (SalesRecord). Numbered 1..n per month by date at display/export time.
+model SalesReceipt {
+  id          Int            @id @default(autoincrement())
+  report      SalesReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  reportId    Int
+  date        DateTime?      @db.Date // null when the source sheet had no date
+  code        String         @default("") // "ID Nota", e.g. "2027-01-003"; kept once given
+  customer    String         @default("") // "Nama Toko" as written on the receipt
+  customerRef SalesCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId  Int? // the shop in the customer list (null: no name)
+  note        String         @default("") // "Keterangan"
+  debt        Int            @default(0) // "Piutang awal": left unpaid at the sale; payments pay it off
+  createdAt   DateTime       @default(now())
+  records     SalesRecord[]
+  payments    SalesPayment[]
+
+  @@index([reportId, date])
+  @@index([customerId])
+}
+
+// The shop list ("Daftar toko"), so one shop is one customer in reports even
+// when its name was typed differently.
+model SalesCustomer {
+  id           Int                @id @default(autoincrement())
+  name         String
+  key          String             @unique // lowercased, single-spaced name
+  contact      String             @default("") // phone / address
+  note         String             @default("")
+  createdAt    DateTime           @default(now())
+  receipts     SalesReceipt[]
+  openingDebts SalesOpeningDebt[]
+  prices       CustomerPrice[]
+  // Price group ("Kulakan", ...); null = the general (retail) price list.
+  tier         PriceTier?         @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  tierId       Int?
+}
+
+// "Saldo awal piutang": money a shop still owed when a book year started, for
+// receipts that aren't in the web (e.g. from the old 2026 sheet).
+model SalesOpeningDebt {
+  id         Int            @id @default(autoincrement())
+  year       Int // the book year it is carried into
+  customer   SalesCustomer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId Int
+  date       DateTime?      @db.Date // date of the original receipt, if known
+  amount     Int
+  note       String         @default("")
+  createdAt  DateTime       @default(now())
+  payments   SalesPayment[]
+
+  @@index([year])
+}
+
+// A payment towards a receipt's (or an opening balance's) unpaid amount.
+// Exactly one of receiptId / openingDebtId is set (checked in the database).
+model SalesPayment {
+  id            Int               @id @default(autoincrement())
+  receipt       SalesReceipt?     @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receiptId     Int?
+  openingDebt   SalesOpeningDebt? @relation(fields: [openingDebtId], references: [id], onDelete: Cascade)
+  openingDebtId Int?
+  date          DateTime          @db.Date
+  amount        Int
+  method        String            @default("") // "Tunai", "Transfer", ...
+  note          String            @default("")
+  account       CashAccount?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId     Int? // where the money went; null: the default account
+  createdAt     DateTime          @default(now())
+
+  @@index([receiptId])
+  @@index([openingDebtId])
+  @@index([date])
+}
+
+// The Google Sheets file that holds a year's sales (one file per year, shared
+// with the app's service account as Editor). The app builds its tabs.
+model SalesSpreadsheet {
+  year          Int       @id
+  spreadsheetId String
+  lastPushedAt  DateTime?
+  lastPushError String? // why the last automatic push failed; cleared on success
+  updatedAt     DateTime  @updatedAt
+}
+
+// The other yearly Google Sheets books the web writes (read-only copies):
+// "Keuangan" (laba rugi, kas & bank, buku kas) and "HPP" (resep, harga bahan,
+// HPP per bulan, harga jual & untung). One file per book per year.
+enum BookKind {
+  KEUANGAN
+  HPP
+}
+
+model BookSpreadsheet {
+  kind          BookKind
+  year          Int
+  spreadsheetId String
+  lastPushedAt  DateTime?
+  lastPushError String? // why the last automatic push failed; cleared on success
+  updatedAt     DateTime  @updatedAt
+
+  @@id([kind, year])
 }
 
 // Admin-managed gallery photos. Image bytes are stored directly in the DB
@@ -190,6 +306,10 @@ model Material {
   category       MaterialCategory   @default(BAHAN)
   unit           String // "kg", "liter", "pcs", ... locked once movements exist
   minStock       Decimal            @default(0) @db.Decimal(14, 3)
+  // How it is bought and stored, e.g. "karung" of 25 kg: stock is also shown
+  // in packs. Both empty when not used.
+  packName       String             @default("")
+  packSize       Decimal?           @db.Decimal(14, 3) // in `unit` per pack
   archived       Boolean            @default(false)
   createdAt      DateTime           @default(now())
   movements      MaterialMovement[]
@@ -200,19 +320,45 @@ model Material {
 // Stock ledger. `qty` is always >= 0: the amount bought/used/wasted, or for
 // OPNAME the physically counted stock (an absolute checkpoint).
 model MaterialMovement {
-  id         Int                  @id @default(autoincrement())
-  material   Material             @relation(fields: [materialId], references: [id], onDelete: Restrict)
-  materialId Int
-  type       MaterialMovementType
-  date       DateTime             @db.Date
-  qty        Decimal              @db.Decimal(14, 3)
-  totalPrice Int? // total paid (IDR); BELI, or the value of opening stock
-  brand      String?
-  supplier   String?
-  note       String?
-  createdAt  DateTime             @default(now())
+  id           Int                  @id @default(autoincrement())
+  material     Material             @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  materialId   Int
+  type         MaterialMovementType
+  date         DateTime             @db.Date
+  qty          Decimal              @db.Decimal(14, 3)
+  totalPrice   Int? // total paid (IDR); BELI, or the value of opening stock
+  brand        String?
+  supplier     String?
+  note         String?
+  // Set on PAKAI rows made by a production batch; they change with it.
+  production   Production?          @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  productionId Int?
+  account      CashAccount?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId    Int? // BELI: paid from; null: the default account
+  createdAt    DateTime             @default(now())
 
   @@index([materialId, date])
+  @@index([productionId])
+}
+
+// A production run: `batches` times a flavor's recipe ("3x resep"). Saving it
+// takes the recipe's materials out of stock as PAKAI movements.
+model Production {
+  id           Int                @id @default(autoincrement())
+  date         DateTime           @db.Date
+  flavor       Flavor?            @relation(fields: [flavorId], references: [id], onDelete: SetNull)
+  flavorId     String?
+  flavorName   String // kept if the flavor is removed later
+  batches      Decimal            @db.Decimal(10, 3)
+  outputKg     Decimal            @db.Decimal(14, 3) // finished product (kg)
+  materialCost Int // materials at their average price when recorded (IDR)
+  costComplete Boolean            @default(true) // false: a material had no price yet
+  otherCost    Int                @default(0) // recipe's labour, gas, ... x batches
+  note         String             @default("")
+  createdAt    DateTime           @default(now())
+  movements    MaterialMovement[]
+
+  @@index([date])
 }
 
 // Ingredients for one batch of a flavor. HPP is derived (src/lib/hpp.ts).
@@ -263,4 +409,224 @@ enum MaterialMovementType {
   PAKAI
   RUSAK
   OPNAME
+}
+
+// Cash book ("Buku Kas"): every day's spending, business and household alike,
+// grouped per category (renamed and added in the app). Stock purchases are recorded
+// as MaterialMovement (BELI) and shown under the category whose key is "BAHAN".
+enum ExpenseGroup {
+  USAHA
+  RUMAH
+}
+
+model ExpenseCategory {
+  id        Int          @id @default(autoincrement())
+  name      String
+  group     ExpenseGroup
+  key       String?      @unique // fixed meaning for the code: "BAHAN"
+  hint      String       @default("") // examples, shown in the form
+  sortOrder Int          @default(0)
+  archived  Boolean      @default(false)
+  expenses  Expense[]
+}
+
+model Expense {
+  id         Int             @id @default(autoincrement())
+  date       DateTime        @db.Date
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId Int
+  name       String // "gas", "belanja"
+  qty        Decimal?        @db.Decimal(14, 3)
+  unitPrice  Int?
+  amount     Int
+  note       String          @default("")
+  account    CashAccount?    @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId  Int? // paid from; null: the default account
+  createdAt  DateTime        @default(now())
+
+  @@index([date])
+  @@index([categoryId])
+}
+
+// ---- Finished goods ("stok barang jadi") ------------------------------------
+// Packed products come in (MASUK), get damaged (RUSAK) or are counted (OPNAME,
+// the stock at the start of that day). Sales are not stored here: they are
+// read from the sales receipts, so a sale is recorded once.
+enum ProductMovementType {
+  MASUK
+  RUSAK
+  OPNAME
+}
+
+model ProductMovement {
+  id        Int                 @id @default(autoincrement())
+  date      DateTime            @db.Date
+  flavor    Flavor              @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId  String
+  size      Size                @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId    Int
+  type      ProductMovementType
+  qty       Int // >= 0; OPNAME: the counted stock
+  note      String              @default("")
+  createdAt DateTime            @default(now())
+
+  @@index([flavorId, sizeId, date])
+}
+
+// ---- Cash & bank -------------------------------------------------------------
+// Money lives in accounts (cash box, bank, e-wallet). A balance is the opening
+// balance plus everything dated on or after the opening date: sales paid at
+// the sale and piutang payments in, cash book spending and stock purchases
+// out, and manual entries (other income, transfers, adjustments).
+enum CashAccountKind {
+  KAS
+  BANK
+  EWALLET
+  LAINNYA
+}
+
+model CashAccount {
+  id             Int                @id @default(autoincrement())
+  name           String
+  kind           CashAccountKind    @default(KAS)
+  openingBalance Int                @default(0)
+  openingDate    DateTime           @db.Date
+  isDefault      Boolean            @default(false) // gets entries without an account
+  archived       Boolean            @default(false)
+  sortOrder      Int                @default(0)
+  note           String             @default("")
+  createdAt      DateTime           @default(now())
+  transactions   CashTransaction[]  @relation("account")
+  transfersIn    CashTransaction[]  @relation("toAccount")
+  expenses       Expense[]
+  payments       SalesPayment[]
+  purchases      MaterialMovement[]
+}
+
+enum CashTransactionType {
+  MASUK
+  KELUAR
+  TRANSFER
+}
+
+model CashTransaction {
+  id          Int                 @id @default(autoincrement())
+  date        DateTime            @db.Date
+  type        CashTransactionType
+  account     CashAccount         @relation("account", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId   Int
+  toAccount   CashAccount?        @relation("toAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+  toAccountId Int? // TRANSFER only
+  amount      Int
+  label       String              @default("") // "Pemasukan lain", "Penyesuaian saldo", ...
+  note        String              @default("")
+  createdAt   DateTime            @default(now())
+
+  @@index([accountId, date])
+  @@index([toAccountId, date])
+}
+
+// ---- Employees & attendance --------------------------------------------------
+// One mark per employee per day: Masuk, or Ijin with a reason. The running
+// number of days worked (for THR) = openingDays (counted before, up to and
+// including openingDate, e.g. carried over from the old book or reset to 0
+// after THR) + Masuk days after openingDate. Employees who left are set
+// inactive, so their history stays.
+model Employee {
+  id          Int          @id @default(autoincrement())
+  name        String
+  openingDays Int          @default(0)
+  openingDate DateTime?    @db.Date
+  active      Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  attendance  Attendance[]
+}
+
+enum AttendanceStatus {
+  MASUK
+  IJIN
+}
+
+model Attendance {
+  id         Int              @id @default(autoincrement())
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId Int
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  note       String           @default("") // reason for Ijin, e.g. "sakit"
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+// ---- Special prices per shop ("harga khusus") --------------------------------
+model CustomerPrice {
+  id         Int           @id @default(autoincrement())
+  customer   SalesCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId Int
+  flavor     Flavor        @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId   String
+  size       Size          @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId     Int
+  price      Int
+
+  @@unique([customerId, flavorId, sizeId])
+}
+
+// Price group ("golongan harga"), e.g. "Kulakan" for resellers. Shops in a
+// group are charged its prices; a flavor × size without one falls back to the
+// general price (FlavorPrice, also used by the website). A shop's own special
+// price (CustomerPrice) wins over both.
+model PriceTier {
+  id        Int             @id @default(autoincrement())
+  name      String          @unique
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  prices    TierPrice[]
+  customers SalesCustomer[]
+}
+
+model TierPrice {
+  id       Int       @id @default(autoincrement())
+  tier     PriceTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  tierId   Int
+  flavor   Flavor    @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId String
+  size     Size      @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId   Int
+  price    Int
+
+  @@unique([tierId, flavorId, sizeId])
+}
+
+// Monthly totals from the old bookkeeping workbooks (the years before the web
+// books), imported with scripts/import-archive.mts. Kept apart from the live
+// books on purpose: nothing here touches receipts, payments, cash, stock or
+// production records, so piutang, saldo and Laba Rugi stay exactly as entered.
+// A month that has detailed sales in the web (SalesReport) always uses those;
+// the archive only fills months without them (see lib/archive/merge.ts).
+model ArchiveMonth {
+  id         Int      @id @default(autoincrement())
+  year       Int
+  month      Int // 1-12
+  sales      Int? // total sales (IDR)
+  costs      Json? // { cost key: IDR }, keys in lib/archive/types.ts
+  sizeQty    Json? // { size label: pcs sold }
+  production Json? // { materialKg, batches, weightKg, stock, bySize: { label: qty } }
+  source     String // which file and sheet the numbers came from
+  importedAt DateTime @default(now())
+
+  @@unique([year, month])
+}
+
+// "Hari ini memang tidak ada": the admin said a daily reminder (no sales, no
+// production, …) is fine for that day, so its red dot goes away on every
+// device. See lib/reminders.ts.
+model ReminderSkip {
+  key       String // the reminder, e.g. "nota"
+  date      DateTime @db.Date // the day it was about
+  createdAt DateTime @default(now())
+
+  @@id([key, date])
 }

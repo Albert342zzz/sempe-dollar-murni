@@ -19,6 +19,8 @@ import {
 } from "@/app/admin/users/actions";
 import Modal from "@/components/Modal";
 import Spinner from "@/components/Spinner";
+import Select from "@/components/Select";
+import { buttonClass } from "@/components/Button";
 
 type Role = "USER" | "ADMIN";
 
@@ -51,8 +53,8 @@ const inputClass =
 function RoleEditor({ user }: { user: UserProfile }) {
   const [pending, startTransition] = useTransition();
 
-  function onChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const next = e.target.value as Role;
+  function onChange(value: string) {
+    const next = value as Role;
     if (next === user.role) return;
     startTransition(async () => {
       const res = await setUserRole(user.userId, next);
@@ -71,16 +73,18 @@ function RoleEditor({ user }: { user: UserProfile }) {
       >
         {user.role === "ADMIN" ? "Admin" : "User"}
       </span>
-      <select
+      <Select
+        variant="compact"
+        label={`Ubah role ${user.nickname}`}
         value={user.role}
         onChange={onChange}
         disabled={pending}
-        aria-label={`Ubah role ${user.nickname}`}
-        className="rounded-lg border border-brown/20 bg-cream px-2 py-1 text-xs text-ink outline-none transition focus:border-terracotta disabled:opacity-50"
-      >
-        <option value="USER">User</option>
-        <option value="ADMIN">Admin</option>
-      </select>
+        options={[
+          { value: "USER", label: "User" },
+          { value: "ADMIN", label: "Admin" },
+        ]}
+        className="w-24"
+      />
     </div>
   );
 }
@@ -254,18 +258,16 @@ function InviteForm({ onDone }: { onDone: () => void }) {
       </div>
 
       <div>
-        <label htmlFor="invite-role" className="mb-1.5 block text-sm text-ink/70">
-          Role
-        </label>
-        <select
-          id="invite-role"
+        <span className="mb-1.5 block text-sm text-ink/70">Role</span>
+        <Select
+          label="Role"
           value={role}
-          onChange={(e) => setRole(e.target.value as Role)}
-          className="w-full rounded-xl border border-brown/20 bg-cream-soft px-4 py-2.5 text-sm text-ink outline-none transition focus:border-terracotta"
-        >
-          <option value="ADMIN">Admin — bisa mengelola seluruh situs</option>
-          <option value="USER">User — pelanggan biasa</option>
-        </select>
+          onChange={(v) => setRole(v as Role)}
+          options={[
+            { value: "ADMIN", label: "Admin", hint: "bisa mengelola seluruh situs" },
+            { value: "USER", label: "User", hint: "pelanggan biasa" },
+          ]}
+        />
       </div>
 
       {error && <p className="text-sm text-terracotta">{error}</p>}
@@ -273,7 +275,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
       <button
         type="submit"
         disabled={!email.trim() || pending}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-terracotta py-2.5 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+        className={buttonClass({ full: true })}
       >
         {pending && <Spinner className="h-4 w-4" />}
         {pending ? "Menambahkan..." : "Tambah"}
@@ -342,7 +344,7 @@ export default function UserManager({
       <div>
         <button
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+          className={buttonClass()}
         >
           <FiUserPlus /> Tambah Pengguna
         </button>

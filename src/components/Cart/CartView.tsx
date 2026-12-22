@@ -19,9 +19,11 @@ import { waLink } from "@/lib/contact";
 import { sanitizeName, sanitizePhone } from "@/lib/validation";
 import { track } from "@/lib/track";
 import Spinner from "@/components/Spinner";
+import Select from "@/components/Select";
 
-const selectClass =
-  "rounded-full border border-brown/20 bg-cream px-3 py-1.5 text-sm text-ink outline-none transition focus:border-terracotta";
+// Static catalog lists, shaped for the Select component.
+const flavorOptions = flavors.map((f) => ({ value: f.id, label: f.name }));
+const sizeOptions = sizes.map((s) => ({ value: s, label: s }));
 
 const inputClass =
   "w-full rounded-xl border border-brown/20 px-4 py-2.5 text-sm text-ink outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15";
@@ -45,31 +47,23 @@ function AddOrderRow({
     <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-brown/30 bg-cream-soft p-4">
       <span className="text-sm font-medium text-ink">Tambah pesanan:</span>
 
-      <select
+      <Select
+        variant="pill"
+        label="Pilih rasa"
         value={flavorId}
-        onChange={(e) => setFlavorId(e.target.value)}
-        className={selectClass}
-        aria-label="Pilih rasa"
-      >
-        {flavors.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </select>
+        onChange={setFlavorId}
+        options={flavorOptions}
+        className="min-w-36 flex-1 sm:flex-none"
+      />
 
-      <select
+      <Select
+        variant="pill"
+        label="Pilih ukuran"
         value={size}
-        onChange={(e) => setSize(e.target.value)}
-        className={selectClass}
-        aria-label="Pilih ukuran"
-      >
-        {sizes.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </select>
+        onChange={setSize}
+        options={sizeOptions}
+        className="min-w-28 flex-1 sm:flex-none"
+      />
 
       <button
         onClick={() => onAdd(flavorId, size, 1)}
@@ -301,41 +295,33 @@ export default function CartView({ prices }: { prices: PriceMap }) {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
+                    variant="pill"
+                    label="Ubah rasa"
                     value={it.flavorId}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       updateLine(
                         { flavorId: it.flavorId, size: it.size },
-                        { flavorId: e.target.value, size: it.size }
+                        { flavorId: v, size: it.size }
                       )
                     }
-                    className={selectClass}
-                    aria-label="Ubah rasa"
-                  >
-                    {flavors.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={flavorOptions}
+                    className="min-w-32"
+                  />
 
-                  <select
+                  <Select
+                    variant="pill"
+                    label="Ubah ukuran"
                     value={it.size}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       updateLine(
                         { flavorId: it.flavorId, size: it.size },
-                        { flavorId: it.flavorId, size: e.target.value }
+                        { flavorId: it.flavorId, size: v }
                       )
                     }
-                    className={selectClass}
-                    aria-label="Ubah ukuran"
-                  >
-                    {sizes.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    options={sizeOptions}
+                    className="min-w-28"
+                  />
 
                   <div className="ml-auto inline-flex items-center rounded-full border border-brown/20">
                     <button

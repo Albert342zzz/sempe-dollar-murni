@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as XLSX from "xlsx";
-import { parseSalesWorkbook, aggregate, type ParsedRecord } from "./sales-parser";
+import { parseSalesWorkbook, parseSaleDate, pickSheet, aggregate, type ParsedRecord } from "./sales-parser";
 
 // Build an .xlsx in memory from a 2D array and return it as an ArrayBuffer,
 // mirroring the owner's wide/matrix layout:
@@ -123,5 +123,131 @@ describe("aggregate", () => {
 
   it("passes through the skipped-row count", () => {
     expect(aggregate(records, 4).skippedRows).toBe(4);
+  });
+});
+
+describe("receipts (nota)", () => {
+  // Mirrors the owner's Google Sheet: title in row 2, table starting at
+  // column AS (index 44), one receipt = No. + Tanggal + Nama Toko, then lines.
+  const pad = (cells: unknown[]) => [...Array(44).fill(null), ...cells];
+  const SHEET = [
+    [],
+    pad(["RINCIAN PENJUALAN BULAN DESEMBER' 2026"]),
+    [],
+    pad(["No.", "Tanggal", "Nama Toko", "Rasa", "Harga Satuan", "Quantity", null, null, null, null, null, null, null, null, null, "Jumlah", "Total"]),
+    pad([null, null, null, null, null, "Kaleng", "Dus", "1/2", "KP", "DK", "DS", "plastik dof 230", "TB", "TK", "FBM"]),
+    pad([]),
+    pad([1, 1, "sb", "Wijen", 145000, null, 100, null, null, null, null, null, null, null, null, 14500000, 14500000]),
+    pad([null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0]),
+    pad([2, 4, "prima rasa", "Wijen", 18000, null, null, null, 10, null, null, null, null, null, null, 180000]),
+    pad([null, null, null, "Pisang", 19000, null, null, null, 5, null, null, null, null, null, null, 95000]),
+    pad([null, null, null, "Cocopandan", 19000, null, null, null, 5, null, null, null, null, null, null, 95000]),
+    pad([null, null, null, "Cokelat", 19000, null, null, null, 5, null, null, null, null, null, null, 95000, 465000]),
+    pad([3, 7, "lezat toko", "Wijen", 145000, 30, null, null, null, null, null, null, null, null, null, 4350000, 4350000]),
+    pad([4, 9, "toko baru", "Keju", 20000, null, null, null, null, null, null, 6, null, null, 2, 160000, 160000]),
+  ];
+
+  const result = parseSalesWorkbook(workbook(SHEET), { year: 2026, month: 12 });
+
+  it("groups lines into receipts with date and shop name", () => {
+    expect(result.receipts).toEqual([
+      { date: "2026-12-01", customer: "sb" },
+      { date: "2026-12-04", customer: "prima rasa" },
+      { date: "2026-12-07", customer: "lezat toko" },
+      { date: "2026-12-09", customer: "toko baru" },
+    ]);
+    expect(result.records.map((r) => r.receipt)).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
+  });
+
+  it("reads sizes, prices and totals like the sheet (Jumlah/Total ignored)", () => {
+    expect(result.records[0]).toMatchObject({ flavor: "Wijen", size: "3kg (karton)", qty: 100, amount: 14_500_000 });
+    expect(result.records[2]).toMatchObject({ flavor: "Pisang", size: "230gr", qty: 5, unitPrice: 19000 });
+    expect(result.records.slice(-2).map((r) => r.size)).toEqual(["230gr plastik dof", "FBM"]);
+    expect(result.aggregates.totalAmount).toBe(14_500_000 + 465_000 + 4_350_000 + 160_000);
+    expect(result.skippedRowNumbers).toEqual([]);
+  });
+
+  it("without No./date/shop columns there are no receipts", () => {
+    const plain = parseSalesWorkbook(workbook([...HEADER, ["kj", 10000, 1, 0, 0]]));
+    expect(plain.receipts).toEqual([]);
+    expect(plain.records[0].receipt).toBeUndefined();
+  });
+
+  it("starts a receipt at each date when there is no No. column", () => {
+    const r = parseSalesWorkbook(
+      workbook([
+        ["Tanggal", "Rasa", "Harga Satuan", "Quantity", ""],
+        ["", "", "", "TK", "DK"],
+        ["5/12/2026", "kj", 10000, 1, 0],
+        ["", "w", 22000, 0, 2],
+        ["6/12/2026", "p", 10000, 3, 0],
+      ])
+    );
+    expect(r.receipts.map((x) => x.date)).toEqual(["2026-12-05", "2026-12-06"]);
+    expect(r.records.map((x) => x.receipt)).toEqual([0, 0, 1]);
+  });
+
+  it("reads Keterangan and Piutang per receipt (matrix layout)", () => {
+    const r = parseSalesWorkbook(
+      workbook([
+        ["No.", "Tanggal", "Nama Toko", "Rasa", "Harga Satuan", "Quantity", "", "Jumlah", "Total", "Keterangan", "Piutang"],
+        ["", "", "", "", "", "TK", "DK"],
+        [1, 3, "toko a", "kj", 10000, 2, 0, 20000, "", "titip", 15000],
+        ["", "", "", "w", 20000, 0, 1, 20000, 40000, "", 5000],
+        [2, 5, "toko b", "p", 10000, 1, 0, 10000, 10000, "", ""],
+      ]),
+      { year: 2026, month: 12 }
+    );
+    expect(r.receipts).toEqual([
+      { date: "2026-12-03", customer: "toko a", note: "titip", debt: 20000 },
+      { date: "2026-12-05", customer: "toko b", note: "", debt: 0 },
+    ]);
+  });
+});
+
+describe("Keterangan/Piutang in the long layout", () => {
+  it("reads them per receipt; sheets without them leave them out", () => {
+    const grid = [
+      ["No.", "Tanggal", "Nama Toko", "Rasa", "Ukuran", "Jumlah", "Harga Satuan", "Catatan", "Belum dibayar"],
+      [1, "4", "Toko A", "kj", "DK", 3, 20000, "lunas sebagian", 30000],
+      ["", "", "", "w", "TK", 1, 10000, "", ""],
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid), "Maret");
+    const buf = new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })).buffer;
+    const r = parseSalesWorkbook(buf, { year: 2027, month: 3 });
+    expect(r.receipts).toEqual([{ date: "2027-03-04", customer: "Toko A", note: "lunas sebagian", debt: 30000 }]);
+    expect(r.records).toHaveLength(2);
+  });
+});
+
+describe("pickSheet", () => {
+  const tabs = ["jan26", "nov26", "des26", "Andre", "Iuran mak"];
+  it("finds the month tab by short name", () => {
+    expect(pickSheet(tabs, { year: 2026, month: 12 })).toBe("des26");
+    expect(pickSheet(["Desember 2026", "x"], { year: 2026, month: 12 })).toBe("Desember 2026");
+    expect(pickSheet(["Agt 26", "x"], { year: 2026, month: 8 })).toBe("Agt 26");
+  });
+  it("uses a single tab as is, but refuses to guess between several", () => {
+    expect(pickSheet(["Sheet1"], { year: 2026, month: 3 })).toBe("Sheet1");
+    expect(() => pickSheet(tabs, { year: 2027, month: 1 })).toThrow(/jan27/);
+  });
+});
+
+describe("parseSaleDate", () => {
+  it.each([
+    ["5/12/2026", "2026-12-05"],
+    ["05-12-26", "2026-12-05"],
+    ["2026-12-05", "2026-12-05"],
+    ["5 Des 2026", "2026-12-05"],
+    ["5 desember", "2026-12-05"],
+    ["31/2/2026", null],
+    ["kemarin", null],
+  ])("%s → %s", (input, expected) => {
+    expect(parseSaleDate(input, { year: 2026, month: 12 })).toBe(expected);
+  });
+
+  it("reads real Excel dates", () => {
+    expect(parseSaleDate(new Date(2026, 11, 5))).toBe("2026-12-05");
   });
 });

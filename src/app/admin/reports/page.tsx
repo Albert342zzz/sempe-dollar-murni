@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { FiEdit3 } from "react-icons/fi";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import ReportUploader from "@/components/Admin/ReportUploader";
 import { DeleteReportButton } from "@/components/Admin/ReportControls";
 import ReportRow from "@/components/Admin/ReportRow";
+import { buttonClass } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +28,20 @@ export default async function ReportsPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Laporan Penjualan</h1>
         <p className="text-sm text-ink/60">
-          Unggah rincian penjualan per bulan — sistem menghitung lalu membuat
-          ringkasan & grafik.
+          Unggah rincian penjualan per bulan atau catat harian langsung di web —
+          sistem menghitung lalu membuat ringkasan & grafik.
         </p>
       </div>
 
-      <ReportUploader />
+      <div className="flex flex-wrap gap-2">
+        <ReportUploader />
+        <Link
+          href="/admin/sales"
+          className={buttonClass({ variant: "secondary" })}
+        >
+          <FiEdit3 /> Catat Penjualan
+        </Link>
+      </div>
 
       <div className="mt-8">
         <h2 className="mb-3 text-lg font-semibold text-ink">Riwayat Laporan</h2>

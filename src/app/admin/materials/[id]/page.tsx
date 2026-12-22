@@ -45,6 +45,8 @@ export default async function MaterialDetailPage({
           unit: m.unit,
           minStock,
           archived: m.archived,
+          packName: m.packName,
+          packSize: m.packSize === null ? null : Number(m.packSize),
         }}
         stock={stock}
         avgPrice={avgPrice}
