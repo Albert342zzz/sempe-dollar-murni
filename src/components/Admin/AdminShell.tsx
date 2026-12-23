@@ -6,6 +6,8 @@ import { FiChevronLeft } from "react-icons/fi";
 import AdminSidebar from "./AdminSidebar";
 import MobileTabBar, { isTabRoot } from "./MobileTabBar";
 import { upHref } from "./admin-nav";
+import LogoutButton from "./LogoutButton";
+import { eloquia } from "@/lib/fonts";
 import RemindersProvider from "./reminders/RemindersProvider";
 import AccountMenu, { type AccountInfo } from "./reminders/AccountMenu";
 import AssistantFab, { type AssistantConfig } from "./assistant/AssistantFab";
@@ -14,7 +16,9 @@ import type { Reminder } from "@/lib/reminders";
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/assistant": "Asisten AI",
-  "/admin/menu": "Menu",
+  "/admin/menu": "Semua Menu",
+  "/admin/dashboard": "Dashboard",
+  "/admin/account": "Akun",
   "/admin/products": "Produk",
   "/admin/orders": "Pesanan",
   "/admin/sales": "Nota Penjualan",
@@ -81,9 +85,9 @@ export default function AdminShell({
     <RemindersProvider initial={reminders}>
       <div className="admin-shell flex min-h-screen bg-cream-soft">
         {/* Phone top bar: the logo (a back arrow on pages outside the bottom
-            bar), the page name and the account button. The menus are in the
-            bottom bar (MobileTabBar). */}
-        <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 bg-ink px-4 shadow-lg md:hidden">
+            bar), the page name, the reminders bell and sign out. The menus are
+            in the bottom bar (MobileTabBar) and on the home. */}
+        <div className={`fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-ink px-4 md:hidden ${pathname === "/admin" ? "" : "shadow-lg"}`}>
           {isTabRoot(pathname) ? (
             <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-terracotta text-xs font-bold text-white">
               SD
@@ -98,8 +102,13 @@ export default function AdminShell({
               <FiChevronLeft className="text-3xl" />
             </button>
           )}
-          <span className="min-w-0 flex-1 truncate text-base font-medium tracking-wide text-cream">{title}</span>
-          <AccountMenu account={account} tone="dark" />
+          {pathname === "/admin" ? (
+            <span className={`${eloquia.className} min-w-0 flex-1 truncate text-lg text-cream`}>Sempe Dollar Murni</span>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-base font-medium tracking-wide text-cream">{title}</span>
+          )}
+          <AccountMenu account={account} tone="dark" variant="bell" />
+          <LogoutButton variant="icon" />
         </div>
 
         <AdminSidebar />

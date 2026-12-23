@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { FiArrowLeft } from "react-icons/fi";
+import { buttonClass } from "@/components/Button";
+import InstallHint from "@/components/Admin/InstallHint";
+import LogoutButton from "@/components/Admin/LogoutButton";
+import { currentAccount } from "@/lib/admin-account";
+
+export const dynamic = "force-dynamic";
+
+const initialsOf = (name: string) => {
+  const parts = name.trim().split(/[\s._@-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "A") + (parts[1]?.[0] ?? "")).toUpperCase();
+};
+
+// The phone's "Akun" tab: who is signed in, installing the app, back to the
+// site, and signing out.
+export default async function AccountPage() {
+  const account = await currentAccount();
+  return (
+    <div className="mx-auto max-w-lg space-y-5 p-4">
+      <h1 className="sr-only">Akun</h1>
+      <section className="flex items-center gap-4 rounded-3xl border border-brown/15 bg-cream p-5">
+        <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-terracotta text-xl font-bold text-white">
+          {initialsOf(account.name || account.email)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xl font-semibold text-ink">{account.name}</p>
+          {account.email && <p className="truncate text-base text-ink/60">{account.email}</p>}
+        </div>
+      </section>
+
+      <InstallHint />
+
+      <div className="space-y-3">
+        <Link href="/" className={buttonClass({ variant: "secondary", size: "lg", full: true })}>
+          <FiArrowLeft /> Kembali ke situs
+        </Link>
+        <LogoutButton />
+      </div>
+    </div>
+  );
+}
