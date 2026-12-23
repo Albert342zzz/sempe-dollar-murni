@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import AdminShell from "@/components/Admin/AdminShell";
 import { isDemoMode } from "@/lib/demo/guard";
@@ -11,6 +11,17 @@ import { ASSISTANT_SUGGESTIONS, PROVIDER_NAME } from "@/lib/assistant/suggestion
 export const metadata: Metadata = {
   title: "Admin - Sempe Dollar Murni",
   description: "Panel admin Sempe Dollar Murni.",
+  // Installable to the phone's home screen as "Sempe Admin" (public/app.webmanifest).
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: "Sempe Admin", statusBarStyle: "default" },
+  icons: { apple: "/pwa/apple-touch-icon.png" },
+};
+
+// The status bar takes the top bar's colour; "cover" lets the bottom bar keep
+// clear of the iPhone home indicator (env(safe-area-inset-bottom)).
+export const viewport: Viewport = {
+  themeColor: "#3d2c1e",
+  viewportFit: "cover",
 };
 
 

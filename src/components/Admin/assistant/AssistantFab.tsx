@@ -4,9 +4,9 @@
 // chat on the public site. The chat window stays open and keeps its messages
 // while moving between admin pages.
 //
-// Layered under the phone menu and its backdrop (z-30/z-40), so an open
-// menu covers it. Hidden on the assistant's own page, and on phones on the Nota screen,
-// whose big buttons sit at the bottom of the screen.
+// Layered under the phone's top and bottom bars (z-30); on phones it sits just
+// above the bottom bar. Hidden on the assistant's own page, and on phones on
+// the Nota screen, whose big buttons sit at the bottom of the screen.
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
@@ -31,7 +31,7 @@ export default function AssistantFab({ config }: { config: AssistantConfig }) {
         aria-label="Asisten AI"
         aria-hidden={!open}
         inert={!open}
-        className={`fixed right-3 bottom-24 left-3 z-25 h-[min(70dvh,640px)] overflow-hidden rounded-3xl border border-brown/15 bg-cream shadow-2xl transition-all duration-300 sm:left-auto sm:right-5 sm:w-104 ${
+        className={`fixed right-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] left-3 z-25 h-[min(60dvh,640px)] md:bottom-24 md:h-[min(70dvh,640px)] overflow-hidden rounded-3xl border border-brown/15 bg-cream shadow-2xl transition-all duration-300 sm:left-auto sm:right-5 sm:w-104 ${
           open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
         }`}
       >
@@ -43,7 +43,7 @@ export default function AssistantFab({ config }: { config: AssistantConfig }) {
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Tutup Asisten AI" : "Buka Asisten AI"}
         aria-expanded={open}
-        className="fixed right-5 bottom-5 z-25 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-terracotta text-white shadow-lg transition-all duration-300 hover:scale-105 hover:bg-brown active:scale-95"
+        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-25 flex h-14 w-14 md:right-5 md:bottom-5 cursor-pointer items-center justify-center rounded-full bg-terracotta text-white shadow-lg transition-all duration-300 hover:scale-105 hover:bg-brown active:scale-95"
       >
         <FiMessageSquare className={`absolute text-2xl transition-all duration-300 ${open ? "scale-50 rotate-90 opacity-0" : "opacity-100"}`} />
         <FiX className={`absolute text-2xl transition-all duration-300 ${open ? "opacity-100" : "scale-50 -rotate-90 opacity-0"}`} />

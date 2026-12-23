@@ -21,6 +21,6 @@ export async function proxy(req: NextRequest) {
 export const config = {
   matcher: [
     // All pages except API routes, auth callback, and static assets.
-    "/((?!api|auth|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api|auth|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
   ],
 };

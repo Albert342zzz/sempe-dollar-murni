@@ -53,6 +53,7 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
+  startNew?: boolean; // open a new nota right away (the bottom bar's round button)
 };
 
 type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
@@ -110,13 +111,23 @@ export default function NotaMobile(props: Props) {
     shopPhones = {},
     autoSync,
     initialDate,
+    startNew = false,
   } = props;
   const ym = { year, month };
   const router = useRouter();
   const maxDate = maxEntryDate();
   const today = todayWib();
   const [day, setDay] = useState(() => initialDate ?? defaultEntryDate(ym));
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(() => (startNew ? { kind: "form", editId: null, date: day } : { kind: "list" }));
+
+  // Drop ?baru= from the address once the form is open, so reloading the page
+  // later doesn't start another nota.
+  useEffect(() => {
+    if (!startNew) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("baru");
+    window.history.replaceState(null, "", url);
+  }, [startNew]);
 
   const refresh = () => {
     router.refresh();
@@ -743,7 +754,7 @@ function NotaForm({
   if (stage === "shop") {
     const backToItems = !!editing || totals.qty > 0;
     return (
-      <div className="space-y-4 pb-4">
+      <div className="space-y-4 pb-4" data-hide-tabbar>
         <section className={card}>
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-2xl font-semibold text-ink">{editing ? "Ganti toko" : "Nota baru"}</p>
@@ -780,7 +791,7 @@ function NotaForm({
   const last = editing ? null : lastOf(customer);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-hide-tabbar>
       <section className={`${card} flex items-start gap-3`}>
         <Avatar name={customer} />
         <div className="min-w-0 flex-1">

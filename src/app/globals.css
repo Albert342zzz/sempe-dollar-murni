@@ -45,6 +45,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Admin on phones: the bottom bar steps aside while a nota is being filled in
+   (that screen has its own bottom bar, marked data-hide-tabbar) and while the
+   keyboard is up (a text field has focus), so nothing covers the inputs. */
+.admin-shell:has([data-hide-tabbar]) .admin-tabbar,
+.admin-shell:has(:is(textarea, input:not([type="checkbox"], [type="radio"], [type="date"], [type="month"], [type="file"], [type="range"], [type="button"], [type="submit"])):focus) .admin-tabbar {
+  display: none;
+}
+
 /* Decorative animations for the product showcase */
 @keyframes fade-in-up {
   from {

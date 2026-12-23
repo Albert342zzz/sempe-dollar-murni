@@ -21,7 +21,7 @@ const RECENT_DAYS = 120;
 export default async function SalesEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ y?: string; m?: string; d?: string }>;
+  searchParams: Promise<{ y?: string; m?: string; d?: string; baru?: string }>;
 }) {
   const params = await searchParams;
   const year = Number(params.y);
@@ -152,7 +152,9 @@ export default async function SalesEntryPage({
       <div className="lg:hidden">
         <h1 className="sr-only">Nota Penjualan</h1>
         <NotaMobile
-          key={`${ym.year}-${ym.month}`}
+          // ?baru=<token> (the bottom bar's round button): a fresh screen with a new nota.
+          key={`${ym.year}-${ym.month}-${params.baru ?? ""}`}
+          startNew={!!params.baru}
           year={ym.year}
           month={ym.month}
           receipts={receipts}
