@@ -1,13 +1,10 @@
 "use client";
 
-// The phone's "Menu" page: every admin menu as big tiles, grouped like the
-// desktop sidebar, plus the assistant, back to the site, sign out, and how to
-// put the admin on the home screen.
+// "Semua Menu" (from the phone home): every admin menu as big tiles, grouped
+// like the desktop sidebar, plus the assistant.
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { FiArrowLeft, FiLogOut, FiMessageSquare, FiSmartphone } from "react-icons/fi";
-import { buttonClass } from "@/components/Button";
+import { FiMessageSquare } from "react-icons/fi";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
 import { NAV, isGroup, type NavItem } from "@/components/Admin/admin-nav";
 import { hasReminder } from "@/lib/reminders";
@@ -31,39 +28,6 @@ function Tile({ item, due }: { item: NavItem; due: boolean }) {
   );
 }
 
-// Installed to the home screen already? (Checked in the browser only; the
-// server render assumes yes, so the hint never flashes for installed users.)
-const standaloneQuery = "(display-mode: standalone)";
-function subscribeStandalone(onChange: () => void) {
-  const mq = window.matchMedia(standaloneQuery);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-const isStandalone = () =>
-  window.matchMedia(standaloneQuery).matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-const noSubscribe = () => () => {};
-const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-function InstallHint() {
-  const installed = useSyncExternalStore(subscribeStandalone, isStandalone, () => true);
-  const ios = useSyncExternalStore(noSubscribe, isIos, () => false);
-  if (installed) return null;
-  return (
-    <section className="flex gap-3 rounded-2xl border border-olive/25 bg-olive/10 p-4">
-      <FiSmartphone className="mt-0.5 shrink-0 text-2xl text-olive" />
-      <div className="space-y-1 text-base text-ink">
-        <p className="font-semibold">Pasang di layar HP</p>
-        <p className="text-ink/80">
-          {ios
-            ? "Di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas), lalu pilih “Tambahkan ke Layar Utama”."
-            : "Ketuk menu browser (titik tiga ⋮ di pojok), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”."}{" "}
-          Setelah itu admin bisa dibuka langsung dari ikon “Sempe Admin”.
-        </p>
-      </div>
-    </section>
-  );
-}
-
 export default function AdminMenu({ assistant }: { assistant: boolean }) {
   const { reminders } = useReminders();
   const singles = NAV.filter((n): n is NavItem => !isGroup(n) && n.href !== "/admin");
@@ -71,7 +35,7 @@ export default function AdminMenu({ assistant }: { assistant: boolean }) {
 
   return (
     <div className="mx-auto max-w-lg space-y-6 p-4">
-      <h1 className="text-2xl font-semibold text-ink">Semua menu</h1>
+      <h1 className="sr-only">Semua menu</h1>
 
       {NAV.filter(isGroup).map((group) => (
         <section key={group.label} aria-labelledby={`menu-${group.label}`}>
@@ -96,17 +60,6 @@ export default function AdminMenu({ assistant }: { assistant: boolean }) {
           ))}
         </div>
       </section>
-
-      <InstallHint />
-
-      <div className="space-y-3">
-        <Link href="/" className={buttonClass({ variant: "secondary", size: "lg", full: true })}>
-          <FiArrowLeft /> Kembali ke situs
-        </Link>
-        <a href="/api/admin/logout" className={buttonClass({ variant: "dangerOutline", size: "lg", full: true })}>
-          <FiLogOut /> Keluar
-        </a>
-      </div>
     </div>
   );
 }

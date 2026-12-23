@@ -6,7 +6,8 @@
 //
 // Layered under the phone's top and bottom bars (z-30); on phones it sits just
 // above the bottom bar. Hidden on the assistant's own page, and on phones on
-// the Nota screen, whose big buttons sit at the bottom of the screen.
+// the Nota screen (big buttons at the bottom) and the home (its round menus;
+// the assistant is in "Semua Menu" there).
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
@@ -21,7 +22,7 @@ export default function AssistantFab({ config }: { config: AssistantConfig }) {
   // No AI set up (e.g. production before it has a key): no button at all,
   // rather than one that opens "Asisten belum aktif".
   if (!config.enabled || pathname === "/admin/assistant") return null;
-  const phoneHidden = pathname === "/admin/sales" ? "max-lg:hidden" : "";
+  const phoneHidden = pathname === "/admin/sales" ? "max-lg:hidden" : pathname === "/admin" ? "max-md:hidden" : "";
 
   return (
     <div className={phoneHidden}>

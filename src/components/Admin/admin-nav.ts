@@ -110,8 +110,10 @@ export function isNavActive(pathname: string, href: string, items: { href: strin
 
 // Where the phone's back arrow goes when there is no admin page to go back
 // to (e.g. opened straight from a home-screen shortcut): a detail page's own
-// menu (/admin/materials/3 -> /admin/materials), otherwise the Menu page.
+// menu (/admin/materials/3 -> /admin/materials), otherwise "Semua Menu";
+// the pages opened from the home go back to it.
 export function upHref(pathname: string): string {
+  if (pathname === "/admin/menu" || pathname === "/admin/dashboard") return "/admin";
   if (ALL_NAV_ITEMS.some((i) => i.href === pathname)) return "/admin/menu"; // a menu of its own
   const parent = ALL_NAV_ITEMS.filter((i) => i.href !== pathname && matchesNav(pathname, i.href)).sort(
     (a, b) => b.href.length - a.href.length,
