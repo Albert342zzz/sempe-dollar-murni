@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { usePathname } from "next/navigation";
-import { FiMenu } from "react-icons/fi";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { FiChevronLeft } from "react-icons/fi";
 import AdminSidebar from "./AdminSidebar";
+import MobileTabBar, { isTabRoot } from "./MobileTabBar";
+import { upHref } from "./admin-nav";
 import RemindersProvider from "./reminders/RemindersProvider";
 import AccountMenu, { type AccountInfo } from "./reminders/AccountMenu";
 import AssistantFab, { type AssistantConfig } from "./assistant/AssistantFab";
@@ -12,6 +14,7 @@ import type { Reminder } from "@/lib/reminders";
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/assistant": "Asisten AI",
+  "/admin/menu": "Menu",
   "/admin/products": "Produk",
   "/admin/orders": "Pesanan",
   "/admin/sales": "Nota Penjualan",
@@ -52,38 +55,58 @@ export default function AdminShell({
   reminders: Reminder[];
   assistant: AssistantConfig;
 }) {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const title = PAGE_TITLES[pathname] ?? "Admin";
+
+  // Admin pages visited in this tab, so the back arrow only goes back while
+  // the previous page is an admin page; otherwise it goes up (upHref) and
+  // never leaves the app.
+  const trail = useRef<string[]>([]);
+  useEffect(() => {
+    const t = trail.current;
+    if (t[t.length - 1] === pathname) return;
+    if (t[t.length - 2] === pathname) t.pop(); // came back
+    else t.push(pathname);
+  }, [pathname]);
+  function goBack() {
+    if (trail.current.length >= 2) router.back();
+    else {
+      trail.current = [];
+      router.replace(upHref(pathname));
+    }
+  }
 
   return (
     <RemindersProvider initial={reminders}>
-      <div className="flex min-h-screen bg-cream-soft">
-        {/* Mobile top bar */}
+      <div className="admin-shell flex min-h-screen bg-cream-soft">
+        {/* Phone top bar: the logo (a back arrow on pages outside the bottom
+            bar), the page name and the account button. The menus are in the
+            bottom bar (MobileTabBar). */}
         <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 bg-ink px-4 shadow-lg md:hidden">
-          <button
-            onClick={() => setOpen(true)}
-            aria-label="Buka menu"
-            className="rounded-lg p-1.5 text-cream/70 transition-colors hover:bg-cream/10 hover:text-cream"
-          >
-            <FiMenu className="text-xl" />
-          </button>
-          <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-wide text-cream">{title}</span>
+          {isTabRoot(pathname) ? (
+            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-terracotta text-xs font-bold text-white">
+              SD
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={goBack}
+              aria-label="Kembali"
+              className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-cream transition-colors hover:bg-cream/10 active:bg-cream/20"
+            >
+              <FiChevronLeft className="text-3xl" />
+            </button>
+          )}
+          <span className="min-w-0 flex-1 truncate text-base font-medium tracking-wide text-cream">{title}</span>
           <AccountMenu account={account} tone="dark" />
         </div>
 
-        {/* Mobile backdrop */}
-        {open && (
-          <div
-            className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm md:hidden"
-            onClick={() => setOpen(false)}
-          />
-        )}
+        <AdminSidebar />
 
-        <AdminSidebar menuOpen={open} onClose={() => setOpen(false)} />
-
-        {/* Page content — pt-14 clears the fixed mobile topbar, pb-24 the floating assistant button */}
-        <main className="min-w-0 flex-1 overflow-x-clip pt-14 pb-24 md:pt-0">
+        {/* Page content: pt-14 clears the phone top bar; at the bottom, room for
+            the phone's bottom bar, or the floating assistant button on desktop. */}
+        <main className="min-w-0 flex-1 overflow-x-clip pt-14 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-24">
           {/* Desktop top bar: the account button sits top right */}
           <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-brown/10 bg-cream-soft/90 px-6 backdrop-blur md:flex md:px-8">
             <span className="text-sm text-ink/50">{title}</span>
@@ -98,6 +121,7 @@ export default function AdminShell({
         </main>
 
         <AssistantFab config={assistant} />
+        <MobileTabBar />
       </div>
     </RemindersProvider>
   );

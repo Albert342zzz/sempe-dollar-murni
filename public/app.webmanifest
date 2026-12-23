@@ -1,0 +1,22 @@
+{
+  "name": "Sempe Dollar Murni — Admin",
+  "short_name": "Sempe Admin",
+  "description": "Catat nota, absensi, piutang dan buku kas Sempe Dollar Murni.",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf6ef",
+  "theme_color": "#3d2c1e",
+  "lang": "id",
+  "icons": [
+    { "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Buat nota baru", "short_name": "Nota baru", "url": "/admin/sales?baru=1", "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Absensi", "url": "/admin/attendance", "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
