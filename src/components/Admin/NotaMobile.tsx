@@ -5,6 +5,7 @@
 // new receipt: pick the shop (or repeat its last order) → tap products in the
 // catalog → check and pay in the summary → send the receipt by WhatsApp.
 
+import SempeRings from "./ui/SempeRings";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
@@ -69,7 +70,7 @@ const bigPrimary = buttonClass({ size: "lg" });
 const bigSecondary = buttonClass({ variant: "secondary", size: "lg" });
 const bigInput =
   "min-h-14 w-full rounded-2xl border-2 border-brown/25 bg-cream-soft px-4 text-xl text-ink outline-none focus:border-terracotta";
-const card = "rounded-2xl border border-brown/15 bg-cream p-4";
+const card = "admin-card p-4";
 const linkButton = "min-h-12 shrink-0 rounded-xl text-lg font-semibold text-terracotta underline underline-offset-4";
 
 const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount, 0);
@@ -243,8 +244,11 @@ export default function NotaMobile(props: Props) {
   const dayName = day === today ? "Hari ini" : day === shiftDay(today, -1) ? "Kemarin" : null;
 
   return (
-    <div className="space-y-4">
-      <section className={card}>
+    <div>
+      {/* Phones: the day on the brown band, like the home */}
+      <div className="max-md:relative max-md:-mx-4 max-md:-mt-4 max-md:overflow-hidden max-md:bg-linear-to-b max-md:from-ink max-md:via-[#6b3a22] max-md:to-terracotta max-md:px-4 max-md:pt-4 max-md:pb-10">
+      <SempeRings className="md:hidden" />
+      <section className={`${card} relative`}>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -293,7 +297,9 @@ export default function NotaMobile(props: Props) {
           </p>
         </div>
       </section>
+      </div>
 
+      <div className="space-y-4 max-md:relative max-md:-mx-4 max-md:-mt-5 max-md:rounded-t-3xl max-md:bg-cream-soft max-md:px-4 max-md:pt-5 md:mt-4">
       <button type="button" onClick={() => go({ kind: "form", editId: null, date: day })} className={bigPrimary}>
         <FiPlus /> Buat nota baru
       </button>
@@ -309,7 +315,7 @@ export default function NotaMobile(props: Props) {
                 <button
                   type="button"
                   onClick={() => go({ kind: "detail", id: r.id })}
-                  className="block w-full rounded-2xl border-2 border-brown/15 bg-cream p-4 text-left transition active:scale-[0.99] active:bg-cream-soft"
+                  className="block w-full rounded-2xl border-2 border-brown/15 bg-cream p-4 text-left max-md:border-brown/10 max-md:bg-white transition active:scale-[0.99] active:bg-cream-soft"
                 >
                   <div className="flex items-start gap-3">
                     <Avatar name={r.customer} small />
@@ -339,6 +345,7 @@ export default function NotaMobile(props: Props) {
           })}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -915,7 +922,7 @@ function NotaForm({
               </button>
             </div>
 
-            <section className="rounded-2xl border border-brown/15 bg-cream-soft p-4">
+            <section className="admin-card md:bg-cream-soft p-4">
               <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere]">{customer.trim() || "Tanpa nama toko"}</p>
               <div className="mt-2">{dateLine}</div>
               <div className="mt-3 space-y-2">
@@ -939,7 +946,7 @@ function NotaForm({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-brown/15 bg-cream-soft p-4" role="radiogroup" aria-label="Pembayaran">
+            <section className="admin-card md:bg-cream-soft p-4" role="radiogroup" aria-label="Pembayaran">
               <p className="mb-2 text-lg font-semibold text-ink">Pembayaran</p>
               <div className="space-y-2">
                 {(

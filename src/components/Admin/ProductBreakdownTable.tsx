@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FiArrowDown, FiArrowUp } from "react-icons/fi";
 import { formatRupiah, sizes as SIZE_ORDER } from "@/lib/flavors";
+import { pillClass } from "@/components/Admin/ui/pills";
 
 export type ProductRow = {
   flavor: string;
@@ -146,11 +147,7 @@ export default function ProductBreakdownTable({ rows }: { rows: ProductRow[] }) 
           <button
             key={g.key}
             onClick={() => changeGroup(g.key)}
-            className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs transition ${
-              group === g.key
-                ? "border-terracotta bg-terracotta text-white"
-                : "border-brown/20 text-ink/70 hover:border-terracotta/50 hover:text-terracotta"
-            }`}
+            className={pillClass(group === g.key, "sm")}
           >
             {g.label}
           </button>

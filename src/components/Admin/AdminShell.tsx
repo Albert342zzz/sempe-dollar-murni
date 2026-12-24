@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, use, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { FiChevronLeft } from "react-icons/fi";
 import AdminSidebar from "./AdminSidebar";
@@ -11,7 +11,6 @@ import { eloquia } from "@/lib/fonts";
 import RemindersProvider from "./reminders/RemindersProvider";
 import AccountMenu, { type AccountInfo } from "./reminders/AccountMenu";
 import AssistantFab, { type AssistantConfig } from "./assistant/AssistantFab";
-import type { Reminder } from "@/lib/reminders";
 
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
@@ -46,22 +45,27 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/users": "Pengguna",
 };
 
+function ProfileMenu({ profile }: { profile: Promise<AccountInfo> }) {
+  return <AccountMenu account={use(profile)} />;
+}
+
 export default function AdminShell({
   children,
   demo = false,
   account,
-  reminders,
+  profile,
   assistant,
 }: {
   children: React.ReactNode;
   demo?: boolean;
-  account: AccountInfo;
-  reminders: Reminder[];
+  account: AccountInfo; // from the session, at once
+  profile: Promise<AccountInfo>; // with the nickname, once it is read
   assistant: AssistantConfig;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const title = PAGE_TITLES[pathname] ?? "Admin";
+  const title = // Detail pages (/admin/materials/12) carry their list's name.
+    PAGE_TITLES[pathname] ?? PAGE_TITLES[pathname.replace(/\/\d+$/, "")] ?? "Admin";
 
   // Admin pages visited in this tab, so the back arrow only goes back while
   // the previous page is an admin page; otherwise it goes up (upHref) and
@@ -82,7 +86,7 @@ export default function AdminShell({
   }
 
   return (
-    <RemindersProvider initial={reminders}>
+    <RemindersProvider>
       <div className="admin-shell flex min-h-screen bg-cream-soft">
         {/* Phone top bar: the logo (a back arrow on pages outside the bottom
             bar), the page name, the reminders bell and sign out. The menus are
@@ -119,7 +123,9 @@ export default function AdminShell({
           {/* Desktop top bar: the account button sits top right */}
           <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-brown/10 bg-cream-soft/90 px-6 backdrop-blur md:flex md:px-8">
             <span className="text-sm text-ink/50">{title}</span>
-            <AccountMenu account={account} />
+            <Suspense fallback={<AccountMenu account={account} />}>
+              <ProfileMenu profile={profile} />
+            </Suspense>
           </div>
           {demo && (
             <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">

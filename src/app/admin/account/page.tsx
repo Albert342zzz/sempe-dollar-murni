@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
 import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 import InstallHint from "@/components/Admin/InstallHint";
 import LogoutButton from "@/components/Admin/LogoutButton";
 import { currentAccount } from "@/lib/admin-account";
@@ -17,9 +18,10 @@ const initialsOf = (name: string) => {
 export default async function AccountPage() {
   const account = await currentAccount();
   return (
-    <div className="mx-auto max-w-lg space-y-5 p-4">
-      <h1 className="sr-only">Akun</h1>
-      <section className="flex items-center gap-4 rounded-3xl border border-brown/15 bg-cream p-5">
+    <AdminPage
+      title="Akun"
+      hero={
+        <section className="flex items-center gap-4 rounded-3xl bg-cream-soft p-5 shadow-xl">
         <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-terracotta text-xl font-bold text-white">
           {initialsOf(account.name || account.email)}
         </span>
@@ -28,7 +30,9 @@ export default async function AccountPage() {
           {account.email && <p className="truncate text-base text-ink/60">{account.email}</p>}
         </div>
       </section>
-
+      }
+    >
+      <div className="mx-auto max-w-lg space-y-5">
       <InstallHint />
 
       <div className="space-y-3">
@@ -37,6 +41,7 @@ export default async function AccountPage() {
         </Link>
         <LogoutButton />
       </div>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

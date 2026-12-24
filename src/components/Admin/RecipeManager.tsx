@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { FiChevronDown, FiEdit2, FiPlus, FiTrash2 } from "react-icons/fi";
+import { FiCheckCircle, FiChevronDown, FiChevronRight, FiEdit2, FiPlus, FiSliders, FiTrash2 } from "react-icons/fi";
 import { deleteRecipe } from "@/app/admin/recipes/actions";
 import { formatRupiah } from "@/lib/flavors";
 import { formatDay, formatQty } from "@/lib/materials";
@@ -26,12 +27,21 @@ import {
   type SizeInfo,
 } from "@/lib/hpp";
 import Select from "@/components/Select";
-import { HppTrendChart } from "./charts/HppCharts";
+import Button from "@/components/Button";
+import Skeleton from "@/components/Skeleton";
+import Spinner from "@/components/Spinner";
+import AdminPage from "./ui/AdminPage";
+import { PILL_ROW, pillClass } from "./ui/pills";
 import { buttonClass } from "@/components/Button";
 import { ChangeBadge, ImpactList, markupTone } from "./PriceImpact";
 import PriceSimulator from "./PriceSimulator";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
+
+// The chart library is big; only the history tab needs it.
+const HppTrendChart = dynamic(() => import("./charts/HppCharts").then((m) => m.HppTrendChart), {
+  loading: () => <Skeleton className="h-64 rounded-xl" />,
+});
 
 const TABS = [
   { key: "hpp", label: "HPP & Untung" },
@@ -95,6 +105,7 @@ export default function RecipeManager({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("hpp");
   const [modal, setModal] = useState<ModalState>(null);
   const [basis, setBasis] = useState<Basis>("last");
@@ -156,6 +167,7 @@ export default function RecipeManager({
 
   function removeRecipe(flavorId: string, name: string) {
     if (!window.confirm(`Hapus resep ${name}?`)) return;
+    setDeleting(flavorId);
     start(async () => {
       try {
         const res = await deleteRecipe(flavorId);
@@ -176,7 +188,24 @@ export default function RecipeManager({
       ? data.sizes.find((s) => s.id === modal.sizeId)
       : undefined;
 
+  // Every product with a complete HPP and a selling price.
+  const markups = data.flavors.flatMap((f) => data.sizes.map((s) => cellOf(f.id, s).markup)).filter((m): m is number => m !== null);
+  const averageMarkup = markups.length ? markups.reduce((a, b) => a + b, 0) / markups.length : null;
+
   return (
+    <AdminPage
+      title={<>Resep &amp; HPP</>}
+      description="Isi resep tiap rasa dan kemasan tiap ukuran. HPP dan untung dihitung otomatis dari harga pembelian bahan."
+      hero={
+        <OverviewCard
+          markup={averageMarkup}
+          priced={markups.length}
+          recipes={[filledRecipes, data.flavors.length]}
+          packaging={[filledSizes, data.sizes.length]}
+          onOpen={setTab}
+        />
+      }
+    >
     <div className="space-y-4">
       {data.materials.length === 0 && (
         <p className="rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
@@ -188,29 +217,56 @@ export default function RecipeManager({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`${PILL_ROW} md:items-center`}>
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
             aria-pressed={tab === t.key}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm transition ${
-              tab === t.key
-                ? "border-terracotta bg-terracotta text-white"
-                : "border-brown/20 text-ink/70 hover:bg-cream"
-            }`}
+            className={pillClass(tab === t.key)}
           >
             {t.label}
           </button>
         ))}
-        <span className="text-xs text-ink/50">
+        <span className="hidden text-xs text-ink/50 md:inline">
           Resep {filledRecipes}/{data.flavors.length} · Kemasan {filledSizes}/
           {data.sizes.length}
         </span>
       </div>
 
       {tab !== "history" && (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-3 sm:p-4">
+        <details className="group admin-card md:hidden">
+          <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3">
+            <FiSliders className="shrink-0 text-xl text-terracotta" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold text-ink">Cara hitung</span>
+              <span className="block text-sm text-ink/60">
+                {BASIS.find((b) => b.key === basis)?.label}
+                {tab === "hpp" && tiers.length > 0 && ` · harga ${tierName}`}
+              </span>
+            </span>
+            <FiChevronDown className="shrink-0 text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-4 border-t border-brown/10 p-4">
+            <ChoiceList
+              label="Harga bahan yang dipakai"
+              options={BASIS.map((b) => ({ key: b.key, label: b.label, hint: b.hint }))}
+              value={basis}
+              onChange={setBasis}
+            />
+            {tab === "hpp" && tiers.length > 0 && (
+              <ChoiceList
+                label="Untung dari harga jual"
+                options={[{ id: null, name: GENERAL_TIER_LABEL }, ...tiers].map((t) => ({ key: t.id, label: t.name }))}
+                value={sellTier}
+                onChange={setSellTier}
+              />
+            )}
+          </div>
+        </details>
+      )}
+      {tab !== "history" && (
+        <div className="hidden admin-card p-4 md:block">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Hitung HPP pakai</span>
             <div className="inline-flex rounded-full border border-brown/20 p-0.5" role="group">
@@ -285,68 +341,107 @@ export default function RecipeManager({
 
       {tab === "hpp" && (
         <>
-          {/* Phones: one card per flavor; tap a size for the breakdown */}
+          {/* Phones: one line per flavor; tap for its sizes */}
           <div className="space-y-3 md:hidden">
-            {data.flavors.map((f) => (
-              <div
-                key={f.id}
-                className="rounded-2xl border border-brown/15 bg-cream p-4"
+            {filledSizes === 0 && (
+              <button
+                type="button"
+                onClick={() => setTab("packaging")}
+                className="flex w-full items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left text-amber-950"
               >
-                <p className="mb-2 font-semibold text-ink">{f.name}</p>
-                {!recipes.has(f.id) ? (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-ink/50">Resep belum diisi.</span>
+                <span className="flex-1">
+                  <span className="block text-base font-semibold">Kemasan belum diisi</span>
+                  <span className="block text-sm text-amber-900/80">HPP baru bisa dihitung setelah kemasan tiap ukuran diisi. Ketuk untuk mengisi.</span>
+                </span>
+                <FiChevronRight className="shrink-0 text-xl" />
+              </button>
+            )}
+            <div className="admin-card divide-y divide-brown/10">
+              {data.flavors.map((f) => {
+                const cells = data.sizes.map((s) => ({ size: s, ...cellOf(f.id, s) }));
+                const done = cells.flatMap((c) => (c.cost.ok ? [c.cost.hpp] : []));
+                const mine = cells.flatMap((c) => (c.markup === null ? [] : [c.markup]));
+                const average = mine.length ? mine.reduce((a, b) => a + b, 0) / mine.length : null;
+                if (!recipes.has(f.id)) {
+                  return (
                     <button
+                      key={f.id}
+                      type="button"
                       onClick={() => setModal({ kind: "recipe", flavorId: f.id })}
-                      className={buttonClass({ variant: "secondary" })}
+                      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
                     >
-                      <FiPlus /> Isi resep
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-lg font-semibold text-ink">{f.name}</span>
+                        <span className="block text-sm text-ink/60">Resep belum diisi</span>
+                      </span>
+                      <span className="flex items-center gap-1 text-base font-semibold text-terracotta">
+                        <FiPlus /> Isi
+                      </span>
                     </button>
-                  </div>
-                ) : (
-                <div className="divide-y divide-brown/10">
-                  {data.sizes.map((s) => {
-                    const { cost, price, markup, drift } = cellOf(f.id, s);
-                    const note = netNote(s);
-                    return (
-                      <details key={s.id} className="group py-2">
-                        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
-                          <span className="text-ink/70">
-                            {s.label}
-                            {note && <span className="ml-1 text-xs text-ink/45">({note})</span>}
-                          </span>
-                          {cost.ok ? (
-                            <span className="ml-auto text-right tabular-nums">
-                              <b className="text-ink">{rp(cost.hpp)}</b>
-                              <span className={`block text-xs ${markupTone(markup)}`}>
-                                {profitText(price, cost.hpp, markup)}
-                              </span>
+                  );
+                }
+                return (
+                  <details key={f.id} className="group">
+                    <summary className="flex min-h-16 list-none items-center gap-3 px-4 py-3">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-lg font-semibold text-ink">{f.name}</span>
+                        <span className="block text-sm text-ink/60 tabular-nums">
+                          {done.length === 0
+                            ? "HPP belum lengkap"
+                            : done.length === 1
+                              ? `HPP ${rp(done[0])}`
+                              : `HPP ${rp(Math.min(...done))} – ${rp(Math.max(...done))}`}
+                        </span>
+                      </span>
+                      {average !== null && (
+                        <span className={`text-right text-sm ${markupTone(average)}`}>
+                          {average < 0 ? "rugi" : "untung"}
+                          <span className="block text-lg leading-tight font-semibold tabular-nums">{Math.abs(Math.round(average * 100))}%</span>
+                        </span>
+                      )}
+                      <FiChevronDown className="shrink-0 text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
+                    </summary>
+                    <ul className="divide-y divide-brown/10 border-t border-brown/10 bg-cream/40">
+                      {cells.map(({ size, cost, price, markup, drift }) => (
+                        <li key={size.id} className="px-4 py-3">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-base font-semibold text-ink">
+                              {size.label}
+                              {netNote(size) && <span className="ml-1 text-sm font-normal text-ink/60">({netNote(size)})</span>}
                             </span>
+                            {cost.ok ? (
+                              <span className={`text-base font-semibold tabular-nums ${markupTone(markup)}`}>{profitText(price, cost.hpp, markup)}</span>
+                            ) : (
+                              <span className="text-sm text-ink/60">Belum lengkap</span>
+                            )}
+                          </div>
+                          {cost.ok ? (
+                            <p className="mt-0.5 text-sm text-ink/70 tabular-nums">
+                              HPP <b className="text-ink">{rp(cost.hpp)}</b> · dijual {rp(price)}
+                              <span className="block text-ink/60">
+                                Adonan {rp(cost.dough)} + kemasan {rp(cost.packaging)}
+                                {drift ? ` · ${driftText(drift)}` : ""}
+                              </span>
+                            </p>
                           ) : (
-                            <span className="text-xs text-ink/40">Belum lengkap</span>
+                            <p className="mt-0.5 text-sm text-ink/60">{cost.missing.join(", ")}</p>
                           )}
-                        </summary>
-                        <p className="mt-1 text-xs text-ink/60">
-                          {cost.ok
-                            ? `Adonan ${rp(cost.dough)} · Kemasan ${rp(
-                                cost.packaging
-                              )} · Harga jual ${rp(price)}${drift ? ` · ${driftText(drift)}` : ""}`
-                            : cost.missing.join(", ")}
-                        </p>
-                      </details>
-                    );
-                  })}
-                </div>
-                )}
-              </div>
-            ))}
-            <p className="text-xs text-ink/50">
-              Ketuk ukuran untuk melihat rinciannya. Untung = harga {tierName} (menu
-              Produk) − HPP, persennya dihitung dari modal (HPP).
-            </p>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="border-t border-brown/10 bg-cream/40 p-4">
+                      <Button size="lg" variant="secondary" onClick={() => setModal({ kind: "recipe", flavorId: f.id })}>
+                        <FiEdit2 /> Ubah resep {f.name}
+                      </Button>
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+            <p className="text-sm text-ink/60">Ketuk rasa untuk melihat tiap ukuran. Persen untung dihitung dari modal (HPP).</p>
           </div>
 
-          <div className="hidden overflow-x-auto rounded-2xl border border-brown/15 bg-cream md:block">
+          <div className="hidden overflow-x-auto admin-card md:block">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
                 <tr>
@@ -421,15 +516,13 @@ export default function RecipeManager({
             return (
               <div
                 key={f.id}
-                className="rounded-2xl border border-brown/15 bg-cream p-5"
+                className="admin-card p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-ink">{f.name}</p>
+                    <p className="font-semibold text-ink max-md:text-lg">{f.name}</p>
                     {recipe ? (
-                      <p className="mt-1 text-sm text-ink/60">
-                        {describe(recipe.items)}
-                      </p>
+                      <p className="mt-1 hidden text-sm text-ink/60 md:block">{describe(recipe.items)}</p>
                     ) : (
                       <p className="mt-1 text-sm text-ink/50">Resep belum diisi.</p>
                     )}
@@ -437,7 +530,7 @@ export default function RecipeManager({
                   <div className="flex shrink-0 gap-1">
                     <button
                       onClick={() => setModal({ kind: "recipe", flavorId: f.id })}
-                      className={buttonClass({ variant: "secondary" })}
+                      className={buttonClass({ variant: "secondary", size: "sm" })}
                     >
                       {recipe ? <FiEdit2 /> : <FiPlus />}
                       {recipe ? "Edit" : "Isi"}
@@ -447,13 +540,14 @@ export default function RecipeManager({
                         onClick={() => removeRecipe(f.id, f.name)}
                         disabled={pending}
                         aria-label={`Hapus resep ${f.name}`}
-                        className="cursor-pointer rounded-lg p-2.5 text-ink/50 transition hover:bg-red-50 hover:text-red-500"
+                        className="cursor-pointer rounded-lg p-2.5 tap text-ink/50 transition hover:bg-red-50 hover:text-red-500"
                       >
-                        <FiTrash2 />
+                        {pending && deleting === f.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
                       </button>
                     )}
                   </div>
                 </div>
+                {recipe && <IngredientList items={recipe.items} materials={materials} />}
                 {recipe && cost && (
                   <p className="mt-3 border-t border-brown/10 pt-3 text-sm text-ink/70">
                     Hasil {formatQty(recipe.yieldKg)} kg ·{" "}
@@ -480,18 +574,19 @@ export default function RecipeManager({
             return (
               <div
                 key={s.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-brown/15 bg-cream p-5"
+                className="flex items-start justify-between gap-3 admin-card p-5"
               >
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink">{s.label}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink max-md:text-lg">{s.label}</p>
                   <p className="text-xs text-ink/50">
                     {netKg(s) === null
                       ? "Berat isi belum diisi"
                       : `Berat isi ${fmtGrams(Math.round(netKg(s)! * 1000))}${netNote(s) ? " (beda dari label)" : ""}`}
                   </p>
-                  <p className="mt-1 text-sm text-ink/60">
+                  <p className={`mt-1 text-sm text-ink/60 ${items.length > 0 ? "max-md:hidden" : ""}`}>
                     {items.length > 0 ? describe(items) : "Kemasan belum diisi."}
                   </p>
+                  <IngredientList items={items} materials={materials} />
                   {items.length > 0 && (
                     <p className="mt-2 text-sm">
                       {cost.missing.length > 0 ? (
@@ -506,7 +601,7 @@ export default function RecipeManager({
                 </div>
                 <button
                   onClick={() => setModal({ kind: "packaging", sizeId: s.id })}
-                  className={buttonClass({ variant: "secondary", className: "shrink-0" })}
+                  className={buttonClass({ variant: "secondary", size: "sm", className: "shrink-0" })}
                 >
                   {items.length > 0 ? <FiEdit2 /> : <FiPlus />}
                   {items.length > 0 ? "Edit" : "Isi"}
@@ -553,6 +648,114 @@ export default function RecipeManager({
         />
       )}
     </div>
+    </AdminPage>
+  );
+}
+
+// Phones: how much is earned on average and what still needs filling in.
+function OverviewCard({
+  markup,
+  priced,
+  recipes,
+  packaging,
+  onOpen,
+}: {
+  markup: number | null;
+  priced: number; // products behind the average
+  recipes: [filled: number, total: number];
+  packaging: [filled: number, total: number];
+  onOpen: (tab: Tab) => void;
+}) {
+  const rows = [
+    { tab: "recipes" as const, label: "Resep", count: recipes },
+    { tab: "packaging" as const, label: "Kemasan", count: packaging },
+  ];
+  return (
+    <section className="overflow-hidden rounded-3xl bg-cream-soft shadow-xl">
+      <div className="px-5 pt-4 pb-3">
+        <p className="text-base text-ink/70">{markup !== null && markup < 0 ? "Rata-rata rugi" : "Rata-rata untung"}</p>
+        {markup === null ? (
+          <p className="text-lg leading-snug font-semibold text-ink">Belum bisa dihitung, lengkapi resep dan kemasan dulu.</p>
+        ) : (
+          <>
+            <p className={`text-[2rem] leading-tight font-bold tabular-nums ${markupTone(markup)}`}>{Math.abs(Math.round(markup * 100))}%</p>
+            <p className="text-sm text-ink/60">dari modal (HPP), {priced} produk</p>
+          </>
+        )}
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-brown/10 border-t border-brown/10">
+        {rows.map((r) => {
+          const done = r.count[1] > 0 && r.count[0] >= r.count[1];
+          return (
+            <button key={r.tab} type="button" onClick={() => onOpen(r.tab)} className="flex min-h-16 items-center gap-2 px-5 py-3 text-left active:bg-cream">
+              <span className="flex-1">
+                <span className="block text-sm text-ink/70">{r.label} terisi</span>
+                <span className="block text-lg font-semibold tabular-nums text-ink">
+                  {r.count[0]} dari {r.count[1]}
+                </span>
+              </span>
+              {done ? <FiCheckCircle className="text-xl text-olive" aria-label="Lengkap" /> : <FiChevronRight className="text-xl text-terracotta" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// Phones: pick one of a few options, as big rows.
+function ChoiceList<K extends string | number | null>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: K; label: string; hint?: string }[];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-2 text-base font-medium text-ink/70">{label}</p>
+      <div className="space-y-2">
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <button
+              key={o.key ?? "none"}
+              type="button"
+              onClick={() => onChange(o.key)}
+              aria-pressed={on}
+              className={`flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left ${on ? "border-terracotta bg-terracotta/5" : "border-brown/15"}`}
+            >
+              <span aria-hidden className={`h-5 w-5 shrink-0 rounded-full border-2 ${on ? "border-[6px] border-terracotta" : "border-brown/30"}`} />
+              <span>
+                <span className="block text-base font-semibold text-ink">{o.label}</span>
+                {o.hint && <span className="block text-sm text-ink/60">{o.hint}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Phones: a recipe's ingredients, one per line (desktop shows one sentence).
+function IngredientList({ items, materials }: { items: Ingredient[]; materials: Map<number, { name: string }> }) {
+  if (!items.length) return null;
+  return (
+    <ul className="mt-2 divide-y divide-brown/10 text-base md:hidden">
+      {items.map((i) => (
+        <li key={i.materialId} className="flex justify-between gap-3 py-1.5">
+          <span className="min-w-0 text-ink/80">{materials.get(i.materialId)?.name ?? "?"}</span>
+          <span className="shrink-0 font-medium tabular-nums text-ink">
+            {formatQty(i.qty)} {i.unit}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -570,7 +773,7 @@ function HistoryTab({
 }) {
   if (history.points.length === 0) {
     return (
-      <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/60">
+      <div className="admin-card p-10 text-center text-sm text-ink/60">
         Belum ada produksi dengan harga lengkap. HPP per kg terkunci setiap kali
         mencatat di{" "}
         <Link href="/admin/production-log" className="font-medium text-terracotta underline">
@@ -592,7 +795,7 @@ function HistoryTab({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+      <div className="admin-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold text-ink">HPP adonan per kg</p>
@@ -629,7 +832,7 @@ function HistoryTab({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
+      <div className="overflow-x-auto admin-card">
         <table className="w-full min-w-[480px] text-left text-sm">
           <caption className="px-4 pt-3 text-left text-xs text-ink/60">
             Rata-rata HPP adonan per kg per bulan (ditimbang dari kg yang diproduksi)

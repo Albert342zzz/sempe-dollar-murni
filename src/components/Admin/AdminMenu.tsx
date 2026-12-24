@@ -7,6 +7,8 @@ import Link from "next/link";
 import { FiMessageSquare } from "react-icons/fi";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
 import { NAV, isGroup, type NavItem } from "@/components/Admin/admin-nav";
+import LinkSpinner from "@/components/LinkSpinner";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 import { hasReminder } from "@/lib/reminders";
 
 function Tile({ item, due }: { item: NavItem; due: boolean }) {
@@ -14,13 +16,17 @@ function Tile({ item, due }: { item: NavItem; due: boolean }) {
   return (
     <Link
       href={item.href}
-      className="relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-brown/15 bg-cream px-2 py-3 text-center text-base leading-tight font-semibold text-ink shadow-sm transition active:scale-[0.98] active:bg-cream-soft"
+      className="relative flex min-h-24 flex-col items-center justify-center gap-2 admin-card px-2 py-3 text-center text-base leading-tight font-semibold text-ink shadow-sm transition active:scale-[0.98] active:bg-cream-soft"
     >
-      <Icon className="text-3xl text-terracotta" />
+      <span className="flex h-8 items-center text-3xl text-terracotta">
+        <LinkSpinner className="h-7 w-7">
+          <Icon />
+        </LinkSpinner>
+      </span>
       <span>{item.label}</span>
       {due && (
         <>
-          <ReminderDot className="absolute top-2.5 right-2.5" ring="ring-cream" />
+          <ReminderDot className="absolute top-2.5 right-2.5" ring="ring-white" />
           <span className="sr-only">(perlu diisi)</span>
         </>
       )}
@@ -34,9 +40,8 @@ export default function AdminMenu({ assistant }: { assistant: boolean }) {
   const extras: NavItem[] = [...singles, ...(assistant ? [{ icon: FiMessageSquare, label: "Asisten AI", href: "/admin/assistant" }] : [])];
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 p-4">
-      <h1 className="sr-only">Semua menu</h1>
-
+    <AdminPage title="Semua menu" short="Pilih yang mau dibuka.">
+    <div className="mx-auto max-w-lg space-y-6">
       {NAV.filter(isGroup).map((group) => (
         <section key={group.label} aria-labelledby={`menu-${group.label}`}>
           <h2 id={`menu-${group.label}`} className="mb-2 text-lg font-semibold text-ink/70">
@@ -61,5 +66,6 @@ export default function AdminMenu({ assistant }: { assistant: boolean }) {
         </div>
       </section>
     </div>
+    </AdminPage>
   );
 }

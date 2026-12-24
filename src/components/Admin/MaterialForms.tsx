@@ -50,7 +50,7 @@ export type MaterialInfo = {
 };
 
 export const inputClass =
-  "min-h-11 w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta disabled:opacity-60";
+  "min-h-11 w-full min-w-0 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base transition focus:border-terracotta disabled:opacity-60";
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
 

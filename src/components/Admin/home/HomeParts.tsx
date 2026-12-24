@@ -19,6 +19,7 @@ import {
   FiPieChart,
 } from "react-icons/fi";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
+import LinkSpinner from "@/components/LinkSpinner";
 import { rupiahText } from "@/lib/nota";
 import { hasReminder } from "@/lib/reminders";
 
@@ -91,7 +92,9 @@ export function BalanceCard({
         <p className="text-right text-sm text-ink/60">{notaToday} nota</p>
       </div>
       <Link href="/admin/cashbook" className="flex min-h-14 items-center gap-3 border-t border-brown/10 px-5 text-base font-semibold text-terracotta">
-        <FiBook className="text-xl" />
+        <LinkSpinner className="h-5 w-5">
+          <FiBook className="text-xl" />
+        </LinkSpinner>
         <span className="flex-1">Buku Kas</span>
         <FiChevronRight className="text-xl" />
       </Link>
@@ -141,7 +144,9 @@ function Round({ item, due }: { item: Shortcut; due: boolean }) {
   return (
     <Link href={item.href} className="flex flex-col items-center gap-2 rounded-2xl py-2 text-center active:bg-cream">
       <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-terracotta/10 text-3xl text-terracotta ring-1 ring-terracotta/15">
-        <Icon />
+        <LinkSpinner className="h-8 w-8">
+          <Icon />
+        </LinkSpinner>
         {due && <ReminderDot className="absolute top-0 right-0" />}
       </span>
       <span className="text-base leading-tight font-medium text-ink">{item.label}</span>

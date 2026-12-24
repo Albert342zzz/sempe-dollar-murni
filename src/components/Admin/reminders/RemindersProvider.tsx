@@ -1,9 +1,9 @@
 "use client";
 
-// Keeps the admin's reminders (the red dots) fresh: the first list comes from
-// the server with the page, then it is fetched again on every page change,
-// when the tab gets focus again, and every few minutes. So after filling in
-// the attendance, the dot is gone by the next page.
+// Keeps the admin's reminders (the red dots) fresh: fetched shortly after the
+// first page and every page change (once the page itself had its turn), when
+// the tab gets focus again, and every few minutes. So after filling in the
+// attendance, the dot is gone by the next page.
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -19,6 +19,7 @@ const RemindersContext = createContext<Ctx>({ reminders: [], skip: async () => {
 export const useReminders = () => useContext(RemindersContext);
 
 const REFRESH_MS = 2 * 60 * 1000;
+const AFTER_PAGE_MS = 700; // let the page's own data go first
 
 // The current list, or null when it couldn't be fetched (keep the last one).
 async function fetchReminders(): Promise<Reminder[] | null> {
@@ -30,8 +31,8 @@ async function fetchReminders(): Promise<Reminder[] | null> {
   }
 }
 
-export default function RemindersProvider({ initial, children }: { initial: Reminder[]; children: React.ReactNode }) {
-  const [reminders, setReminders] = useState(initial);
+export default function RemindersProvider({ children }: { children: React.ReactNode }) {
+  const [reminders, setReminders] = useState<Reminder[]>([]);
   const pathname = usePathname();
 
   const refresh = useCallback(async () => {
@@ -42,11 +43,13 @@ export default function RemindersProvider({ initial, children }: { initial: Remi
   // After every page change (e.g. back from filling in the attendance).
   useEffect(() => {
     let current = true;
-    void fetchReminders().then((list) => {
+    const timer = window.setTimeout(async () => {
+      const list = await fetchReminders();
       if (current && list) setReminders(list);
-    });
+    }, AFTER_PAGE_MS);
     return () => {
       current = false;
+      window.clearTimeout(timer);
     };
   }, [pathname]);
 

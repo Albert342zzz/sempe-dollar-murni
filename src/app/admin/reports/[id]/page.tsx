@@ -11,9 +11,12 @@ import {
   DeleteReportButton,
   RegenerateInsightButton,
 } from "@/components/Admin/ReportControls";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
+
+const fmtDate = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function ReportDetailPage({
   params,
@@ -45,42 +48,36 @@ export default async function ReportDetailPage({
   const period = monthLabel(report.periodMonth, report.periodYear);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
+    <AdminPage
+      title={<>Laporan {period}</>}
+      description={
+        <>
+          {report.filename} · diunggah {fmtDate(report.uploadedAt)}
+        </>
+      }
+      short={`Laporan ${period}`}
+      nav={
+        <div className="max-md:hidden">
+          <DeleteReportButton id={report.id} filename={`Laporan ${period}`} redirectTo="/admin/reports" />
+        </div>
+      }
+    >
       <Link
         href="/admin/reports"
-        className="inline-flex items-center gap-2 text-sm text-ink/60 transition hover:text-terracotta"
+        className="mb-4 hidden items-center gap-2 text-sm text-ink/60 transition hover:text-terracotta md:inline-flex"
       >
         <FiArrowLeft /> Kembali ke daftar
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Laporan {period}</h1>
-          <p className="text-sm text-ink/60">
-            {report.filename} · diunggah{" "}
-            {report.uploadedAt.toLocaleDateString("id-ID", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </p>
-        </div>
-        <DeleteReportButton
-          id={report.id}
-          filename={`Laporan ${period}`}
-          redirectTo="/admin/reports"
-        />
-      </div>
-
       {/* Stats */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+      <StatGrid className="md:mt-6 md:grid-cols-3">
         <StatCard label="Total Penjualan" value={formatRupiah(a.totalAmount)} />
         <StatCard label="Total Terjual" value={`${a.totalQty} pcs`} />
         <StatCard label="Jenis Produk" value={String(a.byProduct.length)} sub="kombinasi rasa × ukuran" />
-      </div>
+      </StatGrid>
 
       {/* AI insight */}
-      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+      <div className="mt-6 admin-card p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-ink">Ringkasan Insight</h2>
           <RegenerateInsightButton id={report.id} />
@@ -92,12 +89,12 @@ export default async function ReportDetailPage({
 
       {/* Breakdown charts */}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+        <div className="admin-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Penjualan per Rasa</h2>
           <p className="mb-5 text-sm text-ink/50">Total per rasa</p>
           <BreakdownChart data={a.byFlavor} />
         </div>
-        <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+        <div className="admin-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Penjualan per Ukuran</h2>
           <p className="mb-5 text-sm text-ink/50">Total per varian ukuran</p>
           <BreakdownChart data={a.bySize} />
@@ -105,7 +102,7 @@ export default async function ReportDetailPage({
       </div>
 
       {/* Product table */}
-      <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+      <div className="mt-6 admin-card p-4 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold text-ink">
           Rincian per Produk ({a.byProduct.length})
         </h2>
@@ -127,6 +124,6 @@ export default async function ReportDetailPage({
           </p>
         )}
       </div>
-    </div>
+    </AdminPage>
   );
 }

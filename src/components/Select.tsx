@@ -25,7 +25,7 @@ type Props = {
 };
 
 const TRIGGER: Record<Variant, string> = {
-  field: "min-h-11 rounded-lg bg-cream-soft px-3 py-2 text-sm",
+  field: "min-h-11 rounded-lg bg-cream-soft px-3 py-2 text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base",
   pill: "min-h-10 rounded-full bg-cream px-4 py-1.5 text-sm",
   compact: "min-h-8 rounded-lg bg-cream px-2.5 py-1 text-xs",
 };

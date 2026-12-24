@@ -7,10 +7,11 @@ import { formatRupiah } from "@/lib/flavors";
 import { deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, type LedgerState } from "@/app/admin/sales/ledger-actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
+import MoreActions from "@/components/Admin/ui/MoreActions";
 
 export type CustomerRow = {
   id: number;
@@ -89,7 +90,7 @@ export default function CustomerManager({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <StatGrid className="md:grid-cols-3">
         <StatCard label="Toko" value={`${rows.length} toko`} sub={twins.size ? `${twins.size} nama mirip, cek di bawah` : undefined} />
         <StatCard
           label="Punya piutang"
@@ -97,8 +98,8 @@ export default function CustomerManager({
           sub={formatRupiah(owing.reduce((s, r) => s + r.owed, 0))}
           tone={owing.length ? "down" : undefined}
         />
-        <StatCard label="Belum pernah beli" value={`${rows.filter((r) => r.receipts === 0).length} toko`} className="col-span-2 sm:col-span-1" />
-      </div>
+        <StatCard label="Belum pernah beli" value={`${rows.filter((r) => r.receipts === 0).length} toko`} />
+      </StatGrid>
 
       {unlinked > 0 && (
         <p className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-brown">
@@ -107,7 +108,7 @@ export default function CustomerManager({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1 sm:max-w-xs">
+        <label className="relative min-w-0 flex-1 max-md:basis-full sm:max-w-xs">
           <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/40" />
           <input
             type="search"
@@ -128,7 +129,7 @@ export default function CustomerManager({
             { value: "last", label: "Terakhir beli" },
             { value: "name", label: "Nama A–Z" },
           ]}
-          className="w-48"
+          className="w-full md:w-48"
         />
         {!adding && (
           <button type="button" onClick={() => setAdding(true)} className={buttonClass({ className: "sm:ml-auto" })}>
@@ -149,13 +150,13 @@ export default function CustomerManager({
       )}
 
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-8 text-center text-sm text-ink/50">
+        <div className="admin-card p-8 text-center text-sm text-ink/50">
           {rows.length ? "Tidak ada yang cocok." : "Belum ada toko. Toko masuk otomatis saat nota disimpan."}
         </div>
       ) : (
         <ul className="space-y-3">
           {shown.map((r) => (
-            <li key={r.id} className="rounded-2xl border border-brown/15 bg-cream p-4">
+            <li key={r.id} className="admin-card p-4">
               {editingId === r.id ? (
                 <CustomerForm
                   row={r}
@@ -170,7 +171,7 @@ export default function CustomerManager({
                 <>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-ink">{r.name}</p>
+                      <p className="truncate font-medium text-ink max-md:text-lg max-md:font-semibold">{r.name}</p>
                       <p className="mt-0.5 text-xs text-ink/60">
                         {r.receipts} nota · {r.qty.toLocaleString("id-ID")} pcs
                         {r.lastDate && ` · terakhir ${shortDate(r.lastDate)}`}
@@ -280,7 +281,7 @@ function RowActions({
   const used = row.receipts > 0 || row.openings > 0;
   const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <MoreActions label="Ubah, gabungkan, harga khusus" className="mt-2 border-t border-brown/10 pt-1 md:mt-3 md:border-0 md:pt-0">
       <button type="button" onClick={onEdit} className={small}>
         <FiEdit2 /> Ubah
       </button>
@@ -303,7 +304,7 @@ function RowActions({
         </button>
       )}
       {error && <p className="w-full text-sm text-terracotta">{error}</p>}
-    </div>
+    </MoreActions>
   );
 }
 
@@ -329,7 +330,7 @@ function CustomerForm({
         e.preventDefault();
         run(() => saveCustomer({ id: row?.id, name, contact, note, tierId: tier ? Number(tier) : null }), onDone);
       }}
-      className="space-y-3 rounded-2xl border border-brown/15 bg-cream p-4"
+      className="space-y-3 admin-card p-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block min-w-0">

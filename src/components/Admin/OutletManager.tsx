@@ -11,7 +11,7 @@ import { buttonClass } from "@/components/Button";
 type Outlet = { id: number; name: string; address: string };
 
 const inputClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta";
+  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base transition focus:border-terracotta";
 
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
@@ -30,7 +30,7 @@ export default function OutletManager({ outlets }: { outlets: Outlet[] }) {
       {adding && <AddModal onClose={() => setAdding(false)} />}
 
       {outlets.length === 0 ? (
-        <p className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <p className="admin-card p-10 text-center text-sm text-ink/50">
           Belum ada cabang/toko. Section &quot;Temukan Produk Kami di&quot; di
           halaman Kontak akan disembunyikan sampai ada minimal satu.
         </p>
@@ -230,7 +230,7 @@ function Row({ outlet }: { outlet: Outlet }) {
               aria-label="Hapus"
               className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/50 transition hover:bg-red-50 hover:text-red-500"
             >
-              <FiTrash2 />
+              {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
             </button>
           </>
         )}

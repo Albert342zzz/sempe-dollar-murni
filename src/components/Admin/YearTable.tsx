@@ -7,6 +7,7 @@ import { changeFromPrevious, type Series, type YearRow, type YearView } from "@/
 
 export type { YearRow, YearView };
 import { inputClass } from "./MaterialForms";
+import { pillClass } from "@/components/Admin/ui/pills";
 
 const SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
 
@@ -129,7 +130,7 @@ export default function YearTable({
   };
 
   return (
-    <section className="rounded-2xl border border-brown/15 bg-cream">
+    <section className="admin-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-brown/10 px-4 py-3">
         <h2 className="mr-auto font-semibold text-ink">{title}</h2>
         {view.rows.length > 12 && (
@@ -151,9 +152,7 @@ export default function YearTable({
               type="button"
               onClick={() => setKey(v.key)}
               aria-pressed={v.key === view.key}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition ${
-                v.key === view.key ? "border-ink bg-ink text-cream" : "border-brown/20 text-ink/70 hover:bg-cream-soft"
-              }`}
+              className={`${pillClass(v.key === view.key, "sm")} ${v.key === view.key ? "md:border-ink md:bg-ink md:text-cream" : ""}`}
             >
               {v.label}
             </button>
@@ -169,7 +168,7 @@ export default function YearTable({
           <table className="w-full text-right text-sm tabular-nums">
             <thead className="border-y border-brown/10 text-xs uppercase tracking-wide text-ink/50">
               <tr>
-                <th scope="col" className="sticky left-0 z-10 min-w-32 bg-cream px-3 py-2.5 text-left font-medium sm:min-w-40 sm:px-4">
+                <th scope="col" className="sticky left-0 z-10 min-w-32 bg-cream max-md:bg-white px-3 py-2.5 text-left font-medium sm:min-w-40 sm:px-4">
                   <span className="sr-only">Baris</span>
                 </th>
                 {months.map((m) => (
@@ -189,7 +188,7 @@ export default function YearTable({
                 const total = totalOf(r, view, months);
                 return (
                   <tr key={r.label} className="border-b border-brown/5 hover:bg-cream-soft/60">
-                    <th scope="row" className="sticky left-0 z-10 max-w-36 bg-cream px-3 py-2 text-left font-medium text-ink sm:max-w-56 sm:px-4">
+                    <th scope="row" className="sticky left-0 z-10 max-w-36 bg-cream max-md:bg-white px-3 py-2 text-left font-medium text-ink sm:max-w-56 sm:px-4">
                       <span className="block [overflow-wrap:anywhere]">{r.label}</span>
                       {r.sub && <span className="block text-xs font-normal text-ink/50">{r.sub}</span>}
                     </th>
@@ -210,7 +209,7 @@ export default function YearTable({
             {footer && (
               <tfoot className="border-t border-brown/15">
                 <tr>
-                  <th scope="row" className="sticky left-0 z-10 bg-cream px-3 py-2.5 text-left font-semibold text-ink sm:px-4">
+                  <th scope="row" className="sticky left-0 z-10 bg-cream max-md:bg-white px-3 py-2.5 text-left font-semibold text-ink sm:px-4">
                     {footer.label}
                   </th>
                   {months.map((m) => (

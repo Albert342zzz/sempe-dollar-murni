@@ -5,6 +5,7 @@ import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
 import DebtManager, { type DebtItem, type OpeningRow } from "@/components/Admin/DebtManager";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
 import { accountOptions } from "@/lib/accounts-data";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -91,13 +92,11 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const carried = items.filter((d) => d.kind === "receipt" && d.year < year);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-4">
-        <h1 className="text-2xl font-semibold text-ink">Piutang</h1>
-        <p className="text-sm text-ink/60">
-          Semua nota yang belum lunas dari bulan mana pun, plus saldo awal piutang saat buku tahun baru dimulai.
-        </p>
-      </div>
+    <AdminPage
+      title="Piutang"
+      description={<>Semua nota yang belum lunas dari bulan mana pun, plus saldo awal piutang saat buku tahun baru dimulai.</>}
+      short="Nota yang belum lunas."
+    >
       <AccountsProvider accounts={accounts}>
       <DebtManager
         items={items}
@@ -114,6 +113,6 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         }}
       />
       </AccountsProvider>
-    </div>
+    </AdminPage>
   );
 }
