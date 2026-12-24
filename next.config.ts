@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
     // Uploads go through Server Actions (gallery photos <=3MB, report Excel <=5MB).
     // The 1MB default is too small.
     serverActions: { bodySizeLimit: "6mb" },
+    // Going back to a page seen in the last 30 seconds shows it at once. Saving
+    // anything (router.refresh / revalidatePath) clears these copies.
+    staleTimes: { dynamic: 30 },
   },
   // The invoice image route reads its fonts from disk at runtime; make sure
   // they are shipped with that function on Vercel.

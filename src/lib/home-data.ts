@@ -15,15 +15,17 @@ export type HomeSummary = {
 // Kas & Bank accounts together) and today's sales.
 export async function loadHomeSummary(): Promise<HomeSummary> {
   const today = todayWib();
-  const accounts = (await loadAccounts()).filter((a) => !a.archived);
-  const since = accounts.reduce((min, a) => (a.openingDate < min ? a.openingDate : min), today);
-  const [flows, receipts] = await Promise.all([
-    loadFlows(since),
-    prisma.salesReceipt.findMany({
-      where: { date: new Date(`${today}T00:00:00Z`) },
-      select: { records: { select: { amount: true } } },
-    }),
-  ]);
+  // Today's sales don't wait for the accounts.
+  const receiptsToday = prisma.salesReceipt.findMany({
+    where: { date: new Date(`${today}T00:00:00Z`) },
+    select: { records: { select: { amount: true } } },
+  });
+  const cash = async () => {
+    const accounts = (await loadAccounts()).filter((a) => !a.archived);
+    if (!accounts.length) return { accounts, flows: [] };
+    return { accounts, flows: await loadFlows(accounts.reduce((min, a) => (a.openingDate < min ? a.openingDate : min), today)) };
+  };
+  const [{ accounts, flows }, receipts] = await Promise.all([cash(), receiptsToday]);
   const now = balances(accounts, flows);
   return {
     today,
