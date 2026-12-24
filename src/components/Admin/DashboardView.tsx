@@ -4,12 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { flavors, formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
 import { SizePie, SIZE_PIE_COLORS } from "@/components/Admin/charts/SalesCharts";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import YearlySalesCard from "@/components/Admin/YearlySalesCard";
 import { salesByMonthAndYear } from "@/lib/archive/data";
 import { currentYearMonth } from "@/lib/sales-month";
 import HppAlertCard from "@/components/Admin/HppAlertCard";
 import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 // The sales dashboard: /admin on desktop, /admin/dashboard on phones (whose
 // /admin is the bank-app style home, MobileHome).
@@ -159,24 +160,20 @@ export default async function DashboardView() {
     .slice(0, 5);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Dashboard</h1>
-          <p className="text-sm text-ink/60">
-            Ringkasan dari laporan penjualan yang diunggah
-          </p>
-        </div>
-        <Link
-          href="/admin/reports"
-          className={buttonClass()}
-        >
+    <AdminPage
+      title="Dashboard"
+      description="Ringkasan dari laporan penjualan yang diunggah"
+      short="Ringkasan penjualan."
+      nav={
+        <Link href="/admin/reports" className={buttonClass({ className: "max-md:hidden" })}>
           <FiUploadCloud /> Kelola Laporan
         </Link>
-      </div>
+      }
+    >
 
-      <HppAlertCard />
+      <div className="max-md:mb-4 max-md:empty:hidden">
+        <HppAlertCard />
+      </div>
 
       {reportCount === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
@@ -197,7 +194,7 @@ export default async function DashboardView() {
       ) : (
         <>
           {/* Stat cards */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatGrid className="md:mt-6 md:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Total Penjualan"
               value={formatRupiah(totalRevenue)}
@@ -218,13 +215,13 @@ export default async function DashboardView() {
               value={latest ? monthLabel(latest.periodMonth, latest.periodYear) : "—"}
               sub="laporan terbaru"
             />
-          </div>
+          </StatGrid>
 
           <YearlySalesCard years={years} thisYear={currentYearMonth().year} />
 
           {/* Charts */}
           <div className="mt-6 grid gap-6 lg:grid-cols-3">
-            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6 lg:col-span-2">
+            <div className="admin-card p-4 sm:p-6 lg:col-span-2">
               <h2 className="text-lg font-semibold text-ink">Penjualan per Bulan</h2>
               <p className="mb-6 text-sm text-ink/50">
                 Total penjualan tiap periode laporan
@@ -232,7 +229,7 @@ export default async function DashboardView() {
               <SalesBarChart data={monthlySales} />
             </div>
 
-            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+            <div className="admin-card p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Rasa Terlaris</h2>
               <p className="mb-6 text-sm text-ink/50">Jumlah terjual per rasa</p>
               <FlavorBars data={flavorSales} />
@@ -241,7 +238,7 @@ export default async function DashboardView() {
 
           {/* Sales composition per size (pie chart) */}
           {sizeComposition.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+            <div className="mt-6 admin-card p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">
                 Komposisi Penjualan per Ukuran
               </h2>
@@ -283,7 +280,7 @@ export default async function DashboardView() {
           )}
 
           {/* Recent reports */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Laporan Terbaru</h2>
             <p className="mb-4 text-sm text-ink/50">Diurutkan dari yang terbaru</p>
             <div className="overflow-x-auto">
@@ -323,6 +320,6 @@ export default async function DashboardView() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }

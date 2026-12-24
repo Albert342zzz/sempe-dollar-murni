@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiAlertTriangle, FiChevronDown, FiChevronLeft, FiChevronRight, FiEdit2, FiSave, FiTrash2, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiChevronDown, FiEdit2, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { formatDay, formatPacks, formatQty } from "@/lib/materials";
 import { batchUsage, formatBatches, shortages, type StockMaterial } from "@/lib/production";
@@ -11,7 +11,7 @@ import type { Ingredient } from "@/lib/hpp";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
@@ -45,11 +45,6 @@ const QUICK = [1, 2, 3, 4];
 
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
-function shiftMonth(ym: string, delta: number) {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
 const qtyWithPacks = (qty: number, unit: string, pack: StockMaterial["pack"]) => {
   const packs = formatPacks(qty, unit, pack);
   return packs ? `${formatQty(qty)} ${unit} (${packs})` : `${formatQty(qty)} ${unit}`;
@@ -143,40 +138,21 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
     cost: runs.reduce((s, r) => s + r.materialCost + r.otherCost, 0),
     incomplete: runs.some((r) => !r.costComplete),
   };
-  const isCurrent = month === today.slice(0, 7);
 
   return (
     <div className="space-y-6">
-      {/* Month */}
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => router.push(`/admin/production-log?m=${shiftMonth(month, -1)}`)} className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 sm:min-h-11" })} aria-label="Bulan sebelumnya">
-          <FiChevronLeft />
-        </button>
-        <p className="min-w-0 flex-1 text-center font-semibold capitalize text-ink sm:flex-none sm:px-4">{monthLabel(month)}</p>
-        <button
-          type="button"
-          onClick={() => router.push(`/admin/production-log?m=${shiftMonth(month, 1)}`)}
-          disabled={isCurrent}
-          className={buttonClass({ variant: "secondary", size: "sm", className: "min-h-11 sm:min-h-11" })}
-          aria-label="Bulan berikutnya"
-        >
-          <FiChevronRight />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatGrid className="md:grid-cols-4">
         <StatCard label="Produksi" value={`${totals.runs} kali`} sub={`${formatBatches(totals.batches)}× resep`} />
         <StatCard label="Hasil" value={`${formatQty(totals.kg)} kg`} />
         <StatCard
           label="Biaya produksi"
           value={formatRupiah(totals.cost)}
           sub={totals.incomplete ? "Ada bahan tanpa harga" : totals.kg > 0 ? `${formatRupiah(Math.round(totals.cost / totals.kg))}/kg` : undefined}
-          className="col-span-2 sm:col-span-2"
         />
-      </div>
+      </StatGrid>
 
       {/* Form */}
-      <form onSubmit={submit} className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+      <form onSubmit={submit} className="admin-card p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">{editing ? `Ubah produksi ${formatDay(editing.date)}` : "Produksi baru"}</h2>
           {editing && (
@@ -231,7 +207,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                       setBatches(e.target.value);
                       if (!editing) setOutputTouched(false);
                     }}
-                    className={`${inputClass} w-20 shrink-0`}
+                    className={`${inputClass} w-20! shrink-0`}
                     aria-label="Jumlah resep"
                   />
                   {QUICK.map((q) => (
@@ -242,7 +218,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                         setBatches(String(q));
                         setOutputTouched(false);
                       }}
-                      className={`min-h-11 min-w-9 flex-1 rounded-lg border text-sm transition ${
+                      className={`min-h-11 min-w-9 flex-1 rounded-lg border text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base transition ${
                         n === q ? "border-terracotta bg-terracotta/10 font-semibold text-terracotta" : "border-brown/20 text-ink/70 hover:bg-cream-soft"
                       }`}
                     >
@@ -347,7 +323,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
       <section className="space-y-3">
         <h2 className="font-semibold text-ink">Riwayat {monthLabel(month)}</h2>
         {runs.length === 0 ? (
-          <div className="rounded-2xl border border-brown/15 bg-cream p-8 text-center text-sm text-ink/50">Belum ada produksi di bulan ini.</div>
+          <div className="admin-card p-8 text-center text-sm text-ink/50">Belum ada produksi di bulan ini.</div>
         ) : (
           runs.map((r) => {
             const cost = r.materialCost + r.otherCost;

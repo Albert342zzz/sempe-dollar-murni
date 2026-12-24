@@ -48,7 +48,7 @@ const dateFmt = new Intl.DateTimeFormat("id-ID", {
 });
 
 const inputClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-2 py-1.5 text-sm text-ink outline-none focus:border-terracotta";
+  "w-full rounded-lg border border-brown/20 bg-cream-soft px-2 py-1.5 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base focus:border-terracotta";
 
 function RoleEditor({ user }: { user: UserProfile }) {
   const [pending, startTransition] = useTransition();
@@ -142,7 +142,7 @@ function UserRow({ user }: { user: UserProfile }) {
           </div>
         ) : (
           <>
-            <p className="truncate text-sm font-medium text-ink">{user.nickname}</p>
+            <p className="truncate text-sm font-medium text-ink max-md:text-base max-md:font-semibold">{user.nickname}</p>
             <p className="truncate text-xs text-ink/50">
               {user.email} · {user.phone}
             </p>
@@ -163,7 +163,7 @@ function UserRow({ user }: { user: UserProfile }) {
               onClick={handleSave}
               disabled={pending}
               title="Simpan"
-              className="cursor-pointer rounded-lg p-2 text-olive transition hover:bg-olive/10 disabled:opacity-50"
+              className="cursor-pointer rounded-lg p-2 tap text-olive transition hover:bg-olive/10 disabled:opacity-50"
             >
               <FiCheck />
             </button>
@@ -171,7 +171,7 @@ function UserRow({ user }: { user: UserProfile }) {
               onClick={handleCancel}
               disabled={pending}
               title="Batal"
-              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-ink/10"
+              className="cursor-pointer rounded-lg p-2 tap text-ink/40 transition hover:bg-ink/10"
             >
               <FiX />
             </button>
@@ -181,7 +181,7 @@ function UserRow({ user }: { user: UserProfile }) {
             <button
               onClick={() => setEditing(true)}
               title="Edit"
-              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-ink/10 hover:text-ink"
+              className="cursor-pointer rounded-lg p-2 tap text-ink/40 transition hover:bg-ink/10 hover:text-ink"
             >
               <FiEdit2 />
             </button>
@@ -189,9 +189,9 @@ function UserRow({ user }: { user: UserProfile }) {
               onClick={handleDelete}
               disabled={pending}
               title="Hapus"
-              className="cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
+              className="cursor-pointer rounded-lg p-2 tap text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
             >
-              <FiTrash2 />
+              {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
             </button>
           </div>
         )}
@@ -202,7 +202,7 @@ function UserRow({ user }: { user: UserProfile }) {
 
 function UserTable({ users }: { users: UserProfile[] }) {
   return (
-    <ul className="divide-y divide-brown/10 rounded-2xl border border-brown/15 bg-cream">
+    <ul className="divide-y divide-brown/10 admin-card">
       {users.map((u) => (
         <UserRow key={u.id} user={u} />
       ))}
@@ -319,9 +319,9 @@ function InviteRow({ invite }: { invite: UserInvite }) {
         onClick={handleDelete}
         disabled={pending}
         title="Batalkan undangan"
-        className="shrink-0 cursor-pointer rounded-lg p-2 text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
+        className="shrink-0 cursor-pointer rounded-lg p-2 tap text-ink/40 transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
       >
-        <FiTrash2 />
+        {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
       </button>
     </li>
   );
@@ -368,7 +368,7 @@ export default function UserManager({
               {invites.length}
             </span>
           </h2>
-          <ul className="divide-y divide-brown/10 rounded-2xl border border-brown/15 bg-cream">
+          <ul className="divide-y divide-brown/10 admin-card">
             {invites.map((i) => (
               <InviteRow key={i.id} invite={i} />
             ))}

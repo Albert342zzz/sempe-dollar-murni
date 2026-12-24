@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FiArrowRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiArrowRight } from "react-icons/fi";
 import { SiGooglesheets } from "react-icons/si";
 import { prisma } from "@/lib/prisma";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
@@ -9,6 +9,8 @@ import { FINANCE_TABS } from "@/lib/finance-sheet-layout";
 import { HPP_TABS } from "@/lib/hpp-sheet-layout";
 import { BOOK_TABS } from "@/lib/sales-sheet-layout";
 import BookSheetCard from "@/components/Admin/BookSheetCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import StepNav from "@/components/Admin/ui/StepNav";
 
 export const dynamic = "force-dynamic";
 
@@ -41,43 +43,16 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
     prisma.bookSpreadsheet.findMany({ where: { year } }),
     prisma.salesSpreadsheet.findUnique({ where: { year } }),
   ]);
-  const navLink = "rounded-lg p-2 text-ink/60 transition hover:bg-cream hover:text-ink";
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold text-ink">Google Sheets</h1>
-          <p className="text-sm text-ink/60">
-            Web adalah buku induknya. Setiap tahun punya tiga file salinan di Google Drive (Penjualan, Keuangan, HPP) yang diisi dan
-            dirapikan otomatis setiap ada perubahan. Tab-nya terkunci dengan peringatan supaya tidak teredit tanpa sengaja.
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          {year > 2020 ? (
-            <Link href={`/admin/sheets?y=${year - 1}`} aria-label="Tahun sebelumnya" className={navLink}>
-              <FiChevronLeft />
-            </Link>
-          ) : (
-            <span className="p-2 text-ink/20" aria-hidden>
-              <FiChevronLeft />
-            </span>
-          )}
-          <span className="min-w-16 text-center font-medium text-ink">{year}</span>
-          {year < maxYear ? (
-            <Link href={`/admin/sheets?y=${year + 1}`} aria-label="Tahun berikutnya" className={navLink}>
-              <FiChevronRight />
-            </Link>
-          ) : (
-            <span className="p-2 text-ink/20" aria-hidden>
-              <FiChevronRight />
-            </span>
-          )}
-        </div>
-      </div>
-
+    <AdminPage
+      title="Google Sheets"
+      description={<>Web adalah buku induknya. Setiap tahun punya tiga file salinan di Google Drive (Penjualan, Keuangan, HPP) yang diisi dan dirapikan otomatis setiap ada perubahan. Tab-nya terkunci dengan peringatan supaya tidak teredit tanpa sengaja.</>}
+      short="Salinan buku di Google Drive."
+      nav={<StepNav unit="Tahun" label={String(year)} prev={year > 2020 ? `/admin/sheets?y=${year - 1}` : null} next={year < maxYear ? `/admin/sheets?y=${year + 1}` : null} />}
+    >
       {!configured ? (
-        <section className="flex items-start gap-3 rounded-2xl border border-brown/15 bg-cream p-4 text-sm text-ink/60">
+        <section className="flex items-start gap-3 admin-card p-4 text-sm text-ink/60">
           <SiGooglesheets className="mt-0.5 shrink-0 text-lg text-ink/40" />
           <p>
             Sinkron Google Sheets belum aktif{demo ? " di mode demo" : ""}. Isi <code>GOOGLE_SERVICE_ACCOUNT_EMAIL</code> dan{" "}
@@ -87,7 +62,7 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       <div className="mt-4 grid gap-4">
-        <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+        <section className="admin-card p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="flex items-center gap-2 font-semibold text-ink">
@@ -143,6 +118,6 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
         <p>Saran susunan Drive: satu folder per tahun (mis. &quot;Sempe {year}&quot;) berisi ketiga file. File HPP berisi resep, jadi simpan terpisah atau bagikan seperlunya.</p>
         <p>Pembaruan otomatis menulis file tahun ini dan tahun lalu. File tahun yang lebih lama diperbarui dengan tombol <b>Perbarui sekarang</b>.</p>
       </div>
-    </div>
+    </AdminPage>
   );
 }

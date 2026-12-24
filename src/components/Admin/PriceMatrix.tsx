@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { FiChevronDown } from "react-icons/fi";
 import {
   updateFlavorPrices,
   type ActionState,
@@ -25,6 +26,7 @@ export default function PriceMatrix({
   matrix: Matrix;
 }) {
   const [state, action, pending] = useActionState(updateFlavorPrices, initial);
+  const [open, setOpen] = useState<string | null>(null); // phones: the flavor shown
 
   return (
     <div>
@@ -40,10 +42,19 @@ export default function PriceMatrix({
               key={f.id}
               role="group"
               aria-label={`Harga ${f.name}`}
-              className="py-4 first:pt-0"
+              className="max-md:py-1 md:py-4 md:first:pt-0"
             >
-              <p className="mb-2 font-medium text-ink">{f.name}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+              <button
+                type="button"
+                onClick={() => setOpen((o) => (o === f.id ? null : f.id))}
+                aria-expanded={open === f.id}
+                className="flex min-h-13 w-full items-center justify-between text-left text-base font-semibold text-ink md:hidden"
+              >
+                {f.name}
+                <FiChevronDown className={`text-xl text-ink/40 transition ${open === f.id ? "rotate-180" : ""}`} aria-hidden />
+              </button>
+              <p className="mb-2 hidden font-medium text-ink md:block">{f.name}</p>
+              <div className={`${open === f.id ? "grid" : "hidden"} grid-cols-2 gap-3 max-md:pb-4 md:grid md:grid-cols-4 md:gap-2 xl:grid-cols-8`}>
                 {sizes.map((s) => (
                   <label key={s.id} className="block min-w-0">
                     <span className="mb-1 block text-xs text-ink/50">{s.label}</span>
@@ -55,8 +66,10 @@ export default function PriceMatrix({
                         inputMode="numeric"
                         min={0}
                         step={500}
+                        // A hidden field can't show the browser's message: open its flavor.
+                        onInvalid={() => setOpen(f.id)}
                         defaultValue={matrix[f.id]?.[s.id] ?? 0}
-                        className="w-full min-w-0 bg-transparent py-1.5 text-sm text-ink outline-none"
+                        className="w-full min-w-0 bg-transparent py-1.5 text-sm text-ink outline-none max-md:min-h-12 max-md:text-lg"
                       />
                     </span>
                   </label>

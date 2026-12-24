@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import AdminShell from "@/components/Admin/AdminShell";
 import { isDemoMode } from "@/lib/demo/guard";
-import { currentAccount } from "@/lib/admin-account";
-import { loadReminders } from "@/lib/reminders-data";
+import { currentAccount, sessionAccount } from "@/lib/admin-account";
 import { assistantProvider } from "@/lib/assistant/agent";
 import { ASSISTANT_SUGGESTIONS, PROVIDER_NAME } from "@/lib/assistant/suggestions";
 
@@ -22,19 +21,21 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-
+// Nothing here may wait for the database: this frame comes before every page,
+// so its loading screen would only show afterwards. The nickname streams in
+// and the reminders are fetched by RemindersProvider.
 export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [account, reminders] = await Promise.all([currentAccount(), loadReminders().catch(() => [])]);
+  const account = await sessionAccount();
   const provider = assistantProvider();
   return (
     <AdminShell
       demo={isDemoMode()}
       account={account}
-      reminders={reminders}
+      profile={currentAccount().catch(() => account)}
       assistant={{
         enabled: provider !== null,
         providerLabel: provider ? `${PROVIDER_NAME[provider.name]} (${provider.model})` : null,

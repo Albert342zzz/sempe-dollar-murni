@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 // Makes the whole report row clickable, not just the period link. The inner
@@ -14,15 +15,17 @@ export default function ReportRow({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const [pending, start] = useTransition();
 
   return (
     <tr
       onClick={(e) => {
         const target = e.target as HTMLElement;
         if (target.closest("a,button,[role='dialog']")) return;
-        router.push(href);
+        start(() => router.push(href));
       }}
-      className="cursor-pointer border-b border-brown/5 transition last:border-0 hover:bg-cream-soft"
+      aria-busy={pending}
+      className={`cursor-pointer border-b border-brown/5 transition last:border-0 hover:bg-cream-soft ${pending ? "animate-pulse bg-cream-soft" : ""}`}
     >
       {children}
     </tr>

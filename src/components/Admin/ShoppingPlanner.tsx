@@ -8,19 +8,11 @@ import { formatPacks, formatQty, packsToBuy } from "@/lib/materials";
 import { shoppingList, type PlannedProduct } from "@/lib/hpp";
 import type { HppData } from "@/lib/hpp-data";
 import { buttonClass } from "@/components/Button";
+import { pillClass } from "@/components/Admin/ui/pills";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 
 const keyOf = (flavorId: string, sizeId: number) => `${flavorId}:${sizeId}`;
 const rp = (n: number) => formatRupiah(Math.round(n));
-
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
-    </div>
-  );
-}
 
 type Plan = { products: PlannedProduct[]; unknown: string[] };
 
@@ -101,7 +93,7 @@ export default function ShoppingPlanner({
         aria-label={`${f.name} ${s.label}`}
         value={cell(f.id, s.id)}
         onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
-        className={`${width} rounded-lg border px-2 py-1.5 text-sm text-ink outline-none transition focus:border-terracotta ${
+        className={`${width} rounded-lg border px-2 py-1.5 text-sm text-ink max-md:min-h-12 max-md:text-base outline-none transition focus:border-terracotta ${
           key in edits
             ? "border-terracotta/60 bg-terracotta/5"
             : "border-brown/20 bg-cream-soft"
@@ -141,11 +133,7 @@ export default function ShoppingPlanner({
               setEdits({});
             }}
             aria-pressed={basis === o.key}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm transition ${
-              basis === o.key
-                ? "border-terracotta bg-terracotta text-white"
-                : "border-brown/20 text-ink/70 hover:bg-cream"
-            }`}
+            className={pillClass(basis === o.key)}
           >
             {o.label} (
             {formatQty(o.plan.products.reduce((s, p) => s + p.qty, 0))} pcs)
@@ -153,19 +141,19 @@ export default function ShoppingPlanner({
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
-        <Stat label="Rencana Produksi" value={`${formatQty(totalPcs)} pcs`} />
-        <Stat
+      <StatGrid className="md:grid-cols-3">
+        <StatCard label="Rencana Produksi" value={`${formatQty(totalPcs)} pcs`} />
+        <StatCard
           label="Perlu Dibeli"
           value={`${toBuy.length} bahan`}
           sub={incomplete ? "Belum semua produk terhitung" : undefined}
         />
-        <Stat
+        <StatCard
           label="Perkiraan Belanja"
           value={rp(estimate)}
           sub={unpriced > 0 ? `${unpriced} bahan belum punya harga` : undefined}
         />
-      </div>
+      </StatGrid>
 
       {(incomplete || unknown.length > 0) && (
         <div className="space-y-1 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
@@ -195,11 +183,11 @@ export default function ShoppingPlanner({
         </div>
       )}
 
-      <section className="rounded-2xl border border-brown/15 bg-cream">
+      <section className="admin-card">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-ink">Yang Perlu Dibeli</h2>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink/70">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink/70 max-md:min-h-11 max-md:w-full max-md:text-base max-md:[&>input]:h-5 max-md:[&>input]:w-5">
               <input
                 type="checkbox"
                 checked={keepMin}
@@ -231,7 +219,7 @@ export default function ShoppingPlanner({
                 <div className="min-w-0">
                   <Link
                     href={`/admin/materials/${m.id}`}
-                    className="font-medium text-ink hover:text-terracotta"
+                    className="text-base font-semibold text-ink hover:text-terracotta"
                   >
                     {m.name}
                   </Link>
@@ -317,7 +305,7 @@ export default function ShoppingPlanner({
         )}
       </section>
 
-      <section className="rounded-2xl border border-brown/15 bg-cream">
+      <section className="admin-card">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
             <h2 className="text-lg font-semibold text-ink">
@@ -340,8 +328,8 @@ export default function ShoppingPlanner({
           {data.flavors.map((f) => {
             const total = data.sizes.reduce((sum, s) => sum + qtyOf(f.id, s.id), 0);
             return (
-              <details key={f.id} className="group px-4 py-3">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-sm">
+              <details key={f.id} className="group px-4 py-1.5 open:pb-4">
+                <summary className="flex cursor-pointer min-h-11 list-none items-center justify-between text-base">
                   <span className="font-medium text-ink">{f.name}</span>
                   <span className="flex items-center gap-2 text-ink/60">
                     {formatQty(total)} pcs

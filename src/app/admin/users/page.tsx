@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import UserManager from "@/components/Admin/UserManager";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -15,15 +16,8 @@ export default async function UsersPage() {
   ]);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <h1 className="text-2xl font-semibold text-ink">Pengguna</h1>
-      <p className="mt-1 text-sm text-ink/50">
-        Kelola akun pelanggan dan hak akses admin.
-      </p>
-
-      <div className="mt-6">
-        <UserManager users={users} invites={invites} />
-      </div>
-    </div>
+    <AdminPage title="Pengguna" description="Kelola akun pelanggan dan hak akses admin." short="Pelanggan dan admin.">
+      <UserManager users={users} invites={invites} />
+    </AdminPage>
   );
 }

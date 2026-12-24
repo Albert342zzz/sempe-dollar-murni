@@ -78,7 +78,7 @@ export default function AccountMenu({
       )}
 
       {open && (
-        <div className="fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-10rem)] overflow-y-auto sm:max-h-[calc(100dvh-5rem)] rounded-2xl border border-brown/15 bg-cream p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96">
+        <div className="fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-10rem)] overflow-y-auto sm:max-h-[calc(100dvh-5rem)] admin-card p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96">
           {!bell && (
             <div className="mb-3 border-b border-brown/10 pb-3">
               <p className="truncate font-semibold text-ink">{account.name || "Admin"}</p>

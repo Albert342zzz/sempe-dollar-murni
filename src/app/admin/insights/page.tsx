@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 // Read fresh data on each request; never prerender at build time.
 export const dynamic = "force-dynamic";
@@ -144,15 +145,11 @@ export default async function InsightsPage() {
   const topFlavor = popularRows[0]?.label ?? "—";
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Insight Web</h1>
-        <p className="text-sm text-ink/60">
-          Interaksi pengunjung situs dalam {WINDOW_DAYS} hari terakhir — klik
-          WhatsApp & produk yang paling dilihat.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Insight Web"
+      description={<>Interaksi pengunjung situs dalam {WINDOW_DAYS} hari terakhir — klik WhatsApp & produk yang paling dilihat.</>}
+      short="Pengunjung website 90 hari terakhir."
+    >
       {events.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
           <h2 className="text-lg font-semibold text-ink">Belum ada data</h2>
@@ -164,7 +161,7 @@ export default async function InsightsPage() {
       ) : (
         <div className="space-y-6">
           {/* Stat cards */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatGrid className="md:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Total Klik WhatsApp"
               value={String(waClicks.length)}
@@ -177,11 +174,11 @@ export default async function InsightsPage() {
               value={topFlavor}
               sub={`${productViews.length} kali lihat produk`}
             />
-          </div>
+          </StatGrid>
 
           {/* Breakdown */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+            <div className="admin-card p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Klik WhatsApp per Sumber</h2>
               <p className="mb-5 text-sm text-ink/50">
                 Dari halaman/tombol mana pengunjung menghubungi WhatsApp
@@ -189,7 +186,7 @@ export default async function InsightsPage() {
               <BarList data={waSourceRows} unit="klik" />
             </div>
 
-            <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+            <div className="admin-card p-4 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">Produk Terpopuler</h2>
               <p className="mb-5 text-sm text-ink/50">Rasa yang paling sering dilihat</p>
               <BarList data={popularRows} unit="lihat" />
@@ -197,13 +194,13 @@ export default async function InsightsPage() {
           </div>
 
           {/* Trend */}
-          <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="admin-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Tren Klik WhatsApp</h2>
             <p className="mb-5 text-sm text-ink/50">14 hari terakhir</p>
             <TrendBars data={trend} />
           </div>
         </div>
       )}
-    </div>
+    </AdminPage>
   );
 }

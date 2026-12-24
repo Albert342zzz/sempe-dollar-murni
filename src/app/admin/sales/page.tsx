@@ -146,7 +146,7 @@ export default async function SalesEntryPage({
   for (const c of SIZE_CODES) if (!sizeLabels.includes(c.label)) sizeLabels.push(c.label);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
+    <div className="p-4 md:p-8">
       <AccountsProvider accounts={accounts}>
       {/* Phones and tablets: the simple screen, made for older users. */}
       <div className="lg:hidden">

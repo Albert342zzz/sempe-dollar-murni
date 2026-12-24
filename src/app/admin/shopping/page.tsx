@@ -4,6 +4,7 @@ import { monthLabel } from "@/lib/months";
 import { todayWib } from "@/lib/materials";
 import type { PlannedProduct } from "@/lib/hpp";
 import ShoppingPlanner from "@/components/Admin/ShoppingPlanner";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -35,15 +36,11 @@ export default async function ShoppingPage() {
   const stale = plan.nextLabel !== null && !current.includes(plan.nextLabel);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">
-          Daftar Belanja{plan.nextLabel ? ` ${plan.nextLabel}` : ""}
-        </h1>
-        <p className="text-sm text-ink/60">
-          Kebutuhan bahan dari rencana produksi dan resep, dikurangi sisa stok.
-        </p>
-      </div>
+    <AdminPage
+      title={<>Daftar Belanja{plan.nextLabel ? ` ${plan.nextLabel}` : ""}</>}
+      description={<>Kebutuhan bahan dari rencana produksi dan resep, dikurangi sisa stok.</>}
+      short="Bahan yang perlu dibeli."
+    >
       {stale && (
         <p className="mb-6 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
           Laporan penjualan terakhir sudah lama, jadi rencana ini masih untuk{" "}
@@ -55,6 +52,6 @@ export default async function ShoppingPage() {
         forecast={match(plan.byProduct)}
         recent={match(plan.recentByProduct)}
       />
-    </div>
+    </AdminPage>
   );
 }

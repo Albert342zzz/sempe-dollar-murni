@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { FiArrowRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiArrowRight } from "react-icons/fi";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth, maxEntryDate } from "@/lib/sales-month";
 import { startedMonths, type YearView } from "@/lib/history";
 import { cashViews, debtViews, hppViews, materialViews, salesViews } from "@/lib/history-data";
+import LinkSpinner from "@/components/LinkSpinner";
 import YearTable from "@/components/Admin/YearTable";
 import { archiveYears, loadArchive } from "@/lib/archive/data";
 import { archiveViews } from "@/lib/archive/views";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import StepNav from "@/components/Admin/ui/StepNav";
+import { PILL_ROW, pillClass } from "@/components/Admin/ui/pills";
 
 // The old workbooks' monthly totals (only for years that have them).
 async function archiveTab(year: number, months: number[]): Promise<YearView[]> {
@@ -49,47 +53,24 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
   if (fromArchive) views = (await archiveTab(year, months)).filter((v) => v.key !== "arsip-produksi");
 
   const href = (y: number, t: TabKey) => `/admin/recap?y=${y}&tab=${t}`;
-  const navLink = "rounded-lg p-2 text-ink/60 transition hover:bg-cream hover:text-ink";
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Rekap Tahunan</h1>
-          <p className="text-sm text-ink/60">
-            Semua bulan dalam satu layar: bandingkan bulan ini dengan bulan-bulan sebelumnya tanpa membuka satu per satu.
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          {year > minYear ? (
-            <Link href={href(year - 1, tab.key)} aria-label="Tahun sebelumnya" className={navLink}>
-              <FiChevronLeft />
-            </Link>
-          ) : (
-            <span className="p-2 text-ink/20" aria-hidden><FiChevronLeft /></span>
-          )}
-          <span className="min-w-16 text-center font-medium text-ink">{year}</span>
-          {year < maxYear ? (
-            <Link href={href(year + 1, tab.key)} aria-label="Tahun berikutnya" className={navLink}>
-              <FiChevronRight />
-            </Link>
-          ) : (
-            <span className="p-2 text-ink/20" aria-hidden><FiChevronRight /></span>
-          )}
-        </div>
-      </div>
-
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Rekap">
+    <AdminPage
+      title="Rekap Tahunan"
+      description={<>Semua bulan dalam satu layar: bandingkan bulan ini dengan bulan-bulan sebelumnya tanpa membuka satu per satu.</>}
+      short="Bandingkan bulan demi bulan."
+      nav={<StepNav unit="Tahun" label={String(year)} prev={year > minYear ? href(year - 1, tab.key) : null} next={year < maxYear ? href(year + 1, tab.key) : null} />}
+    >
+      <nav className={`mb-4 ${PILL_ROW}`} aria-label="Rekap">
         {tabs.map((t) => (
           <Link
             key={t.key}
             href={href(year, t.key)}
             aria-current={t.key === tab.key ? "page" : undefined}
-            className={`rounded-full border px-4 py-1.5 text-sm transition ${
-              t.key === tab.key ? "border-terracotta bg-terracotta text-white" : "border-brown/20 text-ink/70 hover:bg-cream"
-            }`}
+            className={pillClass(t.key === tab.key)}
           >
             {t.label}
+            <LinkSpinner className="h-4 w-4" />
           </Link>
         ))}
       </nav>
@@ -101,7 +82,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
       )}
 
       {views.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/60">
+        <div className="admin-card p-10 text-center text-sm text-ink/60">
           {tab.empty.text}{" "}
           <Link href={tab.empty.href} className="font-medium text-terracotta underline">
             {tab.empty.link}
@@ -116,7 +97,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
           <Link
             key={e.href}
             href={`${e.href}${e.href === "/admin/profit" ? `?y=${year}` : ""}`}
-            className="group flex items-center justify-between gap-3 rounded-2xl border border-brown/15 bg-cream p-4 transition hover:border-terracotta/40"
+            className="group flex items-center justify-between gap-3 admin-card p-4 transition hover:border-terracotta/40"
           >
             <span>
               <span className="block font-medium text-ink">{e.label}</span>
@@ -126,6 +107,6 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
-    </div>
+    </AdminPage>
   );
 }

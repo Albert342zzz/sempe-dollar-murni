@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import StepNav from "@/components/Admin/ui/StepNav";
 import { monthLabel } from "@/lib/months";
 import { ALLOW_FUTURE_ENTRY, isFutureMonth, shiftMonth, type YearMonth } from "@/lib/sales-month";
 
@@ -7,25 +6,14 @@ export const ymParam = (ym: YearMonth) => `${ym.year}-${String(ym.month).padStar
 
 // Previous / next month links for pages that take ?m=YYYY-MM.
 export default function MonthNav({ basePath, ym, allowFuture = ALLOW_FUTURE_ENTRY }: { basePath: string; ym: YearMonth; allowFuture?: boolean }) {
-  const prev = shiftMonth(ym, -1);
   const next = shiftMonth(ym, 1);
-  const link = "rounded-lg p-2 text-ink/60 transition hover:bg-cream hover:text-ink";
   return (
-    <div className="flex items-center gap-1">
-      <Link href={`${basePath}?m=${ymParam(prev)}`} aria-label="Bulan sebelumnya" className={link}>
-        <FiChevronLeft />
-      </Link>
-      <span className="min-w-36 text-center font-medium text-ink">{monthLabel(ym.month, ym.year)}</span>
-      {allowFuture || !isFutureMonth(next) ? (
-        <Link href={`${basePath}?m=${ymParam(next)}`} aria-label="Bulan berikutnya" className={link}>
-          <FiChevronRight />
-        </Link>
-      ) : (
-        <span className="p-2 text-ink/20" aria-hidden>
-          <FiChevronRight />
-        </span>
-      )}
-    </div>
+    <StepNav
+      unit="Bulan"
+      label={monthLabel(ym.month, ym.year)}
+      prev={`${basePath}?m=${ymParam(shiftMonth(ym, -1))}`}
+      next={allowFuture || !isFutureMonth(next) ? `${basePath}?m=${ymParam(next)}` : null}
+    />
   );
 }
 

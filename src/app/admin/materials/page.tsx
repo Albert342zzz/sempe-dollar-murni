@@ -7,7 +7,8 @@ import {
   todayWib,
 } from "@/lib/materials";
 import MaterialList, { type MaterialRow } from "@/components/Admin/MaterialList";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -53,15 +54,12 @@ export default async function MaterialsPage() {
   const toBuy = active.filter((r) => r.status !== "AMAN").length;
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Bahan Baku</h1>
-        <p className="text-sm text-ink/60">
-          Pantau sisa stok, harga, dan pembelian bahan serta kemasan.
-        </p>
-      </div>
-
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <AdminPage
+      title="Bahan Baku"
+      description={<>Pantau sisa stok, harga, dan pembelian bahan serta kemasan.</>}
+      short="Sisa bahan dan kemasan di gudang."
+    >
+      <StatGrid className="mb-6 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Bahan" value={String(active.length)} />
         <StatCard
           label="Nilai Stok"
@@ -74,9 +72,9 @@ export default async function MaterialsPage() {
           sub="Stok menipis atau habis"
         />
         <StatCard label="Belanja Bulan Ini" value={formatRupiah(spent)} />
-      </div>
+      </StatGrid>
 
       <MaterialList rows={rows} today={today} />
-    </div>
+    </AdminPage>
   );
 }

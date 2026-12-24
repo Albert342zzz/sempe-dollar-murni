@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import PriceMatrix from "@/components/Admin/PriceMatrix";
 import PriceBook, { type TierInfo } from "@/components/Admin/PriceTiers";
 import FlavorManager from "@/components/Admin/FlavorManager";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -39,14 +40,11 @@ export default async function AdminProductsPage() {
   }));
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Produk</h1>
-        <p className="text-sm text-ink/60">
-          Kelola rasa Sempe dan harga jualnya: harga umum dan harga per golongan toko.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Produk"
+      description={<>Kelola rasa Sempe dan harga jualnya: harga umum dan harga per golongan toko.</>}
+      short="Harga jual dan daftar rasa."
+    >
       <PriceBook
         flavors={flavors}
         sizes={sizes}
@@ -55,6 +53,6 @@ export default async function AdminProductsPage() {
         general={<PriceMatrix flavors={flavors} sizes={sizes} matrix={matrix} />}
       />
       <FlavorManager flavors={flavors} />
-    </div>
+    </AdminPage>
   );
 }

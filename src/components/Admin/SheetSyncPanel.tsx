@@ -71,7 +71,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
 
   if (!configured) {
     return (
-      <section className="flex items-start gap-3 rounded-2xl border border-brown/15 bg-cream p-4 text-sm text-ink/60">
+      <section className="flex items-start gap-3 admin-card p-4 text-sm text-ink/60">
         <SiGooglesheets className="mt-0.5 shrink-0 text-lg text-ink/40" />
         <p>
           Sinkron Google Sheets belum aktif. Isi <code>GOOGLE_SERVICE_ACCOUNT_EMAIL</code> dan{" "}
@@ -83,7 +83,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
 
   if (!sheet) {
     return (
-      <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+      <section className="admin-card p-4 sm:p-5">
         <h2 className="flex items-center gap-2 font-semibold text-ink">
           <SiGooglesheets className="text-[#0f9d58]" /> Hubungkan Google Sheets {year}
         </h2>
@@ -97,7 +97,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
                 Klik <b>Bagikan</b>, lalu tambahkan email ini sebagai <b>Editor</b>:
                 <span className="mt-1 flex min-w-0 items-center gap-2">
                   <code className="min-w-0 truncate rounded bg-cream-soft px-2 py-1 text-xs text-ink">{serviceEmail}</code>
-                  <button type="button" onClick={copyEmail} className="shrink-0 rounded-lg p-1.5 text-ink/60 hover:bg-cream-soft hover:text-ink" aria-label="Salin email">
+                  <button type="button" onClick={copyEmail} className="shrink-0 rounded-lg p-1.5 tap text-ink/60 hover:bg-cream-soft hover:text-ink" aria-label="Salin email">
                     {copied ? <FiCheck /> : <FiCopy />}
                   </button>
                 </span>
@@ -135,7 +135,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
   const conflict = result?.conflict;
 
   return (
-    <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+    <section className="admin-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 font-semibold text-ink">

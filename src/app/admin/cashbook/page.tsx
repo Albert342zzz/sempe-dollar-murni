@@ -6,7 +6,6 @@ import {
   isFutureMonth,
   isValidYearMonth,
   maxEntryDate,
-  shiftMonth,
 } from "@/lib/sales-month";
 import {
   MATERIAL_KEY,
@@ -134,15 +133,12 @@ export default async function CashBookPage({
       : []),
   ];
 
-  const next = shiftMonth(ym, 1);
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <AccountsProvider accounts={accounts}>
+    <AccountsProvider accounts={accounts}>
       <CashBook
         ym={ym}
         today={todayWib()}
         maxDate={maxEntryDate()}
-        canGoNext={ALLOW_FUTURE_ENTRY || !isFutureMonth(next)}
         categories={categories}
         entries={entries}
         sales={reports.reduce((s, r) => s + r.totalAmount, 0)}
@@ -151,7 +147,6 @@ export default async function CashBookPage({
         suggestions={suggestions(recent)}
         materials={materials}
       />
-      </AccountsProvider>
-    </div>
+    </AccountsProvider>
   );
 }

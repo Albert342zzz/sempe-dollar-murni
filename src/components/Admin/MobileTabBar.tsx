@@ -7,9 +7,12 @@
 // filled in and while the keyboard is up (see .admin-shell in globals.css).
 
 import Link from "next/link";
+import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { FiFileText, FiHome, FiPlus, FiShoppingBag, FiUser } from "react-icons/fi";
 import type { IconType } from "react-icons";
+import LinkSpinner from "@/components/LinkSpinner";
+import Spinner from "@/components/Spinner";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
 import { matchesNav } from "@/components/Admin/admin-nav";
 import { hasReminder } from "@/lib/reminders";
@@ -50,7 +53,11 @@ function TabLink({ tab, active, due }: { tab: Tab; active: boolean; due: boolean
   return (
     <Link href={tab.href} aria-current={active ? "page" : undefined} className={`${tabClass} ${active ? "text-terracotta" : "text-ink/60"}`}>
       <span className="relative">
-        <Icon className="text-[26px]" />
+        <span className="flex h-[26px] w-[26px] items-center justify-center text-[26px]">
+          <LinkSpinner className="h-6 w-6">
+            <Icon />
+          </LinkSpinner>
+        </span>
         {due && <ReminderDot className="absolute -top-0.5 -right-1.5" />}
       </span>
       <span className={active ? "font-semibold" : ""}>{tab.label}</span>
@@ -62,6 +69,7 @@ function TabLink({ tab, active, due }: { tab: Tab; active: boolean; due: boolean
 export default function MobileTabBar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [opening, startOpening] = useTransition();
   const { reminders } = useReminders();
   const active = activeTab(pathname);
   const notaActive = active === NOTA_HREF;
@@ -84,12 +92,13 @@ export default function MobileTabBar() {
         {/* The round "new nota" button, raised above the bar. */}
         <button
           type="button"
-          onClick={() => router.push(newNotaHref())}
+          disabled={opening}
+          onClick={() => startOpening(() => router.push(newNotaHref()))}
           aria-label={notaDue ? "Buat nota baru (belum ada nota hari ini)" : "Buat nota baru"}
           className={`${tabClass} ${notaActive ? "text-terracotta" : "text-ink/60"}`}
         >
           <span className="relative -mt-7 flex h-15 w-15 items-center justify-center rounded-full bg-terracotta text-white shadow-lg ring-4 ring-cream-soft transition-transform active:scale-95">
-            <FiPlus className="text-[30px]" />
+            {opening ? <Spinner className="h-7 w-7" /> : <FiPlus className="text-[30px]" />}
             {notaDue && <ReminderDot className="absolute top-0 right-0" />}
           </span>
           <span className={notaActive ? "font-semibold" : ""}>Nota</span>

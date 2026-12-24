@@ -41,7 +41,7 @@ export function DeleteReportButton({
         disabled={pending}
         title="Hapus laporan"
         aria-label="Hapus laporan"
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink/50 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 tap text-sm text-ink/50 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
       >
         {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
       </button>

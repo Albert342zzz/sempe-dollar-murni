@@ -2,8 +2,9 @@ import Link from "next/link";
 import { FiPackage, FiFileText, FiUploadCloud } from "react-icons/fi";
 import { getProductionPlan, type PlanItem } from "@/lib/production-plan";
 import ProductionInsightButton from "@/components/Admin/ProductionInsightButton";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ function PlanTable({
 }) {
   const max = Math.max(1, ...items.map((i) => i.recommended));
   return (
-    <div className="min-w-0 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+    <div className="min-w-0 admin-card p-4 sm:p-6">
       <h2 className="text-lg font-semibold text-ink">{title}</h2>
       <p className="mb-4 text-sm text-ink/50">
         Prakiraan jumlah untuk bulan depan (pcs)
@@ -85,15 +86,11 @@ export default async function ProductionPage() {
   const plan = await getProductionPlan();
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Rencana Produksi</h1>
-        <p className="text-sm text-ink/60">
-          Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung
-          dari tren penjualan.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Rencana Produksi"
+      description={<>Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung dari tren penjualan.</>}
+      short="Perkiraan yang perlu dibuat bulan depan."
+    >
       {plan.monthCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
           <FiFileText className="mx-auto text-4xl text-brown/50" />
@@ -111,7 +108,7 @@ export default async function ProductionPage() {
       ) : (
         <>
           {/* Stats */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+          <StatGrid className="md:grid-cols-3">
             <StatCard label="Rencana Untuk" value={plan.nextLabel ?? "—"} />
             <StatCard
               label="Total Disarankan"
@@ -133,7 +130,7 @@ export default async function ProductionPage() {
                   : "Mengikuti bulan terakhir"
               }
             />
-          </div>
+          </StatGrid>
 
           {plan.basis === "single-month" && (
             <p className="mt-4 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
@@ -149,7 +146,7 @@ export default async function ProductionPage() {
           </div>
 
           {/* AI recommendation */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <div className="flex items-center gap-2">
               <FiPackage className="text-terracotta" />
               <h2 className="text-lg font-semibold text-ink">Rekomendasi AI</h2>
@@ -161,6 +158,6 @@ export default async function ProductionPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }

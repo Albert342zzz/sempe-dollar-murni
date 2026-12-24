@@ -7,6 +7,7 @@ import { byLast, priceImpact, type HppData } from "@/lib/hpp";
 import Select from "@/components/Select";
 import { inputClass } from "./MaterialForms";
 import { ChangeBadge, ImpactList } from "./PriceImpact";
+import { pillClass } from "@/components/Admin/ui/pills";
 
 const rp = (n: number) => formatRupiah(Math.round(n));
 const STEPS = [-0.1, 0.1, 0.2, 0.5];
@@ -44,7 +45,7 @@ export default function PriceSimulator({ data, priceLabel }: { data: HppData; pr
   if (options.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+    <section className="admin-card p-4 sm:p-5">
       <h2 className="font-semibold text-ink">Simulasi harga bahan</h2>
       <p className="mt-0.5 text-xs text-ink/60">
         Coba kalau harga satu bahan naik atau turun: HPP dan untung setiap produk
@@ -116,7 +117,7 @@ export default function PriceSimulator({ data, priceLabel }: { data: HppData; pr
                 key={s}
                 type="button"
                 onClick={() => setUnitPrice(String(Math.round(current * (1 + s) * 100) / 100))}
-                className="cursor-pointer rounded-full border border-brown/20 px-3 py-1 text-xs text-ink/70 transition hover:bg-cream-soft"
+                className={pillClass(false, "sm")}
               >
                 {s > 0 ? "+" : "−"}
                 {Math.round(Math.abs(s) * 100)}%
