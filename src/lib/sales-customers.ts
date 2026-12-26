@@ -3,11 +3,11 @@
 // same shop.
 
 import { prisma } from "@/lib/prisma";
+import { cleanCustomerName, customerKey } from "@/lib/customer-key";
+
+export { cleanCustomerName, customerKey };
 
 type Db = Pick<typeof prisma, "salesCustomer">;
-
-export const cleanCustomerName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 100);
-export const customerKey = (name: string) => cleanCustomerName(name).toLowerCase();
 
 // The customer id for a typed name, adding the shop to the list when new.
 // Empty names stay unlinked.

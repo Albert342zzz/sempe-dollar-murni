@@ -19,7 +19,7 @@ export default function YearlySalesCard({ years, thisYear }: { years: YearTotal[
   const partial = data.filter((d) => d.partial).map((d) => d.year);
 
   return (
-    <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+    <div className="mt-6 admin-card p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink">Penjualan per Tahun</h2>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FiEdit3 } from "react-icons/fi";
+import { FiChevronRight, FiEdit3 } from "react-icons/fi";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/flavors";
 import { monthLabel } from "@/lib/months";
@@ -7,6 +7,8 @@ import ReportUploader from "@/components/Admin/ReportUploader";
 import { DeleteReportButton } from "@/components/Admin/ReportControls";
 import ReportRow from "@/components/Admin/ReportRow";
 import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import LinkSpinner from "@/components/LinkSpinner";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +26,11 @@ export default async function ReportsPage() {
   });
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Laporan Penjualan</h1>
-        <p className="text-sm text-ink/60">
-          Unggah rincian penjualan per bulan atau catat harian langsung di web —
-          sistem menghitung lalu membuat ringkasan & grafik.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Laporan Penjualan"
+      description={<>Unggah rincian penjualan per bulan atau catat harian langsung di web — sistem menghitung lalu membuat ringkasan & grafik.</>}
+      short="Ringkasan penjualan tiap bulan."
+    >
       <div className="flex flex-wrap gap-2">
         <ReportUploader />
         <Link
@@ -43,15 +41,35 @@ export default async function ReportsPage() {
         </Link>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-6 md:mt-8">
         <h2 className="mb-3 text-lg font-semibold text-ink">Riwayat Laporan</h2>
 
         {reports.length === 0 ? (
-          <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+          <div className="admin-card p-10 text-center text-sm text-ink/50">
             Belum ada laporan. Unggah rincian penjualan pertama kamu di atas.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
+          <>
+          <ul className="admin-card divide-y divide-brown/10 md:hidden">
+            {reports.map((r) => (
+              <li key={r.id} className="flex items-center">
+                <Link href={`/admin/reports/${r.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-cream-soft">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-ink">{monthLabel(r.periodMonth, r.periodYear)}</span>
+                    <span className="block text-sm text-ink/60">{r.totalQty.toLocaleString("id-ID")} pcs</span>
+                  </span>
+                  <span className="text-base font-semibold tabular-nums text-ink">{formatRupiah(r.totalAmount)}</span>
+                  <span className="text-xl text-ink/40">
+                    <LinkSpinner>
+                      <FiChevronRight aria-hidden />
+                    </LinkSpinner>
+                  </span>
+                </Link>
+                <DeleteReportButton id={r.id} filename={monthLabel(r.periodMonth, r.periodYear)} />
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto admin-card md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
                 <tr>
@@ -95,8 +113,9 @@ export default async function ReportsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
-    </div>
+    </AdminPage>
   );
 }

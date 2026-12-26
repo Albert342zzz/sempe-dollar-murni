@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { packOf, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import ProductionLog, { type ProductionRow, type RecipeOption } from "@/components/Admin/ProductionLog";
 import type { StockMaterial } from "@/lib/production";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import MonthNav from "@/components/Admin/MonthNav";
 
 export const dynamic = "force-dynamic";
 
@@ -65,14 +67,13 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
   }));
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Catat Produksi</h1>
-        <p className="text-sm text-ink/60">
-          Catat berapa kali resep diproduksi. Bahan baku otomatis dipotong dari stok sesuai resep.
-        </p>
-      </div>
+    <AdminPage
+      title="Catat Produksi"
+      description={<>Catat berapa kali resep diproduksi. Bahan baku otomatis dipotong dari stok sesuai resep.</>}
+      short="Bahan otomatis dipotong dari stok."
+      nav={<MonthNav basePath="/admin/production-log" ym={{ year: y, month: m }} allowFuture={false} />}
+    >
       <ProductionLog key={month} month={month} today={today} recipes={options} materials={stock} runs={rows} />
-    </div>
+    </AdminPage>
   );
 }

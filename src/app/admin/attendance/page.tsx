@@ -3,6 +3,8 @@ import { todayWib } from "@/lib/materials";
 import { maxEntryDate } from "@/lib/sales-month";
 import { isIsoDate, type AttendanceStatus, type Tally } from "@/lib/attendance";
 import AttendanceBoard from "@/components/Admin/AttendanceBoard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import DayNav from "@/components/Admin/ui/DayNav";
 
 export const dynamic = "force-dynamic";
 
@@ -44,11 +46,12 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Absensi Karyawan</h1>
-        <p className="text-sm text-ink/60">Isi tiap hari: Masuk atau Ijin. Jumlah hari masuk dipakai untuk menghitung THR.</p>
-      </div>
+    <AdminPage
+      title="Absensi Karyawan"
+      description={<>Isi tiap hari: Masuk atau Ijin. Jumlah hari masuk dipakai untuk menghitung THR.</>}
+      short="Tandai siapa yang masuk hari ini."
+      nav={<div className="md:hidden"><DayNav date={date} today={today} maxDate={max} /></div>}
+    >
       <AttendanceBoard
         key={date}
         date={date}
@@ -64,6 +67,6 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         before={before}
         leaves={leaves.map((l) => ({ employeeId: l.employeeId, date: iso(l.date), note: l.note }))}
       />
-    </div>
+    </AdminPage>
   );
 }

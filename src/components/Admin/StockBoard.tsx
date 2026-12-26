@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
+import { FiChevronDown, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import type { StockMoveType, StockRow } from "@/lib/product-stock";
 import { deleteStockMovement, saveStockEntry } from "@/app/admin/stock/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 
@@ -59,6 +59,8 @@ export default function StockBoard({
   const router = useRouter();
   const [entry, setEntry] = useState<StockMoveType | null>(null);
   const [pending, start] = useTransition();
+  const [removingId, setRemovingId] = useState<number | null>(null);
+  const removing = pending ? removingId : null;
 
   const tracked = lines.filter((l) => l.row);
   const untracked = lines.length - tracked.length;
@@ -71,6 +73,7 @@ export default function StockBoard({
 
   function remove(h: StockHistory) {
     if (!window.confirm(`Hapus ${TYPE[h.type].verb} ${h.name} (${num(h.qty)})?`)) return;
+    setRemovingId(h.id);
     start(async () => {
       try {
         const res = await deleteStockMovement(h.id);
@@ -84,7 +87,7 @@ export default function StockBoard({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGrid className="md:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Stok akhir bulan" value={`${num(totalQty)} pcs`} sub={`${tracked.length} produk dicatat`} />
         <StatCard label="Nilai (harga jual)" value={rp(sellValue)} />
         <StatCard label="Nilai (HPP)" value={rp(hppValue)} sub={noHpp ? `${noHpp} produk belum ada HPP` : "harga bahan rata-rata"} />
@@ -94,9 +97,9 @@ export default function StockBoard({
           sub={negative.length ? "terjual lebih banyak dari stok, cek opname" : "aman"}
           tone={negative.length ? "down" : undefined}
         />
-      </div>
+      </StatGrid>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 md:flex md:flex-wrap">
         {ORDER.map((t) => (
           <button key={t} type="button" onClick={() => setEntry(t)} className={buttonClass({ variant: entry === t ? "primary" : "secondary" })}>
             <FiPlus /> {TYPE[t].label}
@@ -123,11 +126,45 @@ export default function StockBoard({
       )}
 
       {tracked.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-8 text-center text-sm text-ink/60">
+        <div className="admin-card p-8 text-center text-sm text-ink/60">
           Belum ada stok yang dicatat. Mulai dengan <b>Stok opname</b>: hitung semua barang jadi di gudang.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
+        <>
+        {/* Phones: product and what is left; tap for how it got there */}
+        <div className="admin-card divide-y divide-brown/10 md:hidden">
+          {tracked.map((l) =>
+            l.row && (
+              <details key={l.key} className="group">
+                <summary className="flex min-h-16 list-none items-center gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-ink">{l.name}</span>
+                    <span className="block text-sm text-ink/60">{l.row.lastOpname ? `dihitung ${shortDate(l.row.lastOpname)}` : "belum pernah dihitung"}</span>
+                  </span>
+                  <span className={`text-lg font-semibold tabular-nums ${l.row.closing < 0 ? "text-red-600" : "text-ink"}`}>{num(l.row.closing)}</span>
+                  <FiChevronDown className="shrink-0 text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
+                </summary>
+                <dl className="space-y-1 border-t border-brown/10 bg-cream/40 px-4 py-3 text-base">
+                  {[
+                    ["Stok awal", num(l.row.opening)],
+                    ["Barang masuk", `+${num(l.row.masuk)}`],
+                    ["Terjual", `−${num(l.row.sold)}`],
+                    ["Rusak", `−${num(l.row.rusak)}`],
+                    ...(l.row.adjust ? [["Koreksi opname", `${l.row.adjust > 0 ? "+" : "−"}${num(Math.abs(l.row.adjust))}`]] : []),
+                    ["Nilai HPP", l.hpp === null ? "-" : rp(closing(l) * l.hpp)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-3">
+                      <dt className="text-ink/60">{label}</dt>
+                      <dd className="font-medium tabular-nums text-ink">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            ),
+          )}
+          {untracked > 0 && <p className="px-4 py-3 text-sm text-ink/60">{untracked} produk lain belum dicatat.</p>}
+        </div>
+        <div className="hidden overflow-x-auto admin-card md:block">
           <table className="w-full min-w-max text-sm">
             <thead>
               <tr className="text-left text-xs text-ink/60">
@@ -175,10 +212,11 @@ export default function StockBoard({
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {history.length > 0 && (
-        <section className="rounded-2xl border border-brown/15 bg-cream p-4">
+        <section className="admin-card p-4">
           <h2 className="mb-2 font-semibold text-ink">Catatan bulan ini</h2>
           <ul className="divide-y divide-brown/10 text-sm">
             {history.map((h) => (
@@ -197,9 +235,9 @@ export default function StockBoard({
                   disabled={pending}
                   onClick={() => remove(h)}
                   aria-label={`Hapus catatan ${h.name}`}
-                  className="rounded-lg p-2 text-ink/50 transition hover:bg-cream-soft hover:text-red-600"
+                  className="rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-red-600"
                 >
-                  <FiTrash2 />
+                  {removing === h.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
                 </button>
               </li>
             ))}
@@ -273,7 +311,41 @@ function EntryForm({
           <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Opsional" className={inputClass} />
         </label>
       </div>
-      <div className="overflow-x-auto">
+      {/* Phones: open a flavor, then one row per size */}
+      <div className="admin-card divide-y divide-brown/10 md:hidden">
+        {flavors.map((f) => {
+          const count = sizes.filter((s) => values[`${f.id}|${s.id}`]).length;
+          return (
+            <details key={f.id} className="group">
+              <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-2">
+                <span className="flex-1 text-base font-semibold text-ink">{f.name}</span>
+                {count > 0 && <span className="text-sm font-medium text-olive">{count} diisi</span>}
+                <FiChevronDown className="text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="space-y-2 border-t border-brown/10 px-4 py-3">
+                {sizes.map((s) => {
+                  const k = `${f.id}|${s.id}`;
+                  const now = byKey.get(k)?.row?.closing;
+                  return (
+                    <label key={s.id} className="flex items-center justify-between gap-3">
+                      <span className="text-base text-ink">{s.label}</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={values[k] ?? ""}
+                        onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value.replace(/\D/g, "").slice(0, 7) }))}
+                        placeholder={type === "OPNAME" && now != null ? `${num(now)}` : "0"}
+                        className={`${inputClass} max-w-32 text-right tabular-nums`}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-max text-sm">
           <thead>
             <tr className="text-left text-xs text-ink/60">

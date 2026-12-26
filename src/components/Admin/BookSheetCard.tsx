@@ -4,13 +4,14 @@ import { useState, useTransition } from "react";
 import { FiAlertTriangle, FiCheck, FiCopy, FiExternalLink, FiUploadCloud } from "react-icons/fi";
 import { SiGooglesheets } from "react-icons/si";
 import { linkBookSheet, pushBookSheet, unlinkBookSheet, type BookSheetState } from "@/app/admin/sheets/actions";
+import { linkSpreadsheet, pushToSheet, unlinkSpreadsheet } from "@/app/admin/sales/actions";
 import type { BookKind } from "@/lib/book-sheets-sync";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 
 type Props = {
-  kind: BookKind;
+  kind: BookKind | "PENJUALAN";
   title: string; // "Keuangan 2027"
   description: string;
   tabs: string[];
@@ -20,9 +21,28 @@ type Props = {
   demo: boolean;
 };
 
+// The sales book is kept by the sales actions, the other two by the sheets ones.
+const actionsOf = (kind: Props["kind"], year: number) =>
+  kind === "PENJUALAN"
+    ? {
+        link: async (url: string): Promise<BookSheetState> => {
+          const linked = await linkSpreadsheet(year, url);
+          if (!linked.ok) return linked;
+          const pushed = await pushToSheet(year); // fill it straight away
+          return pushed.ok ? { ok: true, message: `${linked.message} Sudah diisi.` } : pushed;
+        },
+        push: (): Promise<BookSheetState> => pushToSheet(year),
+        unlink: (): Promise<BookSheetState> => unlinkSpreadsheet(year),
+      }
+    : {
+        link: (url: string) => linkBookSheet(kind, year, url),
+        push: () => pushBookSheet(kind, year),
+        unlink: () => unlinkBookSheet(kind, year),
+      };
 
 export default function BookSheetCard({ kind, title, description, tabs, year, serviceEmail, sheet, demo }: Props) {
   const [pending, startTransition] = useTransition();
+  const actions = actionsOf(kind, year);
   const [busy, setBusy] = useState<"link" | "push" | "unlink" | null>(null);
   const [link, setLink] = useState("");
   const [result, setResult] = useState<BookSheetState | null>(null);
@@ -65,7 +85,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
 
   if (!sheet) {
     return (
-      <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+      <section className="admin-card p-4 sm:p-5">
         <h2 className="flex items-center gap-2 font-semibold text-ink">
           <SiGooglesheets className="shrink-0 text-[#0f9d58]" /> {title}
           <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs font-normal text-ink/50">belum terhubung</span>
@@ -82,7 +102,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
                 Klik <b>Bagikan</b>, lalu tambahkan email ini sebagai <b>Editor</b>:
                 <span className="mt-1 flex min-w-0 items-center gap-2">
                   <code className="min-w-0 truncate rounded bg-cream-soft px-2 py-1 text-xs text-ink">{serviceEmail}</code>
-                  <button type="button" onClick={copyEmail} className="shrink-0 rounded-lg p-1.5 text-ink/60 hover:bg-cream-soft hover:text-ink" aria-label="Salin email">
+                  <button type="button" onClick={copyEmail} className="shrink-0 rounded-lg p-1.5 tap text-ink/60 hover:bg-cream-soft hover:text-ink" aria-label="Salin email">
                     {copied ? <FiCheck /> : <FiCopy />}
                   </button>
                 </span>
@@ -93,7 +113,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
               className="mt-3 flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                run("link", () => linkBookSheet(kind, year, link));
+                run("link", () => actions.link(link));
               }}
             >
               <input
@@ -120,7 +140,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
     : null;
 
   return (
-    <section className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+    <section className="admin-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 font-semibold text-ink">
@@ -138,7 +158,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
                   type="button"
                   disabled={pending}
                   onClick={() => {
-                    if (confirm(`Lepas Google Sheets ${title} dari web? File di Drive tidak dihapus.`)) run("unlink", () => unlinkBookSheet(kind, year));
+                    if (confirm(`Lepas Google Sheets ${title} dari web? File di Drive tidak dihapus.`)) run("unlink", () => actions.unlink());
                   }}
                   className="underline-offset-2 hover:text-ink hover:underline"
                 >
@@ -150,7 +170,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
         </div>
         <button
           type="button"
-          onClick={() => run("push", () => pushBookSheet(kind, year))}
+          onClick={() => run("push", () => actions.push())}
           disabled={pending}
           className={buttonClass({ variant: "secondary" })}
         >

@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/Button";
 import { todayWib } from "@/lib/materials";
 import { missingRequired, setupYear } from "@/lib/book-setup";
 import { loadSetupSteps } from "@/lib/book-setup-data";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,14 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const left = missingRequired(steps).length;
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6 md:p-8">
-      <h1 className="text-2xl font-semibold text-ink">Persiapan Buku {year}</h1>
-      <p className="mt-1 text-ink/70">
-        Isi semuanya sebelum mencatat transaksi pertama {year}. Kalau ada yang terlewat, laba Januari dan saldo kas
-        akan salah.
-      </p>
-
+    <AdminPage
+      className="mx-auto max-w-3xl"
+      title={<>Persiapan Buku {year}</>}
+      description={<span className="text-base">Isi semuanya sebelum mencatat transaksi pertama {year}. Kalau ada yang terlewat, laba Januari dan saldo kas akan salah.</span>}
+      short={`Yang perlu diisi sebelum buku ${year} dimulai.`}
+    >
       <p
-        className={`mt-4 rounded-2xl px-4 py-3 text-base font-medium ${
+        className={`rounded-2xl px-4 py-3 text-base font-medium ${
           left ? "bg-amber-50 text-amber-900" : "bg-olive/10 text-olive"
         }`}
       >
@@ -37,7 +37,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       <ol className="mt-5 space-y-3">
         {steps.map((s, i) => (
-          <li key={s.key} className="rounded-2xl border border-brown/15 bg-cream p-4 sm:flex sm:items-center sm:gap-4">
+          <li key={s.key} className="admin-card p-4 sm:flex sm:items-center sm:gap-4">
             <div className="flex min-w-0 flex-1 gap-3">
               {s.done ? (
                 <FiCheckCircle className="mt-0.5 shrink-0 text-2xl text-olive" aria-label="Selesai" />
@@ -61,6 +61,6 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           </li>
         ))}
       </ol>
-    </div>
+    </AdminPage>
   );
 }

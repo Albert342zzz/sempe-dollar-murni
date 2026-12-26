@@ -37,6 +37,13 @@ export function setupYear(todayIso: string): number {
   return todayIso.slice(5, 7) === "12" ? year + 1 : year;
 }
 
+// The latest book year that can be opened for opening balances and Sheets: next
+// year too once it is being prepared (December), or always when future dates
+// are allowed (demo).
+export function latestBookYear(todayIso: string, allowFuture: boolean): number {
+  return Math.max(setupYear(todayIso), Number(todayIso.slice(0, 4)) + (allowFuture ? 1 : 0));
+}
+
 // The reminder runs from 1 December until the end of January of that year.
 export function setupReminderActive(todayIso: string): boolean {
   const month = todayIso.slice(5, 7);
@@ -123,7 +130,7 @@ export function setupSteps(year: number, c: SetupCounts): SetupStep[] {
       detail: linked.length
         ? `Terhubung: ${linked.join(", ")}.${linked.length < 3 ? " Hubungkan sisanya." : ""}`
         : "Buat file kosong untuk Penjualan, Keuangan, dan HPP, lalu hubungkan.",
-      href: "/admin/sheets",
+      href: `/admin/sheets?y=${year}`,
     });
   }
   return steps;

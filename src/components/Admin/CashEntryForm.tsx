@@ -24,7 +24,7 @@ import { AccountSelect, useAccounts } from "./AccountPicker";
 export type StockMaterial = { id: number; name: string; unit: string };
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
-const labelClass = "mb-1 block text-xs font-medium text-ink/70";
+const labelClass = "mb-1 block text-xs font-medium text-ink/70 max-md:text-base";
 
 // Add a cash book entry (inline, stays open for the next one) or edit one.
 export default function CashEntryForm({
@@ -63,6 +63,8 @@ export default function CashEntryForm({
   const [amountTyped, setAmountTyped] = useState(!!entry);
   const [note, setNote] = useState(entry?.note ?? "");
   const [toStock, setToStock] = useState(true);
+  // Phones: the optional fields stay folded until asked for (or needed).
+  const [more, setMore] = useState(!!entry && (entry.qty !== null || !!entry.note));
   const [accountId, setAccountId] = useState<number | null>(entry?.accountId ?? null);
   const manyAccounts = useAccounts().length > 1;
 
@@ -74,6 +76,9 @@ export default function CashEntryForm({
       ? materials.find((m) => nameKey(m.name) === nameKey(name))
       : undefined;
   const stockMode = !!material && toStock;
+
+  const detail = more || !!material;
+  const optional = detail ? "" : "max-md:hidden";
 
   const q = num(qty);
   const p = num(unitPrice);
@@ -170,14 +175,15 @@ export default function CashEntryForm({
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kategori">
+      <p className="text-base font-medium text-ink/70 md:hidden">Untuk apa?</p>
+      <div className="gap-1.5 max-md:grid max-md:grid-cols-2 max-md:gap-2 md:flex md:flex-wrap" role="group" aria-label="Kategori">
         {active.map((c) => (
           <button
             key={c.id}
             type="button"
             onClick={() => setCategoryId(c.id)}
             aria-pressed={categoryId === c.id}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition ${
+            className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition max-md:min-h-12 max-md:rounded-2xl max-md:border-2 max-md:text-base max-md:leading-tight max-md:font-medium ${
               categoryId === c.id
                 ? "border-terracotta bg-terracotta text-white"
                 : "border-brown/20 text-ink/70 hover:bg-cream-soft"
@@ -190,7 +196,7 @@ export default function CashEntryForm({
       {category?.hint && <p className="-mt-1 text-xs text-ink/50">Contoh: {category.hint}</p>}
 
       <fieldset disabled={pending} className="grid grid-cols-2 gap-3 sm:grid-cols-12">
-        <label className="col-span-2 sm:col-span-3">
+        <label className="col-span-2 max-md:order-3 sm:col-span-3">
           <span className={labelClass}>Tanggal</span>
           <DatePicker
             label="Tanggal"
@@ -201,7 +207,7 @@ export default function CashEntryForm({
             maxYear={maxDate ? +maxDate.slice(0, 4) : +defaultDate.slice(0, 4) + 1}
           />
         </label>
-        <label className="col-span-2 sm:col-span-5">
+        <label className="col-span-2 max-md:order-1 sm:col-span-5">
           <span className={labelClass}>Nama barang / keperluan</span>
           <input
             ref={nameRef}
@@ -219,7 +225,7 @@ export default function CashEntryForm({
             ))}
           </datalist>
         </label>
-        <label className="sm:col-span-2">
+        <label className={`max-md:order-6 sm:col-span-2 ${optional}`}>
           <span className={labelClass}>Jumlah{material ? ` (${material.unit})` : ""}</span>
           <input
             type="number"
@@ -231,7 +237,7 @@ export default function CashEntryForm({
             className={inputClass}
           />
         </label>
-        <label className="sm:col-span-2">
+        <label className={`max-md:order-6 sm:col-span-2 ${optional}`}>
           <span className={labelClass}>Harga satuan</span>
           <input
             type="number"
@@ -243,10 +249,11 @@ export default function CashEntryForm({
             className={inputClass}
           />
         </label>
-        <label className="col-span-2 sm:col-span-4">
+        <label className="col-span-2 max-md:order-2 sm:col-span-4">
           <span className={labelClass}>Total (Rp)</span>
           <input
             type="number"
+            inputMode="numeric"
             min="1"
             step="1"
             required={auto === null}
@@ -255,7 +262,7 @@ export default function CashEntryForm({
               setAmount(e.target.value);
               setAmountTyped(e.target.value !== "");
             }}
-            className={inputClass}
+            className={`${inputClass} max-md:min-h-14 max-md:text-2xl max-md:font-semibold`}
           />
           <span className="mt-1 block text-xs text-ink/50">
             {auto !== null && !amountTyped
@@ -265,8 +272,17 @@ export default function CashEntryForm({
                 : "Total yang dibayar"}
           </span>
         </label>
-        {manyAccounts && <AccountSelect label="Dibayar dari" value={accountId} onChange={setAccountId} className="col-span-2 sm:col-span-3" />}
-        <label className={`col-span-2 ${manyAccounts ? "sm:col-span-5" : "sm:col-span-8"}`}>
+        {manyAccounts && <AccountSelect label="Dibayar dari" value={accountId} onChange={setAccountId} className="col-span-2 max-md:order-4 sm:col-span-3" />}
+        {!detail && (
+          <button
+            type="button"
+            onClick={() => setMore(true)}
+            className="col-span-2 flex min-h-11 items-center gap-2 text-left text-base font-semibold text-terracotta max-md:order-5 md:hidden"
+          >
+            <FiPlus /> Isi jumlah, harga satuan, atau catatan
+          </button>
+        )}
+        <label className={`col-span-2 max-md:order-7 ${optional} ${manyAccounts ? "sm:col-span-5" : "sm:col-span-8"}`}>
           <span className={labelClass}>Catatan</span>
           <input
             maxLength={200}
@@ -293,13 +309,21 @@ export default function CashEntryForm({
         </label>
       )}
 
-      {error && <p className="text-sm text-terracotta">{error}</p>}
-      {saved && !error && <p className="text-sm text-olive">{saved}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-terracotta">
+          {error}
+        </p>
+      )}
+      {saved && !error && (
+        <p role="status" className="flex items-center gap-2 text-sm text-olive max-md:rounded-xl max-md:bg-olive/10 max-md:p-3 max-md:text-base">
+          <FiCheck className="shrink-0" /> {saved}
+        </p>
+      )}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex justify-end gap-2">
         {onCancel && (
           <button type="button" onClick={onCancel} disabled={pending} className={buttonClass({ variant: "secondary" })}>
-            Batal
+            {saved ? "Selesai" : "Batal"}
           </button>
         )}
         <button type="submit" disabled={pending} className={buttonClass()}>

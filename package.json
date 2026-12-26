@@ -17,7 +17,9 @@
     "db:seed-demo": "tsx prisma/seed-demo.ts",
     "db:studio": "prisma studio",
     "assistant": "tsx scripts/ask-assistant.mts",
-    "archive:import": "tsx scripts/import-archive.mts"
+    "archive:import": "tsx scripts/import-archive.mts",
+    "opening:import": "tsx scripts/import-opening.mts",
+    "backup:restore": "tsx scripts/restore-backup.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -27,7 +29,7 @@
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "jose": "^6.2.3",
-    "next": "16.3.8",
+    "next": "16.4.6",
     "pg": "^8.22.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -46,7 +48,7 @@
     "@types/react-dom": "^19",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
+    "eslint-config-next": "16.4.6",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",

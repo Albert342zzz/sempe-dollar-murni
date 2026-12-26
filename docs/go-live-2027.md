@@ -7,8 +7,11 @@ check it worked.
 ## 1. Release branch (code)
 
 - [ ] Branch `release/2027` from `demo`
-- [ ] Set `ALLOW_FUTURE_ENTRY = false` in `src/lib/sales-month.ts` (on the release
-      branch only; `demo` keeps `true` for testing future dates)
+- [ ] `vercel.json` on the release branch says `"regions": ["sin1"]` (Singapore,
+      next to the production database; the demo's is in Tokyo, `hnd1`) and has
+      no `crons`: the nightly demo reset has no place there (it also refuses
+      to run without the demo marker). This file is the only difference in
+      code: future dates follow `DEMO_MODE`
 - [ ] Checks pass: `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, `pnpm build`
 - [ ] Code review of `main...release/2027`
 - [ ] Pull request `release/2027` → `main` (don't merge yet)
@@ -20,6 +23,9 @@ Several pending migrations change the sales tables, which already hold the
 
 - [ ] Supabase dashboard (production project) → Database → Backups: confirm a
       recent backup exists, or take a manual one
+- [ ] After go-live: **Akun → Unduh cadangan** (or Keuangan → Google Sheets)
+      saves every table as one file; do it monthly. Prove it can be restored
+      with `pnpm backup:restore --file … --check` (see `scripts/restore-backup.mts`)
 - [ ] Note the time of the backup here: ____________
 
 ## 3. Migrate the production database
@@ -30,11 +36,16 @@ pnpm db:deploy:prod                                                      # appli
 node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
 ```
 
-Pending since the last release (14):
+Pending since the last release (15):
 `sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
 `production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
-`archive_months_rls`, `reminder_skips_rls`.
+`archive_months_rls`, `reminder_skips_rls`, `season_plan`.
+
+Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
+`main` with 4,800 made-up sales rows, then these 15 migrations. They took a few
+seconds, changed no existing row, and the result matches `schema.prisma`. The
+opening import and the archive import ran on it too.
 
 - [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
       and re-run
@@ -46,16 +57,18 @@ Pending since the last release (14):
 | `DATABASE_URL`, `DIRECT_URL` | ✅ | production Supabase |
 | `AUTH_SECRET` | ✅ | keep the existing value (changing it logs everyone out) |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Google login |
-| `NEXT_PUBLIC_SITE_URL` | ✅ | the real domain |
+| `NEXT_PUBLIC_SITE_URL` | ✅ | the real address. `sempedollarmurni.com` (the fallback in code, and the contact email's domain) wasn't registered on 26 December 2026: register it, or use the `vercel.app` address here and another email in `src/lib/contact.ts` |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | ✅ | Google Sheets books |
 | `GEMINI_API_KEY` | optional | only if `AI_PROVIDER` is not set |
 | `ANTHROPIC_API_KEY` | for AI | production key (Sensitive), with a spend limit in the Claude Console |
 | `AI_PROVIDER=anthropic` | for AI | chat, recommender, narratives on Claude Haiku |
 | `ASSISTANT_PROVIDER=anthropic` | for AI | admin assistant; leave unset to hide it |
-| `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production |
+| `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production (`DEMO_MODE` would also allow future dates) |
 
 - [ ] Variables set, then merge the pull request → Vercel deploys `main`
 - [ ] The site opens, admin login works, no errors in Vercel → Logs
+- [ ] `curl -sI https://<domain>/admin | grep -i x-vercel-id` names `sin1`
+      (Singapore, next to the production database)
 
 ## 5. Opening data for 1 January 2027
 
@@ -76,6 +89,16 @@ in December and January until the required steps are done.
       linked on Keuangan → Google Sheets
 - [ ] **Archive:** import of the old workbooks' monthly history
       (`pnpm archive:import … --write` with `.env.prod`, see `scripts/import-archive.mts`)
+
+Most of this can be imported from one JSON file instead of typed (format:
+`docs/examples/opening.json`; the real file stays in the git-ignored
+`/private`). It is safe to run again, and keeps values already in the web:
+
+```bash
+pnpm opening:import --file private/opening-2027.json --check                                   # checks the file only
+node scripts/with-env.mjs .env.prod "pnpm opening:import --file private/opening-2027.json"     # rehearsal, saves nothing
+node scripts/with-env.mjs .env.prod "pnpm opening:import --file private/opening-2027.json --write"
+```
 
 Without the stock counts and opening balances, January's profit and the cash
 balances are wrong, so these come before the first real entry.

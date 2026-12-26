@@ -1,12 +1,13 @@
-import Link from "next/link";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiChevronDown } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { MONTH_NAMES } from "@/lib/months";
 import { maxEntryDate } from "@/lib/sales-month";
 import { todayWib } from "@/lib/materials";
 import { loadProfitYear } from "@/lib/profit-data";
 import type { MonthResult } from "@/lib/profit";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
+import StepNav from "@/components/Admin/ui/StepNav";
 
 export const dynamic = "force-dynamic";
 
@@ -44,49 +45,57 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   const rows = allRows.filter((row) => !row.hideZero || results.some((r) => row.pick(r) !== 0));
 
   const cell = (n: number) => (n === 0 ? "-" : `${n < 0 ? "−" : ""}${formatRupiah(Math.abs(n)).replace("Rp", "").trim()}`);
-  const yearLink = "rounded-lg p-2 text-ink/60 transition hover:bg-cream hover:text-ink";
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Laba Rugi</h1>
-          <p className="text-sm text-ink/60">
-            Laba usaha = penjualan − biaya usaha + perubahan nilai stok. Sisa = laba usaha + pemasukan lain − pengeluaran lain − rumah tangga.
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          <Link href={`/admin/profit?y=${year - 1}`} aria-label="Tahun sebelumnya" className={yearLink}>
-            <FiChevronLeft />
-          </Link>
-          <span className="min-w-20 text-center font-medium text-ink">{year}</span>
-          {!limit || year < thisYear ? (
-            <Link href={`/admin/profit?y=${year + 1}`} aria-label="Tahun berikutnya" className={yearLink}>
-              <FiChevronRight />
-            </Link>
-          ) : (
-            <span className="p-2 text-ink/20" aria-hidden>
-              <FiChevronRight />
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <AdminPage
+      title="Laba Rugi"
+      description={<>Laba usaha = penjualan − biaya usaha + perubahan nilai stok. Sisa = laba usaha + pemasukan lain − pengeluaran lain − rumah tangga.</>}
+      short="Untung usaha per bulan."
+      nav={<StepNav unit="Tahun" label={String(year)} prev={`/admin/profit?y=${year - 1}`} next={!limit || year < thisYear ? `/admin/profit?y=${year + 1}` : null} />}
+    >
+      <StatGrid className="mb-6 md:grid-cols-2 lg:grid-cols-4">
         <StatCard label={`Penjualan ${year}`} value={formatRupiah(sales)} />
         <StatCard label="Laba usaha" value={formatRupiah(operating)} sub={sales ? `${Math.round((operating / sales) * 100)}% dari penjualan` : undefined} tone={operating < 0 ? "down" : "up"} />
         <StatCard label="Rumah tangga" value={formatRupiah(total((r) => r.householdTotal))} />
         <StatCard label="Sisa" value={formatRupiah(net)} tone={net < 0 ? "down" : "up"} />
-      </div>
+      </StatGrid>
 
       {results.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-8 text-center text-sm text-ink/60">Belum ada bulan yang berjalan di {year}.</div>
+        <div className="admin-card p-8 text-center text-sm text-ink/60">Belum ada bulan yang berjalan di {year}.</div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-brown/15 bg-cream">
+        <>
+        <div className="space-y-3 md:hidden">
+          {results.toReversed().map((r, i) => (
+            <details key={r.month} open={i === 0} className="group admin-card">
+              <summary className="flex min-h-16 list-none items-center gap-3 px-4 py-3">
+                <span className="flex-1 text-base font-semibold text-ink">{MONTH_NAMES[r.month - 1]}</span>
+                <span className="text-right">
+                  <span className="block text-sm text-ink/60">Sisa</span>
+                  <span className={`block text-base font-semibold tabular-nums ${r.net < 0 ? "text-red-600" : "text-ink"}`}>{formatRupiah(r.net)}</span>
+                </span>
+                <FiChevronDown className="shrink-0 text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
+              </summary>
+              <dl className="border-t border-brown/10 px-4 py-2 text-base">
+                {rows
+                  .filter((row) => row.tone !== "sub" || row.pick(r) !== 0)
+                  .map((row) => (
+                    <div
+                      key={row.label}
+                      className={`flex justify-between gap-3 py-1.5 ${row.tone === "sub" ? "pl-4 text-ink/70" : "font-semibold text-ink"} ${row.tone === "total" ? "my-1 border-y border-brown/10" : ""}`}
+                    >
+                      <dt>{row.label}</dt>
+                      <dd className={`tabular-nums ${row.tone === "total" && row.pick(r) < 0 ? "text-red-600" : ""}`}>{cell(row.pick(r))}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </details>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto admin-card md:block">
           <table className="w-max min-w-full text-sm">
             <thead>
               <tr className="text-xs text-ink/60">
-                <th className="sticky left-0 z-10 bg-cream px-4 py-2.5 text-left font-medium">Rp</th>
+                <th className="sticky left-0 z-10 bg-cream max-md:bg-white px-4 py-2.5 text-left font-medium">Rp</th>
                 {results.map((r) => (
                   <th key={r.month} className="px-3 py-2.5 text-right font-medium">
                     {MONTH_NAMES[r.month - 1].slice(0, 3)}
@@ -126,6 +135,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <div className="mt-4 space-y-1 text-xs text-ink/60">
@@ -142,6 +152,6 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         )}
         <p>&quot;Penyesuaian saldo&quot; dan transfer di Kas &amp; Bank tidak masuk laba rugi.</p>
       </div>
-    </div>
+    </AdminPage>
   );
 }

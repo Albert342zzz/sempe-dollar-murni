@@ -6,6 +6,8 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
+import { convertQty } from "@/lib/hpp";
+import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { buildDemoData } from "./data";
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -25,6 +27,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.packagingItem.deleteMany();
   await db.materialMovement.deleteMany();
   await db.production.deleteMany();
+  await db.seasonPlan.deleteMany();
   await db.material.deleteMany();
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
@@ -199,6 +202,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   await seedCashBook(db, now);
   await seedFinance(db, now, shops);
   await seedArchive(db, now, data.salesReports);
+  await seedSeason(db, now, data);
 
   await db.siteEvent.createMany({ data: data.events });
   await db.faq.createMany({ data: data.faqs.map((f, i) => ({ ...f, sortOrder: i })) });
@@ -210,6 +214,55 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     materials: data.materials.length,
     events: data.events.length,
   };
+}
+
+// A Lebaran target partly reached, and the last weeks of production behind it.
+// The runs don't take from the material stock: the demo's stock levels are
+// chosen to show every status. Made-up numbers.
+export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<typeof buildDemoData>) {
+  const today = now.toISOString().slice(0, 10);
+  const year = seasonYear(today);
+  if (year === null) return;
+  const lebaran = LEBARAN[year];
+  const start = defaultStart(lebaran);
+  const picked = flavors.slice(0, 5);
+  await db.seasonPlan.create({
+    data: {
+      year,
+      lebaran: asDate(lebaran),
+      start: asDate(start),
+      targets: picked.map((f, i) => ({ flavorId: f.id, target: [120, 60, 50, 40, 30][i], before: today > start ? [35, 20, 12, 10, 4][i] : 0 })),
+    },
+  });
+
+  // Price per unit of the latest purchase.
+  const price = new Map(
+    data.materials.map((m) => {
+      const buy = m.movements.findLast((mv) => mv.totalPrice && mv.qty > 0);
+      return [m.name, buy ? buy.totalPrice! / buy.qty : 0];
+    }),
+  );
+  const unit = new Map(data.materials.map((m) => [m.name, m.unit]));
+  const runs = [];
+  for (let back = 27; back >= 1; back--) {
+    const date = new Date(asDate(today).getTime() - back * 86_400_000);
+    if (date.getUTCDay() === 0) continue; // closed on Sundays
+    const f = picked[[0, 1, 0, 2, 0, 3, 4][back % 7]];
+    const recipe = data.recipes.find((r) => r.flavorId === f.id);
+    if (!recipe) continue;
+    const batches = 1 + (back % 3);
+    const cost = recipe.items.reduce((s, it) => s + (convertQty(it.qty, it.unit, unit.get(it.material) ?? it.unit) ?? 0) * (price.get(it.material) ?? 0), 0);
+    runs.push({
+      date,
+      flavorId: f.id,
+      flavorName: f.name,
+      batches,
+      outputKg: Math.round(recipe.yieldKg * batches * (0.97 + (back % 4) / 100) * 100) / 100,
+      materialCost: Math.round(cost * batches),
+      otherCost: recipe.otherCost * batches,
+    });
+  }
+  await db.production.createMany({ data: runs });
 }
 
 // Archive ("arsip pembukuan lama"): made-up monthly totals for the years before

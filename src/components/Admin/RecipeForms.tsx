@@ -98,7 +98,7 @@ function IngredientRows({
               type="button"
               aria-label="Hapus baris"
               onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
-              className="shrink-0 cursor-pointer rounded-lg p-2 text-ink/50 transition hover:bg-red-50 hover:text-red-500"
+              className="shrink-0 cursor-pointer rounded-lg p-2 tap text-ink/50 transition hover:bg-red-50 hover:text-red-500"
             >
               <FiTrash2 />
             </button>

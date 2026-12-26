@@ -9,6 +9,7 @@ import {
   deleteFlavor,
 } from "@/app/admin/products/actions";
 import { buttonClass } from "@/components/Button";
+import Spinner from "@/components/Spinner";
 
 type Flavor = {
   id: string;
@@ -19,7 +20,7 @@ type Flavor = {
 };
 
 const inputClass =
-  "w-full rounded-xl border border-brown/20 px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta";
+  "w-full rounded-xl border border-brown/20 px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta max-md:min-h-13 max-md:text-base";
 const labelClass = "mb-1 block text-xs font-medium text-ink/70";
 
 function AddFlavorForm({ onDone }: { onDone: () => void }) {
@@ -98,7 +99,7 @@ function AddFlavorForm({ onDone }: { onDone: () => void }) {
           disabled={pending}
           className={buttonClass()}
         >
-          {pending ? "Menyimpan..." : "Simpan"}
+          {pending && <Spinner className="h-4 w-4" />} {pending ? "Menyimpan…" : "Simpan"}
         </button>
         <button
           type="button"
@@ -145,7 +146,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
     return (
       <form
         onSubmit={onEdit}
-        className="space-y-3 rounded-2xl border border-brown/15 bg-cream p-4"
+        className="space-y-3 admin-card p-4"
       >
         <div>
           <label className={labelClass}>Nama</label>
@@ -181,7 +182,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
             disabled={editPending}
             className={buttonClass()}
           >
-            {editPending ? "..." : "Simpan"}
+            {editPending && <Spinner className="h-4 w-4" />} {editPending ? "Menyimpan…" : "Simpan"}
           </button>
           <button
             type="button"
@@ -196,7 +197,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
   }
 
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4">
+    <div className="admin-card p-4">
       <div className="flex gap-3">
         <div
           className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl"
@@ -218,7 +219,7 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
             />
             <h3 className="truncate font-semibold text-ink">{flavor.name}</h3>
           </div>
-          <p className="mt-0.5 text-xs text-ink/40">{flavor.id}</p>
+          <p className="mt-0.5 hidden text-xs text-ink/40 md:block">{flavor.id}</p>
           <p className="mt-1 line-clamp-2 text-sm text-ink/70">
             {flavor.description}
           </p>
@@ -246,13 +247,13 @@ function FlavorCard({ flavor }: { flavor: Flavor }) {
             <button
               onClick={onDelete}
               disabled={delPending}
-              className="text-xs font-medium text-terracotta disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-terracotta disabled:opacity-60 max-md:min-h-11 max-md:px-2"
             >
-              {delPending ? "..." : "Ya, hapus"}
+              {delPending && <Spinner className="h-3.5 w-3.5" />} {delPending ? "Menghapus…" : "Ya, hapus"}
             </button>
             <button
               onClick={() => setConfirmDelete(false)}
-              className="text-xs text-ink/50"
+              className="text-xs text-ink/50 max-md:min-h-11 max-md:px-2"
             >
               Batal
             </button>

@@ -17,10 +17,12 @@ import {
 } from "@/app/admin/accounts/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
+import { PILL_ROW, pillClass } from "@/components/Admin/ui/pills";
+import MoreActions from "@/components/Admin/ui/MoreActions";
 
 export type AccountCard = AccountInfo & {
   kind: AccountKind;
@@ -96,13 +98,13 @@ export default function AccountsBoard({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <StatGrid className="md:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Total saldo sekarang" value={formatRupiah(total)} sub={`${active.length} akun`} tone={total < 0 ? "down" : undefined} />
         <StatCard label="Masuk bulan ini" value={formatRupiah(monthIn)} tone="up" />
-        <StatCard label="Keluar bulan ini" value={formatRupiah(monthOut)} className="col-span-2 lg:col-span-1" />
-      </div>
+        <StatCard label="Keluar bulan ini" value={formatRupiah(monthOut)} />
+      </StatGrid>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-md:[&>button]:w-full">
         <button type="button" onClick={() => setPanel({ kind: "tx" })} className={buttonClass()}>
           <FiPlus /> Catat pemasukan / transfer
         </button>
@@ -118,14 +120,14 @@ export default function AccountsBoard({
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {[...active, ...(showArchived ? archived : [])].map((a) => (
-          <div key={a.id} className={`rounded-2xl border border-brown/15 bg-cream p-4 ${a.archived ? "opacity-60" : ""}`}>
+          <div key={a.id} className={`admin-card p-4 ${a.archived ? "opacity-60" : ""}`}>
             {panel?.kind === "account" && panel.id === a.id ? (
               <AccountForm row={a} onCancel={() => setPanel(null)} onDone={close} defaultDate={defaultDate} year={year} />
             ) : (
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">{a.name}</p>
+                    <p className="truncate font-semibold text-ink max-md:text-lg">{a.name}</p>
                     <p className="text-xs text-ink/60">
                       {KIND_LABEL[a.kind]}
                       {a.isDefault && " · akun utama"}
@@ -138,7 +140,7 @@ export default function AccountsBoard({
                 <p className="text-xs text-ink/60">
                   Bulan ini +{formatRupiah(a.monthIn)} / −{formatRupiah(a.monthOut)} · akhir bulan {formatRupiah(a.monthEnd)}
                 </p>
-                <p className="mt-0.5 text-xs text-ink/50">
+                <p className="mt-0.5 hidden text-xs text-ink/50 md:block">
                   Saldo awal {formatRupiah(a.openingBalance)} per {shortDate(a.openingDate)} {a.openingDate.slice(0, 4)}
                 </p>
                 {panel?.kind === "adjust" && panel.id === a.id ? (
@@ -162,7 +164,7 @@ export default function AccountsBoard({
         </button>
       )}
 
-      <section className="rounded-2xl border border-brown/15 bg-cream p-4">
+      <section className="admin-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">Mutasi bulan ini</h2>
           {active.length > 1 && (
@@ -171,7 +173,7 @@ export default function AccountsBoard({
               value={filter}
               onChange={setFilter}
               options={[{ value: "all", label: "Semua akun" }, ...accounts.map((a) => ({ value: String(a.id), label: a.name }))]}
-              className="w-48"
+              className="w-full md:w-48"
             />
           )}
         </div>
@@ -192,16 +194,16 @@ export default function AccountsBoard({
 function JournalItem({ row, account, onDone }: { row: JournalRow; account?: string; onDone: () => void }) {
   const { pending, error, run } = useAction();
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 max-md:min-h-16">
       <span className="w-14 shrink-0 text-ink/60">{shortDate(row.date)}</span>
       <span className="min-w-0 flex-1">
-        <span className="text-ink [overflow-wrap:anywhere]">{row.label}</span>
+        <span className="text-ink [overflow-wrap:anywhere] max-md:text-base max-md:font-medium">{row.label}</span>
         <span className="block text-xs text-ink/50">
           {SOURCE_LABEL[row.source]}
           {account && ` · ${account}`}
         </span>
       </span>
-      <span className={`font-medium tabular-nums ${row.amount < 0 ? "text-ink" : "text-olive"}`}>{signed(row.amount)}</span>
+      <span className={`font-medium tabular-nums max-md:text-base ${row.amount < 0 ? "text-ink" : "text-olive"}`}>{signed(row.amount)}</span>
       {row.txId ? (
         <button
           type="button"
@@ -210,12 +212,12 @@ function JournalItem({ row, account, onDone }: { row: JournalRow; account?: stri
           onClick={() => {
             if (window.confirm(`Hapus "${row.label}" ${formatRupiah(Math.abs(row.amount))}?`)) run(() => deleteTransaction(row.txId!), onDone);
           }}
-          className="rounded-lg p-1.5 text-ink/40 transition hover:bg-cream-soft hover:text-red-600"
+          className="rounded-lg p-1.5 tap text-ink/40 transition hover:bg-cream-soft hover:text-red-600"
         >
           {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
         </button>
       ) : (
-        <span className="w-7" aria-hidden />
+        <span className="w-7 max-md:hidden" aria-hidden />
       )}
       {error && <p className="w-full text-sm text-terracotta">{error}</p>}
     </li>
@@ -228,13 +230,13 @@ function AccountActions({ account, onEdit, onAdjust, onDone }: { account: Accoun
     return (
       <div className="mt-3">
         <button type="button" disabled={pending} onClick={() => run(() => removeAccount(account.id, true), onDone)} className={small}>
-          <FiRotateCcw /> Pulihkan
+          {pending ? <Spinner className="h-4 w-4" /> : <FiRotateCcw />} Pulihkan
         </button>
       </div>
     );
   }
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <MoreActions label="Atur akun ini" className="mt-2 border-t border-brown/10 pt-1 md:mt-3 md:border-0 md:pt-0">
       <button type="button" onClick={onAdjust} className={small}>
         <FiSliders /> Sesuaikan saldo
       </button>
@@ -244,7 +246,7 @@ function AccountActions({ account, onEdit, onAdjust, onDone }: { account: Accoun
       {!account.isDefault && (
         <>
           <button type="button" disabled={pending} onClick={() => run(() => setDefaultAccount(account.id), onDone)} className={small}>
-            <FiStar /> Jadikan utama
+            {pending ? <Spinner className="h-4 w-4" /> : <FiStar />} Jadikan utama
           </button>
           <button
             type="button"
@@ -259,7 +261,7 @@ function AccountActions({ account, onEdit, onAdjust, onDone }: { account: Accoun
         </>
       )}
       {error && <p className="w-full text-sm text-terracotta">{error}</p>}
-    </div>
+    </MoreActions>
   );
 }
 
@@ -437,9 +439,9 @@ function TransactionForm({
           onDone,
         );
       }}
-      className="space-y-3 rounded-2xl border border-brown/15 bg-cream p-4"
+      className="space-y-3 admin-card p-4"
     >
-      <div className="flex flex-wrap gap-2">
+      <div className={PILL_ROW}>
         {TX_TYPES.map((t) => (
           <button
             key={t.value}
@@ -447,9 +449,7 @@ function TransactionForm({
             aria-pressed={type === t.value}
             disabled={t.value === "TRANSFER" && accounts.length < 2}
             onClick={() => setType(t.value)}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              type === t.value ? "border-terracotta bg-terracotta text-white" : "border-brown/20 text-ink/70 hover:bg-cream-soft"
-            }`}
+            className={pillClass(type === t.value)}
           >
             {t.label}
           </button>

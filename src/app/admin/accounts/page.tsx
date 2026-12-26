@@ -3,6 +3,7 @@ import { balances, periodFlows } from "@/lib/accounts";
 import { loadAccounts, loadFlows } from "@/lib/accounts-data";
 import AccountsBoard, { type AccountCard } from "@/components/Admin/AccountsBoard";
 import MonthNav, { parseMonthParam, ymParam } from "@/components/Admin/MonthNav";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -29,18 +30,13 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Kas &amp; Bank</h1>
-          <p className="text-sm text-ink/60">
-            Saldo dihitung otomatis dari penjualan, pelunasan piutang, Buku Kas, dan pembelian bahan. Catat di sini pemasukan lain,
-            transfer antar akun, dan penyesuaian saldo.
-          </p>
-        </div>
-        <MonthNav basePath="/admin/accounts" ym={ym} />
-      </div>
+    <AdminPage
+      title={<>Kas &amp; Bank</>}
+      description={<>Saldo dihitung otomatis dari penjualan, pelunasan piutang, Buku Kas, dan pembelian bahan. Catat di sini pemasukan lain, transfer antar akun, dan penyesuaian saldo.</>}
+      short="Semua uang usaha, dihitung otomatis."
+      nav={<MonthNav basePath="/admin/accounts" ym={ym} />}
+    >
       <AccountsBoard key={ymParam(ym)} accounts={cards} journal={journal} defaultDate={defaultEntryDate(ym)} maxDate={maxEntryDate()} year={ym.year} />
-    </div>
+    </AdminPage>
   );
 }

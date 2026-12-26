@@ -630,3 +630,14 @@ model ReminderSkip {
 
   @@id([key, date])
 }
+
+// The production target for one Lebaran season: how many recipes ("resep") of
+// each flavor to have made by then. Progress comes from Production, see
+// lib/season.ts.
+model SeasonPlan {
+  year      Int      @id // the year Lebaran falls in
+  lebaran   DateTime @db.Date
+  start     DateTime @db.Date // first day that counts
+  targets   Json // [{ flavorId, target, before }], before = made before the web recorded it
+  updatedAt DateTime @updatedAt
+}

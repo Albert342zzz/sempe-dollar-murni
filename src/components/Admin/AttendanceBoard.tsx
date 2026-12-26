@@ -26,7 +26,7 @@ import {
 } from "@/app/admin/attendance/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
 type Employee = { id: number; name: string; active: boolean; opening: Opening };
@@ -34,7 +34,7 @@ type DayMark = { status: AttendanceStatus; note: string };
 type Leave = { employeeId: number; date: string; note: string };
 
 const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
-const iconButton = "rounded-lg p-2 text-ink/60 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50";
+const iconButton = "rounded-lg p-2 tap text-ink/60 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50";
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 const NO_TALLY: Tally = { masuk: 0, ijin: 0 };
 const pageHref = (date: string) => `/admin/attendance?d=${date}`;
@@ -124,7 +124,7 @@ export default function AttendanceBoard({
   return (
     <div className="space-y-5">
       {/* Day */}
-      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-brown/15 bg-cream p-3 sm:p-4">
+      <section className="hidden flex-wrap items-center gap-2 admin-card p-4 md:flex">
         <Link href={pageHref(shiftDay(date, -1))} aria-label="Hari sebelumnya" className={iconButton}>
           <FiChevronLeft className="h-5 w-5" />
         </Link>
@@ -153,15 +153,15 @@ export default function AttendanceBoard({
         )}
       </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGrid className="md:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Karyawan" value={`${active.length} orang`} />
         <StatCard label="Masuk" value={`${masukToday} orang`} tone={masukToday ? "up" : undefined} />
         <StatCard label="Ijin" value={`${ijinToday} orang`} />
         <StatCard label="Belum diisi" value={`${open.length} orang`} tone={open.length ? "down" : undefined} />
-      </div>
+      </StatGrid>
 
       {/* Employees of the day */}
-      <section className="rounded-2xl border border-brown/15 bg-cream">
+      <section className="admin-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brown/10 p-4">
           <div>
             <h2 className="font-semibold text-ink">Karyawan</h2>
@@ -206,7 +206,7 @@ export default function AttendanceBoard({
       </section>
 
       {inactive.length > 0 && (
-        <section className="rounded-2xl border border-brown/15 bg-cream">
+        <section className="admin-card">
           <button
             type="button"
             onClick={() => setShowInactive((v) => !v)}
@@ -308,7 +308,7 @@ function EmployeeRow({
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-14 shrink-0 text-center" title={beforeOpening ? "Sebelum tanggal hitungan awal" : "Jumlah hari masuk"}>
           <p className="text-2xl leading-none font-semibold text-ink tabular-nums">{beforeOpening ? "–" : count.masuk}</p>
-          <p className="mt-0.5 text-[10px] text-ink/50">hari masuk</p>
+          <p className="mt-0.5 text-[10px] text-ink/50 max-md:text-xs">hari masuk</p>
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink">{employee.name}</p>
@@ -336,7 +336,7 @@ function EmployeeRow({
             type="button"
             aria-pressed={status === "MASUK"}
             onClick={() => choose("MASUK")}
-            className={`min-h-10 flex-1 px-4 text-sm font-medium transition sm:flex-none ${status === "MASUK" ? "bg-olive text-white" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
+            className={`min-h-10 flex-1 px-4 max-md:min-h-13 max-md:text-lg text-sm font-medium transition sm:flex-none ${status === "MASUK" ? "bg-olive text-white" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
           >
             Masuk
           </button>
@@ -344,7 +344,7 @@ function EmployeeRow({
             type="button"
             aria-pressed={status === "IJIN"}
             onClick={() => choose("IJIN")}
-            className={`min-h-10 flex-1 border-l border-brown/20 px-4 text-sm font-medium transition sm:flex-none ${status === "IJIN" ? "bg-gold/50 text-brown" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
+            className={`min-h-10 flex-1 border-l border-brown/20 px-4 max-md:min-h-13 max-md:text-lg text-sm font-medium transition sm:flex-none ${status === "IJIN" ? "bg-gold/50 text-brown" : "bg-cream text-ink/70 hover:bg-cream-soft"}`}
           >
             Ijin
           </button>
@@ -415,7 +415,7 @@ function InactiveRow({ employee, count }: { employee: Employee; count: Tally }) 
         </p>
       </div>
       <button type="button" disabled={pending} onClick={() => run(() => restoreEmployee(employee.id))} className={small}>
-        <FiRotateCcw /> Aktifkan lagi
+        {pending ? <Spinner className="h-4 w-4" /> : <FiRotateCcw />} Aktifkan lagi
       </button>
       <button
         type="button"

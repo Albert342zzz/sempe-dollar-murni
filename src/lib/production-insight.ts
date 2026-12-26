@@ -19,8 +19,8 @@ function summarize(p: ProductionPlan): string {
       .join("\n") || "- (tidak ada)";
 
   return `Rencana untuk: ${p.nextLabel}
-Dasar: ${p.basis === "trend" ? `tren ${p.monthCount} bulan` : "1 bulan data"}
-Total disarankan: ${p.totalRecommended} pcs (bulan lalu ${p.totalLastMonth} pcs)
+Dasar: ${p.basis === "season" ? "pola musim Lebaran tahun-tahun sebelumnya" : p.basis === "trend" ? `tren ${p.monthCount} bulan` : "1 bulan data"}
+Total disarankan: ${p.totalRecommended} pcs (bulan lalu ${p.totalLastMonth} pcs)${p.outlook.length > 1 ? `\nBulan berikutnya: ${p.outlook.slice(1).map((o) => `${o.label} ${o.qty} pcs`).join(", ")}` : ""}
 
 Per rasa:
 ${list(p.byFlavor)}

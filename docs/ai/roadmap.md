@@ -43,7 +43,7 @@ be measured instead of judged by feel.
 
 ### Phase 0: Go-live (until 1 January 2027)
 Ship the web app to production so the business uses it daily.
-- [ ] Merge `demo` → `main` (with `ALLOW_FUTURE_ENTRY=false`)
+- [ ] Merge `demo` → `main`
 - [ ] Production migrations, environment variables, opening balances
 - [ ] First week of real use
 

@@ -25,7 +25,7 @@ import { buttonClass } from "@/components/Button";
 import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
 import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 
 export type ReceiptLine = {
@@ -334,8 +334,8 @@ export default function SalesEntryManager(props: Props) {
 
       {/* Totals */}
       {/* On a phone the total gets its own row; the counts share the next one. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Total penjualan" value={formatRupiah(totals.amount)} className="col-span-2 sm:col-span-1" />
+      <StatGrid className="md:grid-cols-4">
+        <StatCard label="Total penjualan" value={formatRupiah(totals.amount)} />
         <StatCard label="Terjual" value={`${totals.qty.toLocaleString("id-ID")} pcs`} />
         <StatCard label="Nota" value={`${totals.receipts} nota`} />
         <StatCard
@@ -343,14 +343,13 @@ export default function SalesEntryManager(props: Props) {
           value={formatRupiah(totals.owed)}
           sub={totals.unpaid ? `${totals.unpaid} nota belum lunas` : "Semua lunas"}
           tone={totals.owed > 0 ? "down" : undefined}
-          className="col-span-2 sm:col-span-1"
         />
-      </div>
+      </StatGrid>
 
       {sheetPanel}
 
       {/* Receipt form */}
-      <form onSubmit={submit} className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+      <form onSubmit={submit} className="admin-card p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">
             {editing ? `Ubah nota ${editing.code || `No. ${editing.no}`}` : `Nota baru · ${monthLabel(month, year)}`}
@@ -459,7 +458,7 @@ export default function SalesEntryManager(props: Props) {
                     type="button"
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
                     disabled={lines.length === 1}
-                    className="rounded-lg p-2 text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:invisible"
+                    className="rounded-lg p-2 tap text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:invisible"
                     aria-label={`Hapus baris ${i + 1}`}
                   >
                     <FiX />
@@ -549,7 +548,7 @@ export default function SalesEntryManager(props: Props) {
 
       {/* Receipts by day */}
       {groups.length === 0 && looseLines.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <div className="admin-card p-10 text-center text-sm text-ink/50">
           Belum ada penjualan tercatat untuk {monthLabel(month, year)}.
         </div>
       ) : (
@@ -572,10 +571,10 @@ export default function SalesEntryManager(props: Props) {
                       </span>
                       <span className="whitespace-nowrap text-sm font-semibold text-ink">{formatRupiah(sum(r.lines))}</span>
                       <InvoiceButton receiptId={r.id} phone={shopPhones?.[shopKey(r.customer)] ?? null} size="sm" label="Invoice" />
-                      <button type="button" onClick={() => startEdit(r)} disabled={pending} className="rounded-lg p-1.5 text-ink/50 transition hover:bg-cream hover:text-ink disabled:opacity-40" aria-label={`Ubah nota No. ${r.no}`}>
+                      <button type="button" onClick={() => startEdit(r)} disabled={pending} className="rounded-lg p-1.5 tap text-ink/50 transition hover:bg-cream hover:text-ink disabled:opacity-40" aria-label={`Ubah nota No. ${r.no}`}>
                         <FiEdit2 />
                       </button>
-                      <button type="button" onClick={() => remove(r)} disabled={pending} className="rounded-lg p-1.5 text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40" aria-label={`Hapus nota No. ${r.no}`}>
+                      <button type="button" onClick={() => remove(r)} disabled={pending} className="rounded-lg p-1.5 tap text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40" aria-label={`Hapus nota No. ${r.no}`}>
                         {busyId === r.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
                       </button>
                     </header>
@@ -644,7 +643,7 @@ export default function SalesEntryManager(props: Props) {
           ))}
 
           {looseLines.length > 0 && (
-            <section className="overflow-hidden rounded-2xl border border-brown/15 bg-cream">
+            <section className="overflow-hidden admin-card">
               <header className="flex items-center justify-between gap-2 border-b border-brown/10 bg-cream-soft px-4 py-2.5">
                 <h3 className="text-sm font-semibold text-ink">Tanpa nota</h3>
                 <span className="whitespace-nowrap text-sm font-medium text-ink/70">{formatRupiah(sum(looseLines))}</span>

@@ -103,7 +103,7 @@ export default async function HppAlertCard() {
       )}
 
       {margins.length > 0 && (
-        <section className="rounded-2xl border border-brown/15 bg-cream p-5">
+        <section className="admin-card p-5">
           <h2 className="font-semibold text-ink">Untung paling tipis</h2>
           <p className="mb-3 text-xs text-ink/60">
             Kalau belanja bahan hari ini (harga beli terbaru). Untung dihitung dari modal (HPP).

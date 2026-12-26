@@ -12,7 +12,7 @@ import { deleteOpeningDebt, saveOpeningDebt } from "@/app/admin/sales/ledger-act
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
-import StatCard from "@/components/Admin/StatCard";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
@@ -75,13 +75,12 @@ export default function DebtManager({ items, year, years, openings, customers, c
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatGrid className="md:grid-cols-4">
         <StatCard
           label="Sisa piutang"
           value={formatRupiah(total)}
           sub={rows.length ? `${rows.length} nota · ${shops} toko` : "Semua lunas"}
           tone={total > 0 ? "down" : undefined}
-          className="col-span-2 sm:col-span-1"
         />
         <StatCard
           label="Lebih dari 60 hari"
@@ -90,8 +89,8 @@ export default function DebtManager({ items, year, years, openings, customers, c
           tone={old.length ? "down" : undefined}
         />
         <StatCard label={`Saldo awal ${year}`} value={formatRupiah(openingTotal)} sub={`${openings.length} catatan`} />
-        <div className="col-span-2 rounded-2xl border border-brown/15 bg-cream p-4 sm:col-span-1 sm:p-5">
-          <p className="text-sm text-ink/60">Umur piutang</p>
+        <div className="px-5 py-3 md:rounded-2xl md:border md:border-brown/15 md:bg-cream md:p-5">
+          <p className="text-base text-ink/70 md:text-sm md:text-ink/60">Umur piutang</p>
           <ul className="mt-2 space-y-1 text-xs">
             {AGING_BUCKETS.map((b) => {
               const inBucket = rows.filter((d) => d.age !== null && agingLabel(d.age) === b.label);
@@ -106,7 +105,7 @@ export default function DebtManager({ items, year, years, openings, customers, c
             })}
           </ul>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Outstanding list */}
       <section className="space-y-3">
@@ -127,12 +126,12 @@ export default function DebtManager({ items, year, years, openings, customers, c
           )}
         </div>
         {shown.length === 0 ? (
-          <div className="rounded-2xl border border-brown/15 bg-cream p-8 text-center text-sm text-ink/50">
+          <div className="admin-card p-8 text-center text-sm text-ink/50">
             {rows.length ? "Tidak ada yang cocok." : "Tidak ada piutang. Semua nota sudah lunas."}
           </div>
         ) : (
           shown.map((d) => (
-            <article key={d.key} className="rounded-2xl border border-brown/15 bg-cream p-4">
+            <article key={d.key} className="admin-card p-4">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-ink">{d.customer || "Tanpa nama toko"}</p>
@@ -290,7 +289,7 @@ function OpeningSection({
   ];
 
   return (
-    <section className="space-y-4 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
+    <section className="space-y-4 admin-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold text-ink">Awal buku {year}</h2>
@@ -401,10 +400,10 @@ function OpeningSection({
                 </p>
               </div>
               <span className="whitespace-nowrap text-sm font-semibold text-ink tabular-nums">{formatRupiah(o.amount)}</span>
-              <button type="button" onClick={() => edit(o)} disabled={pending} className="rounded-lg p-1.5 text-ink/50 hover:bg-cream-soft hover:text-ink disabled:opacity-40" aria-label={`Ubah saldo awal ${o.customer}`}>
+              <button type="button" onClick={() => edit(o)} disabled={pending} className="rounded-lg p-1.5 tap text-ink/50 hover:bg-cream-soft hover:text-ink disabled:opacity-40" aria-label={`Ubah saldo awal ${o.customer}`}>
                 <FiEdit2 />
               </button>
-              <button type="button" onClick={() => remove(o)} disabled={pending} className="rounded-lg p-1.5 text-ink/50 hover:bg-red-50 hover:text-red-600 disabled:opacity-40" aria-label={`Hapus saldo awal ${o.customer}`}>
+              <button type="button" onClick={() => remove(o)} disabled={pending} className="rounded-lg p-1.5 tap text-ink/50 hover:bg-red-50 hover:text-red-600 disabled:opacity-40" aria-label={`Hapus saldo awal ${o.customer}`}>
                 {busyId === o.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
               </button>
             </li>

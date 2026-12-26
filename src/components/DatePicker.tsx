@@ -254,7 +254,7 @@ export default function DatePicker({ value, onChange, label, max, minYear, maxYe
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${longLabel(value)}`}
-        className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-cream-soft px-3 py-2 text-left text-sm text-ink outline-none transition hover:border-brown/40 focus-visible:border-terracotta disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-cream-soft px-3 py-2 text-left text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base text-ink outline-none transition hover:border-brown/40 focus-visible:border-terracotta disabled:cursor-not-allowed disabled:opacity-60 ${
           open ? "border-terracotta" : "border-brown/20"
         }`}
       >

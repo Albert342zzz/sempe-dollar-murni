@@ -5,7 +5,8 @@
 // new receipt: pick the shop (or repeat its last order) → tap products in the
 // catalog → check and pay in the summary → send the receipt by WhatsApp.
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import SempeRings from "./ui/SempeRings";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
@@ -30,6 +31,7 @@ import {
   type PayMode,
   type ShopLast,
 } from "@/lib/nota";
+import { openDraft, storeDraft, storedDraft, subscribeDraft, type NotaDraft } from "@/lib/nota-draft";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
@@ -53,6 +55,7 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
+  startNew?: boolean; // open a new nota right away (the bottom bar's round button)
 };
 
 type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
@@ -60,7 +63,7 @@ type Saved = { id?: number; customer: string; total: number; debt: number; date:
 type View =
   | { kind: "list" }
   | { kind: "detail"; id: number }
-  | { kind: "form"; editId: number | null; date: string }
+  | { kind: "form"; editId: number | null; date: string; draft?: NotaDraft }
   | { kind: "done"; saved: Saved };
 
 // Shared look: large, high-contrast, easy to hit (the shared Button, always big here).
@@ -68,7 +71,7 @@ const bigPrimary = buttonClass({ size: "lg" });
 const bigSecondary = buttonClass({ variant: "secondary", size: "lg" });
 const bigInput =
   "min-h-14 w-full rounded-2xl border-2 border-brown/25 bg-cream-soft px-4 text-xl text-ink outline-none focus:border-terracotta";
-const card = "rounded-2xl border border-brown/15 bg-cream p-4";
+const card = "admin-card p-4";
 const linkButton = "min-h-12 shrink-0 rounded-xl text-lg font-semibold text-terracotta underline underline-offset-4";
 
 const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount, 0);
@@ -110,13 +113,23 @@ export default function NotaMobile(props: Props) {
     shopPhones = {},
     autoSync,
     initialDate,
+    startNew = false,
   } = props;
   const ym = { year, month };
   const router = useRouter();
   const maxDate = maxEntryDate();
   const today = todayWib();
   const [day, setDay] = useState(() => initialDate ?? defaultEntryDate(ym));
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(() => (startNew ? { kind: "form", editId: null, date: day } : { kind: "list" }));
+
+  // Drop ?baru= from the address once the form is open, so reloading the page
+  // later doesn't start another nota.
+  useEffect(() => {
+    if (!startNew) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("baru");
+    window.history.replaceState(null, "", url);
+  }, [startNew]);
 
   const refresh = () => {
     router.refresh();
@@ -143,14 +156,23 @@ export default function NotaMobile(props: Props) {
   const phoneOf = (shop: string) => shopPhones[shopKey(shop)] ?? null;
   const catalog = { flavors, sizes, priceOf, customers, customerPrices, priceNotes, shopLasts };
 
+  // A new nota left unfinished on this phone (see lib/nota-draft).
+  const stored = useSyncExternalStore(subscribeDraft, storedDraft, () => null);
+  const draft = useMemo(() => openDraft(stored, flavors.map((f) => f.id), sizes), [stored, flavors, sizes]);
+  const draftCard = draft && (
+    <DraftCard draft={draft} onContinue={() => go({ kind: "form", editId: null, date: draft.date, draft })} onDrop={() => storeDraft(null)} />
+  );
+
   if (view.kind === "form") {
     const editing = view.editId ? receipts.find((r) => r.id === view.editId) ?? null : null;
     return (
       <NotaForm
-        key={view.editId ?? `new-${view.date}`}
+        key={view.editId ?? `new-${view.date}-${view.draft?.savedAt ?? ""}`}
         ym={ym}
         date={view.date}
         editing={editing}
+        draft={view.draft ?? null}
+        draftCard={draftCard}
         catalog={catalog}
         maxDate={maxDate}
         onCancel={() => go(editing ? { kind: "detail", id: editing.id } : { kind: "list" })}
@@ -232,8 +254,11 @@ export default function NotaMobile(props: Props) {
   const dayName = day === today ? "Hari ini" : day === shiftDay(today, -1) ? "Kemarin" : null;
 
   return (
-    <div className="space-y-4">
-      <section className={card}>
+    <div>
+      {/* Phones: the day on the brown band, like the home */}
+      <div className="max-md:relative max-md:-mx-4 max-md:-mt-4 max-md:overflow-hidden max-md:bg-linear-to-b max-md:from-ink max-md:via-[#6b3a22] max-md:to-terracotta max-md:px-4 max-md:pt-4 max-md:pb-10">
+      <SempeRings className="md:hidden" />
+      <section className={`${card} relative`}>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -282,7 +307,10 @@ export default function NotaMobile(props: Props) {
           </p>
         </div>
       </section>
+      </div>
 
+      <div className="space-y-4 max-md:relative max-md:-mx-4 max-md:-mt-5 max-md:rounded-t-3xl max-md:bg-cream-soft max-md:px-4 max-md:pt-5 md:mt-4">
+      {draftCard}
       <button type="button" onClick={() => go({ kind: "form", editId: null, date: day })} className={bigPrimary}>
         <FiPlus /> Buat nota baru
       </button>
@@ -298,7 +326,7 @@ export default function NotaMobile(props: Props) {
                 <button
                   type="button"
                   onClick={() => go({ kind: "detail", id: r.id })}
-                  className="block w-full rounded-2xl border-2 border-brown/15 bg-cream p-4 text-left transition active:scale-[0.99] active:bg-cream-soft"
+                  className="block w-full rounded-2xl border-2 border-brown/15 bg-cream p-4 text-left max-md:border-brown/10 max-md:bg-white transition active:scale-[0.99] active:bg-cream-soft"
                 >
                   <div className="flex items-start gap-3">
                     <Avatar name={r.customer} small />
@@ -328,6 +356,7 @@ export default function NotaMobile(props: Props) {
           })}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -549,10 +578,36 @@ type Catalog = {
   shopLasts: ShopLast[];
 };
 
+// "Nota belum selesai": continue the one kept on this phone, or drop it.
+function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue: () => void; onDrop: () => void }) {
+  const { amount, qty } = draftTotals(draft.items);
+  return (
+    <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+      <p className="text-lg font-semibold text-amber-900">Nota belum selesai</p>
+      <p className="mt-1 text-xl font-semibold text-ink [overflow-wrap:anywhere]">{draft.customer || "Tanpa nama toko"}</p>
+      <p className="text-lg text-ink/80">
+        {qty} pcs · {formatRupiah(amount)}
+      </p>
+      <button type="button" onClick={onContinue} className={`${bigPrimary} mt-3`}>
+        Lanjutkan <FiChevronRight />
+      </button>
+      <button
+        type="button"
+        onClick={() => window.confirm("Hapus nota yang belum selesai ini?") && onDrop()}
+        className={`${linkButton} mt-1 w-full`}
+      >
+        Hapus
+      </button>
+    </section>
+  );
+}
+
 function NotaForm({
   ym,
   date: startDate,
   editing,
+  draft,
+  draftCard,
   catalog,
   maxDate,
   onCancel,
@@ -561,6 +616,8 @@ function NotaForm({
   ym: { year: number; month: number };
   date: string;
   editing: Receipt | null;
+  draft: NotaDraft | null; // continue this one
+  draftCard: React.ReactNode; // offer to continue, on the first step
   catalog: Catalog;
   maxDate: string | null;
   onCancel: () => void;
@@ -571,17 +628,26 @@ function NotaForm({
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
 
+  // The shop's prices for every line still on the automatic price.
+  const repriced = (all: DraftItems, shop: string): DraftItems =>
+    Object.fromEntries(
+      Object.entries(all).map(([k, item]) => {
+        const [flavorId, s] = k.split("|");
+        return [k, item.touched ? item : { ...item, price: String(priceOf(flavorId, s, shop)) }];
+      }),
+    );
+
   // "shop": pick the shop; "items": the catalog. The summary opens over it.
-  const [stage, setStage] = useState<"shop" | "items">(editing ? "items" : "shop");
+  const [stage, setStage] = useState<"shop" | "items">(editing || draft ? "items" : "shop");
   const [sheetKeys, setSheetKeys] = useState<string[] | null>(null);
   const [date, setDate] = useState(startDate);
   const [changingDate, setChangingDate] = useState(false);
-  const [customer, setCustomer] = useState(editing?.customer ?? "");
-  const [items, setItems] = useState<DraftItems>(() => (editing && draftFromLines(editing.lines, flavorIds, sizes)) || {});
+  const [customer, setCustomer] = useState(editing?.customer ?? draft?.customer ?? "");
+  const [items, setItems] = useState<DraftItems>(() => (editing && draftFromLines(editing.lines, flavorIds, sizes)) || (draft ? repriced(draft.items, draft.customer) : {}));
   const [size, setSize] = useState<string | null>(null);
-  const [payMode, setPayMode] = useState<PayMode>(editing ? payModeOf(editing.debt, editTotal) : "LUNAS");
-  const [paidText, setPaidText] = useState(editing && editing.debt > 0 && editing.debt < editTotal ? String(editTotal - editing.debt) : "");
-  const [note, setNote] = useState(editing?.note ?? "");
+  const [payMode, setPayMode] = useState<PayMode>(editing ? payModeOf(editing.debt, editTotal) : draft?.payMode ?? "LUNAS");
+  const [paidText, setPaidText] = useState(editing && editing.debt > 0 && editing.debt < editTotal ? String(editTotal - editing.debt) : draft?.paidText ?? "");
+  const [note, setNote] = useState(editing?.note ?? draft?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -594,6 +660,24 @@ function NotaForm({
   // Editing keeps the receipt in its month (it belongs to that month's report).
   const range = editing ? monthRange(ym) : null;
   const dateMax = range ? (maxDate && maxDate < range.last ? maxDate : range.last) : maxDate ?? undefined;
+
+  // Keep a new nota on the phone while it is being typed.
+  const keep = !editing && totals.qty > 0;
+  const kept = useRef(!!draft);
+  useEffect(() => {
+    if (keep) {
+      storeDraft({ savedAt: Date.now(), date, customer, items, payMode, paidText, note });
+      kept.current = true;
+    } else if (kept.current) {
+      storeDraft(null); // every product was taken off again
+      kept.current = false;
+    }
+  }, [keep, date, customer, items, payMode, paidText, note]);
+  function forgetDraft() {
+    if (editing) return;
+    kept.current = false;
+    storeDraft(null);
+  }
 
   // The summary sheet: no page scrolling behind it, Escape closes it.
   const sheetOpen = sheetKeys !== null;
@@ -611,15 +695,6 @@ function NotaForm({
 
   const toTop = () => window.scrollTo({ top: 0 });
   const dropEmpty = (all: DraftItems) => Object.fromEntries(Object.entries(all).filter(([, i]) => Number(i.qty) > 0));
-
-  // The shop's prices for every line still on the automatic price.
-  const repriced = (all: DraftItems, shop: string): DraftItems =>
-    Object.fromEntries(
-      Object.entries(all).map(([k, item]) => {
-        const [flavorId, s] = k.split("|");
-        return [k, item.touched ? item : { ...item, price: String(priceOf(flavorId, s, shop)) }];
-      }),
-    );
 
   function fromLast(last: ShopLast, shop: string): DraftItems {
     const out: DraftItems = {};
@@ -674,6 +749,7 @@ function NotaForm({
 
   function cancel() {
     if (!editing && totals.qty > 0 && !window.confirm("Batalkan nota ini? Barang yang sudah dipilih akan hilang.")) return;
+    if (kept.current) forgetDraft();
     onCancel();
   }
 
@@ -701,7 +777,8 @@ function NotaForm({
         if (!res.ok && res.duplicate) {
           if (window.confirm(res.error)) save(true);
         } else if (!res.ok) setError(res.error ?? "Gagal menyimpan.");
-        else
+        else {
+          forgetDraft();
           onSaved({
             id: res.id,
             customer: customer.trim(),
@@ -711,8 +788,13 @@ function NotaForm({
             note: note.trim(),
             lines: lines.map((l) => ({ name: flavorName(l.flavorId), size: l.sizeLabel, qty: l.qty, unitPrice: l.unitPrice })),
           });
+        }
       } catch {
-        setError("Koneksi bermasalah. Coba lagi.");
+        setError(
+          editing
+            ? "Koneksi bermasalah. Coba lagi."
+            : "Koneksi bermasalah, nota belum tersimpan. Isinya aman di HP ini. Coba lagi kalau sinyalnya sudah ada.",
+        );
       }
     });
   }
@@ -743,7 +825,7 @@ function NotaForm({
   if (stage === "shop") {
     const backToItems = !!editing || totals.qty > 0;
     return (
-      <div className="space-y-4 pb-4">
+      <div className="space-y-4 pb-4" data-hide-tabbar>
         <section className={card}>
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-2xl font-semibold text-ink">{editing ? "Ganti toko" : "Nota baru"}</p>
@@ -759,6 +841,8 @@ function NotaForm({
           </div>
           {dateLine}
         </section>
+
+        {!backToItems && draftCard}
 
         <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
 
@@ -780,7 +864,7 @@ function NotaForm({
   const last = editing ? null : lastOf(customer);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-hide-tabbar>
       <section className={`${card} flex items-start gap-3`}>
         <Avatar name={customer} />
         <div className="min-w-0 flex-1">
@@ -904,7 +988,7 @@ function NotaForm({
               </button>
             </div>
 
-            <section className="rounded-2xl border border-brown/15 bg-cream-soft p-4">
+            <section className="admin-card md:bg-cream-soft p-4">
               <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere]">{customer.trim() || "Tanpa nama toko"}</p>
               <div className="mt-2">{dateLine}</div>
               <div className="mt-3 space-y-2">
@@ -928,7 +1012,7 @@ function NotaForm({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-brown/15 bg-cream-soft p-4" role="radiogroup" aria-label="Pembayaran">
+            <section className="admin-card md:bg-cream-soft p-4" role="radiogroup" aria-label="Pembayaran">
               <p className="mb-2 text-lg font-semibold text-ink">Pembayaran</p>
               <div className="space-y-2">
                 {(

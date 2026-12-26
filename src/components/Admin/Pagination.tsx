@@ -34,7 +34,7 @@ export default function Pagination({
           <button
             key={s}
             onClick={() => onPageSize(s)}
-            className={`rounded-lg px-2.5 py-1 transition ${
+            className={`rounded-lg px-2.5 py-1 transition max-md:min-h-11 max-md:min-w-11 ${
               pageSize === s
                 ? "bg-ink text-cream"
                 : "border border-brown/20 hover:bg-cream-soft"
@@ -48,7 +48,7 @@ export default function Pagination({
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
         <button
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}

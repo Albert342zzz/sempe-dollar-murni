@@ -6,6 +6,7 @@ import { periodStock } from "@/lib/product-stock";
 import { loadStockLedger } from "@/lib/product-stock-data";
 import StockBoard, { type StockLine, type StockHistory } from "@/components/Admin/StockBoard";
 import MonthNav, { parseMonthParam, ymParam } from "@/components/Admin/MonthNav";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -48,16 +49,12 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   }));
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Stok Barang Jadi</h1>
-          <p className="text-sm text-ink/60">
-            Stok = opname + barang masuk − rusak − terjual. Penjualan diambil otomatis dari nota.
-          </p>
-        </div>
-        <MonthNav basePath="/admin/stock" ym={ym} />
-      </div>
+    <AdminPage
+      title="Stok Barang Jadi"
+      description={<>Stok = opname + barang masuk − rusak − terjual. Penjualan diambil otomatis dari nota.</>}
+      short="Sisa sempe yang siap dijual."
+      nav={<MonthNav basePath="/admin/stock" ym={ym} />}
+    >
       <StockBoard
         key={ymParam(ym)}
         flavors={hppData.flavors}
@@ -68,6 +65,6 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         maxDate={maxEntryDate()}
         year={ym.year}
       />
-    </div>
+    </AdminPage>
   );
 }

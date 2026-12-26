@@ -14,6 +14,7 @@ import { GENERAL_TIER_LABEL, TIER_NAME_MAX } from "@/lib/price-tiers";
 import { inputClass } from "./MaterialForms";
 import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
+import { pillClass } from "@/components/Admin/ui/pills";
 
 export type TierInfo = {
   id: number;
@@ -43,10 +44,7 @@ function useAction() {
   return { pending, error, run };
 }
 
-const tabClass = (active: boolean) =>
-  `cursor-pointer rounded-full border px-4 py-1.5 text-sm transition ${
-    active ? "border-terracotta bg-terracotta text-white" : "border-brown/20 text-ink/70 hover:bg-cream-soft"
-  }`;
+const tabClass = (active: boolean) => pillClass(active);
 
 // Selling prices: the general list (the existing form, passed as `general`)
 // and one tab per price group ("golongan harga").
@@ -70,7 +68,7 @@ export default function PriceBook({
   const shownTab = active ? active.id : "general";
 
   return (
-    <div className="mb-8 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+    <div className="mb-8 admin-card p-4 sm:p-6">
       <h2 className="text-lg font-semibold text-ink">Harga Jual</h2>
       <p className="mb-4 text-sm text-ink/60">
         Toko bisa punya harga berbeda: masukkan toko ke golongan (misalnya Kulakan) di menu Penjualan → Toko. Urutan
@@ -236,7 +234,7 @@ function TierPanel({
               <FiEdit2 /> Ganti nama
             </button>
             <button type="button" onClick={remove} disabled={pending} className={buttonClass({ variant: "secondary", size: "sm", className: "hover:text-red-600 sm:text-xs" })}>
-              <FiTrash2 /> Hapus
+              {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />} Hapus
             </button>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { paidSum } from "@/lib/sales-ledger";
 import CustomerManager, { type CustomerRow, type PriceCatalog } from "@/components/Admin/CustomerManager";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -75,14 +76,12 @@ export default async function CustomersPage() {
   }));
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-4">
-        <h1 className="text-2xl font-semibold text-ink">Daftar Toko</h1>
-        <p className="text-sm text-ink/60">
-          Satu toko satu nama, supaya laporan per toko akurat. Toko baru masuk otomatis saat nota disimpan.
-        </p>
-      </div>
+    <AdminPage
+      title="Daftar Toko"
+      description={<>Satu toko satu nama, supaya laporan per toko akurat. Toko baru masuk otomatis saat nota disimpan.</>}
+      short="Semua toko langganan."
+    >
       <CustomerManager rows={rows} unlinked={unlinked} catalog={catalog} special={specialByShop} />
-    </div>
+    </AdminPage>
   );
 }

@@ -21,7 +21,7 @@ const RECENT_DAYS = 120;
 export default async function SalesEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ y?: string; m?: string; d?: string }>;
+  searchParams: Promise<{ y?: string; m?: string; d?: string; baru?: string }>;
 }) {
   const params = await searchParams;
   const year = Number(params.y);
@@ -146,13 +146,15 @@ export default async function SalesEntryPage({
   for (const c of SIZE_CODES) if (!sizeLabels.includes(c.label)) sizeLabels.push(c.label);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
+    <div className="p-4 md:p-8">
       <AccountsProvider accounts={accounts}>
       {/* Phones and tablets: the simple screen, made for older users. */}
       <div className="lg:hidden">
         <h1 className="sr-only">Nota Penjualan</h1>
         <NotaMobile
-          key={`${ym.year}-${ym.month}`}
+          // ?baru=<token> (the bottom bar's round button): a fresh screen with a new nota.
+          key={`${ym.year}-${ym.month}-${params.baru ?? ""}`}
+          startNew={!!params.baru}
           year={ym.year}
           month={ym.month}
           receipts={receipts}

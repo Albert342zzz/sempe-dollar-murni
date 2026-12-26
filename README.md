@@ -68,7 +68,7 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
                                     Google Gemini API                    Supabase PostgreSQL
 ```
 
-- **Dual auth:** Supabase session (customers) + a separate signed **JWT cookie** (jose) that gates `/admin/*` via `proxy.ts` middleware, issued only when the DB role is `ADMIN`. A 1‑hour client‑side session guard auto‑logs‑out.
+- **Dual auth:** Supabase session (customers) + a separate signed **JWT cookie** (jose) that gates `/admin/*` via `proxy.ts` middleware, issued only when the DB role is `ADMIN`. The admin session lasts 30 days and re‑checks the role in the database every hour; customer sessions are logged out after an hour.
 - **Images in the DB:** gallery photos are stored as `Bytes`, resized to WebP with **sharp** on upload, and served through a cached route (`/api/gallery/[id]?v=updatedAt`).
 
 ---
