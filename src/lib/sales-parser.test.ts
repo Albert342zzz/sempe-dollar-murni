@@ -23,6 +23,15 @@ const HEADER = [
 ];
 
 describe("parseSalesWorkbook", () => {
+  it("refuses a sheet where most rows aren't sales, but allows a few odd rows", () => {
+    const odd = (n: number) => Array.from({ length: n }, () => ["stok", "", "", "", ""]);
+    const sale = ["kj", 10000, 3, 0, 0];
+    expect(() => parseSalesWorkbook(workbook([...HEADER, sale, ...odd(40)]))).toThrow("bukan laporan penjualan");
+    expect(parseSalesWorkbook(workbook([...HEADER, sale, ...odd(5)])).records).toHaveLength(1);
+    const many = Array.from({ length: 30 }, () => sale);
+    expect(parseSalesWorkbook(workbook([...HEADER, ...many, ...odd(25)])).records).toHaveLength(30);
+  });
+
   it("parses valid sales rows and recalculates amounts from price × qty", () => {
     const buf = workbook([
       ...HEADER,
