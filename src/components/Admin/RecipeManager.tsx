@@ -34,7 +34,9 @@ import AdminPage from "./ui/AdminPage";
 import { PILL_ROW, pillClass } from "./ui/pills";
 import { buttonClass } from "@/components/Button";
 import { ChangeBadge, ImpactList, markupTone } from "./PriceImpact";
+import YearlyCostCard from "./YearlyCostCard";
 import PriceSimulator from "./PriceSimulator";
+import type { CostHistory } from "@/lib/archive/costs";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
 
@@ -97,10 +99,12 @@ function netNote(s: SizeInfo): string | null {
 export default function RecipeManager({
   data,
   runs,
+  yearly,
   alertSince,
 }: {
   data: HppData;
   runs: ProductionCost[];
+  yearly: CostHistory;
   alertSince: string; // price changes on or after this date are flagged
 }) {
   const router = useRouter();
@@ -613,6 +617,9 @@ export default function RecipeManager({
       )}
 
       {tab === "history" && (
+        <>
+        <YearlyCostCard series={yearly.products} />
+        <YearlyCostCard series={yearly.materials} kind="material" />
         <HistoryTab
           history={history}
           flavor={historyFlavor}
@@ -625,6 +632,7 @@ export default function RecipeManager({
             return c.missing.length > 0 ? null : c.cost;
           })()}
         />
+        </>
       )}
 
       {editing && (

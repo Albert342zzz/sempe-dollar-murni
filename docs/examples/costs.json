@@ -1,0 +1,20 @@
+{
+  "source": "Made-up example",
+  "months": [
+    {
+      "year": 2015,
+      "month": 3,
+      "products": [
+        { "flavor": "Wijen", "size": "3kg (karton)", "hpp": 61000, "price": 99000, "perRecipe": 10 },
+        { "flavor": "Keju", "size": "3kg (kaleng)", "hpp": 88000, "price": 140000 }
+      ],
+      "materials": [{ "name": "Gula pasir", "unit": "kg", "price": 9900 }]
+    },
+    {
+      "year": 2016,
+      "month": 7,
+      "products": [{ "flavor": "Wijen", "size": "3kg (karton)", "hpp": 66000, "price": 105000, "perRecipe": 10 }],
+      "materials": [{ "name": "Gula pasir", "unit": "kg", "price": 11100 }]
+    }
+  ]
+}
