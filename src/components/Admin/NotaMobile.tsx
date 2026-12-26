@@ -586,7 +586,7 @@ function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue
       <p className="text-lg font-semibold text-amber-900">Nota belum selesai</p>
       <p className="mt-1 text-xl font-semibold text-ink [overflow-wrap:anywhere]">{draft.customer || "Tanpa nama toko"}</p>
       <p className="text-lg text-ink/80">
-        {qty} barang · {formatRupiah(amount)}
+        {qty} pcs · {formatRupiah(amount)}
       </p>
       <button type="button" onClick={onContinue} className={`${bigPrimary} mt-3`}>
         Lanjutkan <FiChevronRight />
