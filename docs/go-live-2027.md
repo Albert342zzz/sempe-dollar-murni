@@ -21,6 +21,9 @@ Several pending migrations change the sales tables, which already hold the
 
 - [ ] Supabase dashboard (production project) → Database → Backups: confirm a
       recent backup exists, or take a manual one
+- [ ] After go-live: **Akun → Unduh cadangan** (or Keuangan → Google Sheets)
+      saves every table as one file; do it monthly. Prove it can be restored
+      with `pnpm backup:restore --file … --check` (see `scripts/restore-backup.mts`)
 - [ ] Note the time of the backup here: ____________
 
 ## 3. Migrate the production database

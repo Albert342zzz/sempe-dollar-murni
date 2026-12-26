@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
 import { buttonClass } from "@/components/Button";
+import BackupCard from "@/components/Admin/BackupCard";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 import InstallHint from "@/components/Admin/InstallHint";
 import LogoutButton from "@/components/Admin/LogoutButton";
 import { currentAccount } from "@/lib/admin-account";
+import { isDemoMode } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +15,8 @@ const initialsOf = (name: string) => {
   return ((parts[0]?.[0] ?? "A") + (parts[1]?.[0] ?? "")).toUpperCase();
 };
 
-// The phone's "Akun" tab: who is signed in, installing the app, back to the
-// site, and signing out.
+// The phone's "Akun" tab: who is signed in, installing the app, a backup of the
+// data, back to the site, and signing out.
 export default async function AccountPage() {
   const account = await currentAccount();
   return (
@@ -34,6 +36,7 @@ export default async function AccountPage() {
     >
       <div className="mx-auto max-w-lg space-y-5">
       <InstallHint />
+      <BackupCard demo={isDemoMode()} />
 
       <div className="space-y-3">
         <Link href="/" className={buttonClass({ variant: "secondary", size: "lg", full: true })}>

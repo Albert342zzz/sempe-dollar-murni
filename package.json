@@ -18,7 +18,8 @@
     "db:studio": "prisma studio",
     "assistant": "tsx scripts/ask-assistant.mts",
     "archive:import": "tsx scripts/import-archive.mts",
-    "opening:import": "tsx scripts/import-opening.mts"
+    "opening:import": "tsx scripts/import-opening.mts",
+    "backup:restore": "tsx scripts/restore-backup.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
