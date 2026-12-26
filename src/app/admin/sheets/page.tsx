@@ -9,6 +9,7 @@ import { FINANCE_TABS } from "@/lib/finance-sheet-layout";
 import { HPP_TABS } from "@/lib/hpp-sheet-layout";
 import { BOOK_TABS } from "@/lib/sales-sheet-layout";
 import BookSheetCard from "@/components/Admin/BookSheetCard";
+import BackupCard from "@/components/Admin/BackupCard";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 import StepNav from "@/components/Admin/ui/StepNav";
 
@@ -89,6 +90,10 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
               />
             );
           })}
+      </div>
+
+      <div className="mt-4">
+        <BackupCard demo={demo} />
       </div>
 
       <div className="mt-5 space-y-1 text-xs text-ink/60">
