@@ -40,10 +40,9 @@ export function shiftMonth({ year, month }: YearMonth, delta: number): YearMonth
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
-// Testing switch: `true` allows sales in months and on days after today (used
-// once to try out a next-year Google Sheet). Keep it `false` in committed
-// code, so real entries can never be dated in the future.
-export const ALLOW_FUTURE_ENTRY = true;
+// Whether months and days after today can be used: only on the demo, so real
+// entries can never be dated in the future. Set by next.config.ts.
+export const ALLOW_FUTURE_ENTRY = process.env.NEXT_PUBLIC_ALLOW_FUTURE_ENTRY === "true";
 
 export function isFutureMonth(ym: YearMonth, now = new Date()): boolean {
   const c = currentYearMonth(now);

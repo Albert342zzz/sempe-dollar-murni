@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { FiArrowRight } from "react-icons/fi";
 import { SiGooglesheets } from "react-icons/si";
 import { prisma } from "@/lib/prisma";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
+import { latestBookYear } from "@/lib/book-setup";
+import { todayWib } from "@/lib/materials";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
 import { FINANCE_TABS } from "@/lib/finance-sheet-layout";
@@ -15,6 +15,12 @@ import StepNav from "@/components/Admin/ui/StepNav";
 export const dynamic = "force-dynamic";
 
 const BOOKS = [
+  {
+    kind: "PENJUALAN" as const,
+    name: "Penjualan",
+    tabs: BOOK_TABS.map((t) => t.title),
+    description: "Nota, rincian, pembayaran, piutang dan toko. Mengambil data dari Sheets dilakukan di halaman Nota (tampilan komputer).",
+  },
   {
     kind: "KEUANGAN" as const,
     name: "Keuangan",
@@ -33,7 +39,7 @@ const BOOKS = [
 
 export default async function SheetsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   const thisYear = currentYearMonth().year;
-  const maxYear = ALLOW_FUTURE_ENTRY ? thisYear + 1 : thisYear;
+  const maxYear = latestBookYear(todayWib(), ALLOW_FUTURE_ENTRY);
   const asked = Number((await searchParams).y);
   const year = Number.isInteger(asked) && asked >= 2020 && asked <= maxYear ? asked : thisYear;
   const configured = isSheetsConfigured();
@@ -62,38 +68,9 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       <div className="mt-4 grid gap-4">
-        <section className="admin-card p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="flex items-center gap-2 font-semibold text-ink">
-                <SiGooglesheets className="shrink-0 text-[#0f9d58]" /> Penjualan {year}
-                {!sales && <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs font-normal text-ink/50">belum terhubung</span>}
-              </h2>
-              <p className="mt-1 text-sm text-ink/60">Nota, rincian, pembayaran, piutang dan toko. Diatur dari halaman Penjualan (ada juga impor dari Sheets).</p>
-              <p className="mt-2 flex flex-wrap gap-1.5">
-                {BOOK_TABS.map((t) => (
-                  <span key={t.title} className="rounded-full bg-cream-soft px-2.5 py-0.5 text-xs text-ink/70">
-                    {t.title}
-                  </span>
-                ))}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              {sales && (
-                <a href={spreadsheetUrl(sales.spreadsheetId)} target="_blank" rel="noopener noreferrer" className="text-terracotta hover:underline">
-                  Buka file
-                </a>
-              )}
-              <Link href="/admin/sales" className="inline-flex items-center gap-1 text-terracotta hover:underline">
-                Atur di Penjualan <FiArrowRight />
-              </Link>
-            </div>
-          </div>
-        </section>
-
         {configured &&
           BOOKS.map((b) => {
-            const link = links.find((l) => l.kind === b.kind);
+            const link = b.kind === "PENJUALAN" ? sales : links.find((l) => l.kind === b.kind);
             return (
               <BookSheetCard
                 key={`${b.kind}-${year}`}

@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
+// The demo may record sales dated after today (to try out next year's books);
+// production may not. ALLOW_FUTURE_ENTRY overrides this for local testing.
+const allowFutureEntry = (process.env.ALLOW_FUTURE_ENTRY ?? process.env.DEMO_MODE) === "true";
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_ALLOW_FUTURE_ENTRY: String(allowFutureEntry) },
   experimental: {
     // Uploads go through Server Actions (gallery photos <=3MB, report Excel <=5MB).
     // The 1MB default is too small.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingRequired, setupReminderActive, setupSteps, setupYear, type SetupCounts } from "@/lib/book-setup";
+import { missingRequired, latestBookYear, setupReminderActive, setupSteps, setupYear, type SetupCounts } from "@/lib/book-setup";
 import { buildReminders } from "@/lib/reminders";
 
 const ready: SetupCounts = {
@@ -26,6 +26,15 @@ describe("setupYear / setupReminderActive", () => {
     expect(setupReminderActive("2026-12-01")).toBe(true);
     expect(setupReminderActive("2027-01-31")).toBe(true);
     expect(setupReminderActive("2027-02-01")).toBe(false);
+  });
+});
+
+describe("latestBookYear", () => {
+  it("opens next year's book in December, also when future entries are off", () => {
+    expect(latestBookYear("2026-11-30", false)).toBe(2026);
+    expect(latestBookYear("2026-12-01", false)).toBe(2027);
+    expect(latestBookYear("2027-01-01", false)).toBe(2027);
+    expect(latestBookYear("2026-06-01", true)).toBe(2027);
   });
 });
 

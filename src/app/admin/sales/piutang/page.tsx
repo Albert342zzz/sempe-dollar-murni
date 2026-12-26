@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { asDate } from "@/lib/sales-entries";
 import { paidSum } from "@/lib/sales-ledger";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
+import { latestBookYear } from "@/lib/book-setup";
+import { todayWib } from "@/lib/materials";
 import DebtManager, { type DebtItem, type OpeningRow } from "@/components/Admin/DebtManager";
 import { AccountsProvider } from "@/components/Admin/AccountPicker";
 import { accountOptions } from "@/lib/accounts-data";
@@ -13,9 +15,10 @@ const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function DebtsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   const thisYear = currentYearMonth().year;
-  const years = ALLOW_FUTURE_ENTRY ? [thisYear + 1, thisYear, thisYear - 1] : [thisYear, thisYear - 1];
+  const latest = latestBookYear(todayWib(), ALLOW_FUTURE_ENTRY);
+  const years = [...new Set([latest, thisYear, thisYear - 1])];
   const asked = Number((await searchParams).y);
-  // The book year being set up; next year while testing ahead of time.
+  // The book year being set up; next year while it is being prepared.
   const year = years.includes(asked) ? asked : years[0];
 
   const [accounts, owing, openings, customers, materials, opnamed, sheet] = await Promise.all([
