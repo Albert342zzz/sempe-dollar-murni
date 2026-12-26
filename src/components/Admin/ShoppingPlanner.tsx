@@ -28,7 +28,7 @@ export default function ShoppingPlanner({
   const [basis, setBasis] = useState<"forecast" | "recent">("forecast");
   const { products, unknown } = basis === "forecast" ? forecast : recent;
   const options = [
-    { key: "forecast" as const, label: "Prakiraan tren", plan: forecast },
+    { key: "forecast" as const, label: "Prakiraan", plan: forecast },
     { key: "recent" as const, label: "Rata-rata 3 bulan terakhir", plan: recent },
   ];
 

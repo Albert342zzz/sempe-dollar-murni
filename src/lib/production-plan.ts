@@ -1,12 +1,16 @@
 import { monthLabel } from "@/lib/months";
 import { loadInputReports, type InputReport } from "@/lib/sales-analytics";
+import { loadArchive } from "@/lib/archive/data";
+import { seasonForecast, type MonthValue } from "@/lib/season-forecast";
 
 // =============================================================================
 // PRODUCTION PLAN — deterministic, does NOT use AI.
 // Forecasts next month's QUANTITY (pieces) to produce, per flavor and per size,
 // from all sales reports. AI only narrates the result (see production-insight).
 //
-// Method: for each flavor/size we build a monthly quantity series (0 for months
+// Method: with enough history the total follows the Lebaran season (see
+// season-forecast.ts), divided over flavors and sizes by what sold in the last
+// twelve months. With a short history: for each flavor/size we build a monthly quantity series (0 for months
 // with no sales) and fit a least-squares line, same as the revenue forecast in
 // sales-analytics. With a single month there is no trend, so we fall back to
 // that month's actual quantity.
@@ -23,15 +27,18 @@ export type PlanItem = {
 export type ProductPlanItem = { flavor: string; size: string; recommended: number };
 
 const RECENT_MONTHS = 3;
+const MIX_MONTHS = 12; // flavors and sizes in the seasonal plan
+const OUTLOOK_MONTHS = 4;
 
 export type ProductionPlan = {
   monthCount: number;
   nextLabel: string | null; // e.g. "Agustus 2026"
-  basis: "trend" | "single-month" | "none";
+  basis: "season" | "trend" | "single-month" | "none";
   byFlavor: PlanItem[];
   bySize: PlanItem[];
   byProduct: ProductPlanItem[]; // each flavor's forecast split by size
   recentByProduct: ProductPlanItem[]; // plain monthly average of recent months
+  outlook: { label: string; qty: number }[]; // the months ahead; empty without a season
   totalRecommended: number; // total pieces for next month
   totalLastMonth: number;
 };
@@ -67,6 +74,8 @@ function forecastQty(series: number[]): number {
   return Math.max(0, Math.round(slope * series.length + intercept));
 }
 
+const byRecommended = (a: PlanItem, b: PlanItem) => b.recommended - a.recommended || b.average - a.average;
+
 function buildItems(
   keys: string[],
   seriesByKey: Map<string, number[]>
@@ -81,7 +90,7 @@ function buildItems(
         average: Math.round(avg(series)),
       };
     })
-    .sort((a, b) => b.recommended - a.recommended || b.average - a.average);
+    .sort(byRecommended);
 }
 
 // Split a whole number by weight so the parts add up exactly to `total`
@@ -117,7 +126,9 @@ function sizeMix(
   return mix;
 }
 
-export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
+// `older`: monthly quantities of the years before the detailed reports. Months
+// that have a report always use the report.
+export function computeProductionPlan(reports: InputReport[], older: MonthValue[] = []): ProductionPlan {
   // Aggregate quantity per month, per flavor, and per size.
   const monthMap = new Map<
     string,
@@ -166,6 +177,7 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
     bySize: [],
     byProduct: [],
     recentByProduct: [],
+    outlook: [],
     totalRecommended: 0,
     totalLastMonth: 0,
   };
@@ -195,8 +207,8 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
     );
   }
 
-  const byFlavor = buildItems([...flavorNames], flavorSeries);
-  const bySize = buildItems([...sizeNames], sizeSeries);
+  let byFlavor = buildItems([...flavorNames], flavorSeries);
+  let bySize = buildItems([...sizeNames], sizeSeries);
 
   // Split each flavor's forecast using its size mix in the recent months, or in
   // all months when it wasn't sold recently.
@@ -209,8 +221,33 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
       recommended: Math.max(0, Math.round(qty / recentMonths.length)),
     }))
   );
+
+  // The coming months from the whole history, archive included.
+  const last = monthMap.get(monthKeys[monthKeys.length - 1])!;
+  const history: MonthValue[] = months.map((m) => ({
+    year: m.year,
+    month: m.month,
+    value: [...m.byFlavor.values()].reduce((a, b) => a + b, 0),
+  }));
+  const detailed = new Set(history.map((h) => `${h.year}-${h.month}`));
+  history.push(...older.filter((o) => !detailed.has(`${o.year}-${o.month}`)));
+  const outlook: { label: string; qty: number }[] = [];
+  for (let i = 0, at = nextPeriod(last.year, last.month); i < OUTLOOK_MONTHS; i++, at = nextPeriod(at.year, at.month)) {
+    const qty = seasonForecast(history, at);
+    if (qty === null) break;
+    outlook.push({ label: monthLabel(at.month, at.year), qty });
+  }
+
+  const seasonal = outlook.length > 0;
+  const mixMonths = seasonal ? months.slice(-MIX_MONTHS) : recentMonths;
+  if (seasonal) {
+    const share = new Map([...flavorNames].map((f) => [f, mixMonths.reduce((s, m) => s + (m.byFlavor.get(f) ?? 0), 0)]));
+    const parts = new Map(allocate(outlook[0].qty, share).map((p) => [p.key, p.qty]));
+    byFlavor = byFlavor.map((i) => ({ ...i, recommended: parts.get(i.name) ?? 0 })).sort(byRecommended);
+  }
+
   const byProduct = byFlavor.flatMap(({ name, recommended }) => {
-    const recent = allocate(recommended, sizeMix(recentMonths, name));
+    const recent = allocate(recommended, sizeMix(mixMonths, name));
     const parts = recent.length
       ? recent
       : allocate(recommended, sizeMix(months, name));
@@ -219,17 +256,23 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
       .map((p) => ({ flavor: name, size: p.key, recommended: p.qty }));
   });
 
-  const last = monthMap.get(monthKeys[monthKeys.length - 1])!;
+  if (seasonal) {
+    const perSize = new Map<string, number>();
+    for (const p of byProduct) perSize.set(p.size, (perSize.get(p.size) ?? 0) + p.recommended);
+    bySize = bySize.map((i) => ({ ...i, recommended: perSize.get(i.name) ?? 0 })).sort(byRecommended);
+  }
+
   const np = nextPeriod(last.year, last.month);
 
   return {
     monthCount,
     nextLabel: monthLabel(np.month, np.year),
-    basis: monthCount >= 2 ? "trend" : "single-month",
+    basis: seasonal ? "season" : monthCount >= 2 ? "trend" : "single-month",
     byFlavor,
     bySize,
     byProduct,
     recentByProduct,
+    outlook,
     totalRecommended: byFlavor.reduce((s, i) => s + i.recommended, 0),
     totalLastMonth: byFlavor.reduce((s, i) => s + i.lastMonth, 0),
   };
@@ -237,5 +280,11 @@ export function computeProductionPlan(reports: InputReport[]): ProductionPlan {
 
 // Load all reports and compute the plan. Used by the page and the AI action.
 export async function getProductionPlan(): Promise<ProductionPlan> {
-  return computeProductionPlan(await loadInputReports());
+  const [reports, archive] = await Promise.all([loadInputReports(), loadArchive()]);
+  const older = archive.map((a) => ({
+    year: a.year,
+    month: a.month,
+    value: Object.values(a.sizeQty ?? {}).reduce((s, q) => s + q, 0),
+  }));
+  return computeProductionPlan(reports, older);
 }
