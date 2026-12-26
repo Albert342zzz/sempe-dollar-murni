@@ -6,7 +6,7 @@ import { seedDemo } from "@/lib/demo/seed";
 export const maxDuration = 60;
 
 // Nightly wipe + reseed of the demo database, called by Vercel Cron
-// (see vercel.ts). Vercel sends `Authorization: Bearer $CRON_SECRET`.
+// (see vercel.json). Vercel sends `Authorization: Bearer $CRON_SECRET`.
 // 404 on the real deployment: needs DEMO_MODE=true AND the demo marker.
 export async function GET(req: Request) {
   if (!(await isDemoDatabase(prisma))) {

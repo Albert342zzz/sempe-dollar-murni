@@ -7,9 +7,9 @@ check it worked.
 ## 1. Release branch (code)
 
 - [ ] Branch `release/2027` from `demo`
-- [ ] Nothing to change by hand: the demo and production run the same code.
-      `DEMO_MODE` decides the differences (future dates in `next.config.ts`;
-      region and nightly reset in `vercel.ts`)
+- [ ] `vercel.json` on the release branch says `"regions": ["sin1"]` (Singapore,
+      next to the production database; the demo's is in Tokyo, `hnd1`). This is
+      the only difference in code: future dates follow `DEMO_MODE`
 - [ ] Checks pass: `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, `pnpm build`
 - [ ] Code review of `main...release/2027`
 - [ ] Pull request `release/2027` → `main` (don't merge yet)
@@ -53,7 +53,7 @@ Pending since the last release (14):
 | `ANTHROPIC_API_KEY` | for AI | production key (Sensitive), with a spend limit in the Claude Console |
 | `AI_PROVIDER=anthropic` | for AI | chat, recommender, narratives on Claude Haiku |
 | `ASSISTANT_PROVIDER=anthropic` | for AI | admin assistant; leave unset to hide it |
-| `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production (`DEMO_MODE` would also allow future dates and pick the wrong region) |
+| `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production (`DEMO_MODE` would also allow future dates) |
 
 - [ ] Variables set, then merge the pull request → Vercel deploys `main`
 - [ ] The site opens, admin login works, no errors in Vercel → Logs
