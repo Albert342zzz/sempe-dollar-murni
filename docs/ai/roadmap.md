@@ -31,7 +31,7 @@ works.
 | Guardrails | How are model outputs validated, and how are cost and loops capped? | ✅ zod validation, step and daily caps |
 | Cost and latency | Which model is the cheapest one that is good enough? | ✅ [measured](evals.md): Haiku 5.5 |
 | **Evaluation** | How do we prove the system is right, with numbers? | ✅ [72-question eval set](evals.md) |
-| **Observability** | What happens in production: cost, latency, failures, feedback? | ⬜ Phase 2 |
+| **Observability** | What happens in production: cost, latency, failures, feedback? | 🟡 built, waiting for real use |
 | Retrieval (RAG) | When does retrieval help, and when is it the wrong tool? | ⬜ Phase 5 |
 | Security | Prompt injection, data leaks, unsafe actions | 🟡 read-only so far, Phase 4 |
 | Product sense | Does this need AI at all? | ✅ "code computes, the model explains" |
@@ -72,9 +72,11 @@ human-in-the-loop.
 *Portfolio proof:* "189/189 lines right, 0 silent mistakes, $0.0007 per photo".
 
 ### Phase 2: Observability
-- [ ] `AgentRun` log: question, tool calls, tokens, cost, latency, stop reason
-- [ ] Monitoring page in the admin; 👍 / 👎 on answers
-- [ ] Weekly cost and the most common questions
+- [x] `AiCall` log for every AI feature: tokens, cost, latency, status ([monitoring.md](monitoring.md))
+- [x] Monitoring page in the admin; 👍 / 👎 on answers
+- [x] Cost per 7, 30 or 90 days and the most common questions
+- [x] Photo reader: each draft compared with what the admin saved
+- [ ] First month of real numbers; real failures become eval questions
 
 *Terms:* tracing, telemetry, token usage, p50 / p95 latency, cost per task,
 feedback loop.

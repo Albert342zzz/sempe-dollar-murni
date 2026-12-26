@@ -32,6 +32,7 @@ import {
   FiShare2,
   FiCheckSquare,
   FiTarget,
+  FiCpu,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 
@@ -91,6 +92,7 @@ export const NAV: (NavItem | NavGroup)[] = [
     ],
   },
   { icon: FiUsers, label: "Pengguna", href: "/admin/users" },
+  { icon: FiCpu, label: "Pemantauan AI", href: "/admin/ai" },
 ];
 
 export const isGroup = (n: NavItem | NavGroup): n is NavGroup => "items" in n;

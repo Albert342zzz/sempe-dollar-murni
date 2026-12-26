@@ -21,6 +21,7 @@ function photoNotes(v: unknown): PhotoNotes | undefined {
     paperTotal: typeof p.paperTotal === "number" ? p.paperTotal : null,
     warnings: p.warnings.filter((w): w is PhotoWarning => typeof w?.text === "string" && ["items", "date", "shop", "payment"].includes(w.about)),
     rowWarnings: Object.fromEntries(Object.entries(p.rowWarnings).filter(([, t]) => typeof t === "string")),
+    ...(typeof p.call?.id === "string" && p.call.draft && Array.isArray(p.call.draft.marked) && p.call.draft.items ? { call: p.call } : {}),
   };
 }
 

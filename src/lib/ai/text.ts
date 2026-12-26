@@ -19,6 +19,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { rateLimit } from "@/lib/rate-limit";
+import { errorKind, logAiCall } from "@/lib/ai/log";
+import type { CallStatus } from "@/lib/ai/stats";
 
 export type TextJob = "chat" | "recommend" | "insight";
 export type TextMessage = { role: "user" | "assistant"; content: string };
@@ -95,14 +97,36 @@ function geminiConfig(job: TextJob, system?: string) {
 const geminiContents = (i: Input) =>
   asMessages(i).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
 
+// Times one call; `end` writes it to the AI log (/admin/ai), numbers only.
+function startLog(job: TextJob, provider: Provider) {
+  const started = Date.now();
+  const call = { feature: job, provider, model: provider === "anthropic" ? claudeModel() : GEMINI_MODEL, inputTokens: 0, outputTokens: 0 };
+  return {
+    claudeUsage(u: { input_tokens: number; output_tokens: number }) {
+      call.inputTokens = u.input_tokens;
+      call.outputTokens = u.output_tokens;
+    },
+    geminiUsage(u?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }) {
+      if (!u) return;
+      call.inputTokens = u.promptTokenCount ?? 0;
+      call.outputTokens = (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
+    },
+    end: (status: CallStatus, error?: string) => logAiCall({ ...call, status, error, ms: Date.now() - started }),
+  };
+}
+const statusOf = (stop: string | null): CallStatus => (stop === "refusal" ? "refusal" : stop === "max_tokens" ? "cut" : "ok");
+
 // One whole answer, or null when the AI is off, over its daily ceiling,
 // declined, or failed (the error is logged).
 export async function generateText(job: TextJob, input: Input): Promise<string | null> {
   const provider = textProvider(job);
   if (!provider || !withinDailyLimit(job)) return null;
+  const log = startLog(job, provider);
   try {
     if (provider === "anthropic") {
       const msg = await anthropic().messages.create(claudeRequest(job, input));
+      log.claudeUsage(msg.usage);
+      log.end(statusOf(msg.stop_reason));
       // A safety decline carries no usable text (Haiku has no server-side fallback).
       if (msg.stop_reason === "refusal") return null;
       const text = msg.content
@@ -117,8 +141,11 @@ export async function generateText(job: TextJob, input: Input): Promise<string |
       contents: geminiContents(input),
       config: geminiConfig(job, input.system),
     });
+    log.geminiUsage(res.usageMetadata);
+    log.end("ok");
     return res.text?.trim() || null;
   } catch (err) {
+    log.end("error", errorKind(err));
     console.error(`[ai] ${job} (${provider}) failed`, err instanceof Anthropic.APIError ? `${err.status} ${err.message}` : err);
     return null;
   }
@@ -130,21 +157,38 @@ export async function generateText(job: TextJob, input: Input): Promise<string |
 export async function* streamText(job: TextJob, input: Input): AsyncGenerator<string> {
   const provider = textProvider(job);
   if (!provider || !withinDailyLimit(job)) return;
-  if (provider === "anthropic") {
-    const stream = anthropic().messages.stream(claudeRequest(job, input));
-    for await (const event of stream) {
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+  const log = startLog(job, provider);
+  // Stays "stopped" when the visitor leaves and nobody reads on.
+  let status: CallStatus = "stopped";
+  let error: string | undefined;
+  try {
+    if (provider === "anthropic") {
+      const stream = anthropic().messages.stream(claudeRequest(job, input));
+      for await (const event of stream) {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      }
+      // A decline or the token ceiling cuts the answer off; throw so the caller
+      // adds its sorry message instead of leaving half a sentence.
+      const { stop_reason, usage } = await stream.finalMessage();
+      log.claudeUsage(usage);
+      status = statusOf(stop_reason);
+      if (status !== "ok") throw new Error(`[ai] ${job} stream stopped: ${stop_reason}`);
+      return;
     }
-    // A decline or the token ceiling cuts the answer off; throw so the caller
-    // adds its sorry message instead of leaving half a sentence.
-    const { stop_reason } = await stream.finalMessage();
-    if (stop_reason === "refusal" || stop_reason === "max_tokens") throw new Error(`[ai] ${job} stream stopped: ${stop_reason}`);
-    return;
+    const res = await gemini().models.generateContentStream({
+      model: GEMINI_MODEL,
+      contents: geminiContents(input),
+      config: geminiConfig(job, input.system),
+    });
+    for await (const chunk of res) {
+      log.geminiUsage(chunk.usageMetadata);
+      if (chunk.text) yield chunk.text;
+    }
+    status = "ok";
+  } catch (err) {
+    if (status === "stopped") [status, error] = ["error", errorKind(err)];
+    throw err;
+  } finally {
+    log.end(status, error);
   }
-  const res = await gemini().models.generateContentStream({
-    model: GEMINI_MODEL,
-    contents: geminiContents(input),
-    config: geminiConfig(job, input.system),
-  });
-  for await (const chunk of res) if (chunk.text) yield chunk.text;
 }

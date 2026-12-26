@@ -119,4 +119,4 @@ cost about 50 cents.
 - The judge's verdicts were spot-checked by hand, not measured against a
   labelled set.
 - The data is made up. Real use will bring questions nobody thought of; that is
-  what the monitoring page (Phase 2) is for.
+  what the [monitoring page](monitoring.md) is for.
