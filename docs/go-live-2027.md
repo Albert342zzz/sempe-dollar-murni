@@ -36,16 +36,16 @@ pnpm db:deploy:prod                                                      # appli
 node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
 ```
 
-Pending since the last release (15):
+Pending since the last release (16):
 `sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
 `production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
-`archive_months_rls`, `reminder_skips_rls`, `season_plan`.
+`archive_months_rls`, `reminder_skips_rls`, `season_plan`, `archive_costs`.
 
 Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
-`main` with 4,800 made-up sales rows, then these 15 migrations. They took a few
+`main` with 4,800 made-up sales rows, then these 16 migrations. They took a few
 seconds, changed no existing row, and the result matches `schema.prisma`. The
-opening import and the archive import ran on it too.
+opening import, the archive import and the cost history import ran on it too.
 
 - [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
       and re-run
@@ -89,6 +89,9 @@ in December and January until the required steps are done.
       linked on Keuangan → Google Sheets
 - [ ] **Archive:** import of the old workbooks' monthly history
       (`pnpm archive:import … --write` with `.env.prod`, see `scripts/import-archive.mts`)
+- [ ] **Cost history:** HPP and material prices of the old years, for the yearly
+      HPP chart (`pnpm costs:import --file private/cost-history.json --write`
+      with `.env.prod`, see `scripts/import-costs.mts`)
 
 Most of this can be imported from one JSON file instead of typed (format:
 `docs/examples/opening.json`; the real file stays in the git-ignored

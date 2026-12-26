@@ -620,6 +620,22 @@ model ArchiveMonth {
   @@unique([year, month])
 }
 
+// Cost history from the old HPP workbooks, one row per recorded month: what a
+// product cost to make and sold for, and what materials cost. Imported with
+// scripts/import-costs.mts and only read by the yearly HPP chart; months the
+// web has its own numbers for use those (see lib/archive/costs.ts).
+model ArchiveCost {
+  id         Int      @id @default(autoincrement())
+  year       Int
+  month      Int // 1-12
+  products   Json // [{ flavor, size, hpp, price?, perRecipe? }]
+  materials  Json // [{ name, unit, price }], price per unit
+  source     String // which file the numbers came from
+  importedAt DateTime @default(now())
+
+  @@unique([year, month])
+}
+
 // "Hari ini memang tidak ada": the admin said a daily reminder (no sales, no
 // production, …) is fine for that day, so its red dot goes away on every
 // device. See lib/reminders.ts.

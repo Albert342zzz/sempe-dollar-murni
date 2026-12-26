@@ -18,6 +18,7 @@
     "db:studio": "prisma studio",
     "assistant": "tsx scripts/ask-assistant.mts",
     "archive:import": "tsx scripts/import-archive.mts",
+    "costs:import": "tsx scripts/import-costs.mts",
     "opening:import": "tsx scripts/import-opening.mts",
     "backup:restore": "tsx scripts/restore-backup.mts"
   },
