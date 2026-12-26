@@ -8,8 +8,10 @@ check it worked.
 
 - [ ] Branch `release/2027` from `demo`
 - [ ] `vercel.json` on the release branch says `"regions": ["sin1"]` (Singapore,
-      next to the production database; the demo's is in Tokyo, `hnd1`). This is
-      the only difference in code: future dates follow `DEMO_MODE`
+      next to the production database; the demo's is in Tokyo, `hnd1`) and has
+      no `crons`: the nightly demo reset has no place there (it also refuses
+      to run without the demo marker). This file is the only difference in
+      code: future dates follow `DEMO_MODE`
 - [ ] Checks pass: `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, `pnpm build`
 - [ ] Code review of `main...release/2027`
 - [ ] Pull request `release/2027` → `main` (don't merge yet)
@@ -40,6 +42,11 @@ Pending since the last release (15):
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
 `archive_months_rls`, `reminder_skips_rls`, `season_plan`.
 
+Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
+`main` with 4,800 made-up sales rows, then these 15 migrations. They took a few
+seconds, changed no existing row, and the result matches `schema.prisma`. The
+opening import and the archive import ran on it too.
+
 - [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
       and re-run
 
@@ -50,7 +57,7 @@ Pending since the last release (15):
 | `DATABASE_URL`, `DIRECT_URL` | ✅ | production Supabase |
 | `AUTH_SECRET` | ✅ | keep the existing value (changing it logs everyone out) |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Google login |
-| `NEXT_PUBLIC_SITE_URL` | ✅ | the real domain |
+| `NEXT_PUBLIC_SITE_URL` | ✅ | the real address. `sempedollarmurni.com` (the fallback in code, and the contact email's domain) wasn't registered on 26 December 2026: register it, or use the `vercel.app` address here and another email in `src/lib/contact.ts` |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | ✅ | Google Sheets books |
 | `GEMINI_API_KEY` | optional | only if `AI_PROVIDER` is not set |
 | `ANTHROPIC_API_KEY` | for AI | production key (Sensitive), with a spend limit in the Claude Console |

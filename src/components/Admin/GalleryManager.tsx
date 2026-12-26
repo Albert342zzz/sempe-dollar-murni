@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { MdDragIndicator } from "react-icons/md";
@@ -39,10 +39,12 @@ export default function GalleryManager({ images }: { images: Img[] }) {
   const [page, setPage] = useState(1);
   const [savingOrder, startOrderTransition] = useTransition();
 
-  // Sync with server data when it changes (after a refresh).
-  useEffect(() => {
+  // Take over the server's data when it changes (after a refresh).
+  const [synced, setSynced] = useState(images);
+  if (synced !== images) {
+    setSynced(images);
     setItems(images);
-  }, [images]);
+  }
 
   // Drag & drop state.
   const [dragId, setDragId] = useState<number | null>(null);
