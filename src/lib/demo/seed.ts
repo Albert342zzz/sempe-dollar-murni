@@ -15,6 +15,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 export async function wipeDemo(db: PrismaClient) {
   // Children before parents (several relations are onDelete: Restrict).
   await db.archiveMonth.deleteMany(); // made-up archive only (see seedArchive)
+  await db.archiveCost.deleteMany(); // the same, see seedCosts
   await db.reminderSkip.deleteMany();
   await db.expense.deleteMany(); // categories stay: they come with the migration
   await db.attendance.deleteMany();
@@ -203,6 +204,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   await seedFinance(db, now, shops);
   await seedArchive(db, now, data.salesReports);
   await seedSeason(db, now, data);
+  await seedCosts(db, now);
 
   await db.siteEvent.createMany({ data: data.events });
   await db.faq.createMany({ data: data.faqs.map((f, i) => ({ ...f, sortOrder: i })) });
@@ -297,6 +299,40 @@ export async function seedArchive(db: PrismaClient, now: Date, reports: { period
     });
   }
   await db.archiveMonth.createMany({ data: rows });
+}
+
+// Cost history for the yearly HPP chart: four months a year, before the demo's
+// own production. Made-up numbers from the public default prices, with a year
+// missing on purpose to show a gap.
+export async function seedCosts(db: PrismaClient, now: Date) {
+  const thisYear = now.getUTCFullYear();
+  const start = thisYear - 9;
+  const names = flavors.slice(0, 5).map((f) => f.name);
+  const packs = ["3kg (karton)", "3kg (kaleng)"];
+  const materials = { "Tepung Tapioka": 12500, "Tepung Terigu": 11000, "Gula Pasir": 17000, "Telur Ayam": 28000, "Wijen Putih": 45000 };
+  let seed = 23;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const near = (n: number, step: number) => Math.round((n * (0.97 + rand() * 0.06)) / step) * step;
+  const rows = [];
+  for (let year = start; year < thisYear; year++) {
+    if (year === start + 4) continue;
+    const level = 0.6 + (0.38 * (year - start)) / (thisYear - start);
+    for (const month of [2, 5, 8, 11]) {
+      rows.push({
+        year,
+        month,
+        products: names.flatMap((flavor, i) =>
+          packs.map((size) => {
+            const price = priceBySize[size] * (1 + i * 0.04) * level;
+            return { flavor, size, hpp: near(price * 0.7, 100), price: Math.round(price / 1000) * 1000 };
+          }),
+        ),
+        materials: Object.entries(materials).map(([name, price]) => ({ name, unit: "kg", price: near(price * level, 50) })),
+        source: "Contoh (data demo)",
+      });
+    }
+  }
+  await db.archiveCost.createMany({ data: rows });
 }
 
 // Cash book: everyday spending from the start of last month until today, made-up
