@@ -44,6 +44,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/outlets": "Cabang & Toko",
   "/admin/faq": "FAQ",
   "/admin/users": "Pengguna",
+  "/admin/ai": "Pemantauan AI",
 };
 
 function ProfileMenu({ profile }: { profile: Promise<AccountInfo> }) {

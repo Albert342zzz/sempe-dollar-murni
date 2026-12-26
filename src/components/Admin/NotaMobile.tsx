@@ -33,6 +33,7 @@ import {
 } from "@/lib/nota";
 import { openDraft, storeDraft, storedDraft, subscribeDraft, type NotaDraft } from "@/lib/nota-draft";
 import { draftFromPhoto, type PhotoNotes, type PhotoWarning } from "@/lib/nota-photo/check";
+import { copyDraft, photoOutcome } from "@/lib/nota-photo/outcome";
 import { sendNotaPhoto } from "@/lib/nota-photo/send";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
@@ -734,7 +735,7 @@ function NotaForm({
     if (!res.reading.isNota) return setError("Foto ini sepertinya bukan nota. Coba lagi, seluruh kertasnya harus kelihatan.");
     const d = draftFromPhoto(res.reading, { flavors, sizes, customers, priceOf, today: maxDate ?? today });
     const keys = Object.keys(d.items);
-    setPhoto({ paperTotal: d.paperTotal, warnings: d.warnings, rowWarnings: d.rowWarnings });
+    setPhoto({ paperTotal: d.paperTotal, warnings: d.warnings, rowWarnings: d.rowWarnings, call: { id: res.callId, draft: copyDraft(d) } });
     setPhotoUrl(URL.createObjectURL(file));
     setDate(d.date);
     setCustomer(d.customer);
@@ -819,6 +820,7 @@ function NotaForm({
           debt,
           lines,
           allowDuplicate,
+          ...(photo?.call ? { photo: { callId: photo.call.id, outcome: photoOutcome(photo.call.draft, { date, customer, items, payMode, paidText }) } } : {}),
         });
         if (!res.ok && res.duplicate) {
           if (window.confirm(res.error)) save(true);

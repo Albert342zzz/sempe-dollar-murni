@@ -109,5 +109,5 @@ pnpm eval:nota --private                     # real photos, never committed
   photos kept outside the repository.
 - The holdout is small (6 notas) and has been read by now.
 - Only the phone form has the button.
-- Next: compare each draft with what the admin finally saved. That gives the
-  accuracy in real use, without anyone writing an answer key.
+- Accuracy in real use is measured by comparing each draft with the nota the
+  admin saved ([monitoring](monitoring.md)). Numbers will come after go-live.

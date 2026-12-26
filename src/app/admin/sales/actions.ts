@@ -23,6 +23,8 @@ import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
 import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { getSheets, isSheetsConfigured, parseSpreadsheetId, SheetsError } from "@/lib/google-sheets";
+import { parseOutcome, type PhotoOutcome } from "@/lib/nota-photo/outcome";
+import { savePhotoOutcome } from "@/lib/ai/feedback";
 import { autoPushYears, laterYears, pullMonth, pushYear } from "@/lib/sales-sheet-sync";
 
 // id: the saved receipt (new or edited), e.g. to open its invoice right away.
@@ -47,6 +49,7 @@ export type ReceiptInput = {
   debt?: number; // "Piutang awal": left unpaid at the sale, 0..receipt total
   lines: ReceiptLineInput[];
   allowDuplicate?: boolean; // the admin confirmed it really is a second receipt
+  photo?: { callId: string; outcome: PhotoOutcome }; // filled in from a photo: what the admin changed
 };
 
 const MAX_LINES = 50;
@@ -166,6 +169,8 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   // Keep the Google Sheets book in step (the year's piutang list shows older
   // years' receipts too, so later linked years are refreshed as well).
   after(() => autoPushYears(ym.year, ...laterYears(ym.year)));
+  const outcome = parseOutcome(input.photo?.outcome);
+  if (outcome) after(() => savePhotoOutcome(String(input.photo?.callId), outcome));
   return { ok: true, id: savedId };
 }
 

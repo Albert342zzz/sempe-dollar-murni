@@ -22,7 +22,7 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-export async function sendNotaPhoto(file: File): Promise<{ reading: NotaReading } | { error: string }> {
+export async function sendNotaPhoto(file: File): Promise<{ callId: string; reading: NotaReading } | { error: string }> {
   try {
     const form = new FormData();
     form.set("photo", new File([await shrink(file)], "nota.jpg", { type: "image/jpeg" }));
