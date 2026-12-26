@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSession, SESSION_COOKIE } from "@/lib/auth";
+import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { DEMO_ADMIN_EMAIL, isDemoDatabase } from "@/lib/demo/guard";
 import { limitByIp } from "@/lib/rate-limit";
 
@@ -21,12 +21,6 @@ export async function POST(req: Request) {
 
   const token = await createSession(DEMO_ADMIN_EMAIL);
   const res = NextResponse.redirect(new URL("/admin", req.url), 303);
-  res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60, // matches the 1h JWT
-    path: "/",
-  });
+  res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
   return res;
 }

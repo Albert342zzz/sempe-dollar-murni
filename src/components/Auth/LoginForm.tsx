@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FaGoogle } from "react-icons/fa";
 import { createClient } from "@/lib/supabase/client";
+import { NEXT_COOKIE, safePath } from "@/lib/safe-path";
 
 export default function LoginForm() {
   const [loading, setLoading] = useState(false);
@@ -11,6 +12,10 @@ export default function LoginForm() {
   async function signInWithGoogle() {
     setError(null);
     setLoading(true);
+    // Kept in a cookie, not in redirectTo: Supabase only accepts the exact
+    // callback address it was given.
+    const next = safePath(new URLSearchParams(window.location.search).get("next"), "");
+    if (next) document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax`;
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",

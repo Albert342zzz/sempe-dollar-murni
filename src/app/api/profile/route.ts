@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { prisma } from "@/lib/prisma";
 import { validateName, validatePhone } from "@/lib/validation";
-import { createSession, SESSION_COOKIE } from "@/lib/auth";
+import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -73,13 +73,7 @@ export async function POST(req: Request) {
   // Invited admins get their admin cookie right away, so they don't have to
   // log out and back in before /admin becomes reachable.
   if (profile.role === "ADMIN") {
-    res.cookies.set(SESSION_COOKIE, await createSession(email), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60,
-      path: "/",
-    });
+    res.cookies.set(SESSION_COOKIE, await createSession(email), sessionCookieOptions());
   }
 
   return res;
