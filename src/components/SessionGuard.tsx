@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-// Auto-logout once a session is 1 hour old. After that the UI returns to the
+// Auto-logout of customers once a session is 1 hour old. The admin session is
+// separate (its own cookie, see lib/auth.ts) and is left alone here. After that the UI returns to the
 // guest state (login icon). The login time is stored in localStorage so it
 // survives closing and reopening the tab.
 const MAX_SESSION_MS = 60 * 60 * 1000; // 1 hour
@@ -19,7 +20,6 @@ export default function SessionGuard() {
     async function logout() {
       localStorage.removeItem(LOGIN_AT_KEY);
       await supabase.auth.signOut();
-      await fetch("/api/admin/logout").catch(() => {});
       router.refresh();
     }
 
