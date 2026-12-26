@@ -5,6 +5,7 @@ import { isDemoMode } from "@/lib/demo/guard";
 import { limitByIp, rateLimit } from "@/lib/rate-limit";
 import { assistantProvider, runAssistant } from "@/lib/assistant/agent";
 import { ProviderError } from "@/lib/assistant/providers/types";
+import { logAiCall } from "@/lib/ai/log";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,7 @@ const Body = z.object({
 const fail = (error: string, status: number, headers?: HeadersInit) =>
   NextResponse.json({ error }, { status, headers });
 
-// POST /api/admin/assistant  { question, history? } -> { answer, steps, usage, provider, model }
+// POST /api/admin/assistant  { question, history? } -> { callId, answer, steps, usage, provider, model }
 export async function POST(req: Request) {
   if (!(await isAdmin())) return fail("Tidak diizinkan.", 403);
   const provider = assistantProvider();
@@ -47,14 +48,30 @@ export async function POST(req: Request) {
     return fail("Batas pertanyaan hari ini sudah habis.", 429, { "Retry-After": String(daily.retryAfter) });
   }
 
+  // Known before the answer is, so the browser can rate it (👍 / 👎).
+  const callId = crypto.randomUUID();
+  const started = Date.now();
+  const log = { id: callId, feature: "assistant" as const, provider: provider.name, question: body.data.question };
   try {
     const result = await runAssistant(body.data.question, { provider, history: body.data.history });
     console.info(
       `[assistant] ${result.stopReason} steps=${result.steps.length} ${result.provider}/${result.model} ` +
         `in=${result.usage.inputTokens} out=${result.usage.outputTokens}`,
     );
-    return NextResponse.json(result);
+    const stop = result.stopReason;
+    logAiCall({
+      ...log,
+      model: result.model,
+      status: stop === "refusal" ? "refusal" : stop === "max_tokens" || stop === "max_steps" ? "cut" : "ok",
+      ms: Date.now() - started,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+      answer: result.answer,
+      steps: result.steps,
+    });
+    return NextResponse.json({ callId, ...result });
   } catch (err) {
+    logAiCall({ ...log, model: provider.model, status: "error", error: err instanceof ProviderError ? err.kind : "other", ms: Date.now() - started });
     // Never show raw provider errors to the user; details go to the server log.
     if (err instanceof ProviderError) {
       console.error(`[assistant] ${provider.name} ${err.kind} ${err.status ?? ""}`, err.message);

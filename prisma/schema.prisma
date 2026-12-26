@@ -657,3 +657,27 @@ model SeasonPlan {
   targets   Json // [{ flavorId, target, before }], before = made before the web recorded it
   updatedAt DateTime @updatedAt
 }
+
+// One use of an AI feature: what it cost, how long it took, how it ended.
+// Written by lib/ai/log.ts, shown on /admin/ai. No photos and no text typed by
+// website visitors; the assistant's text is erased after 90 days.
+model AiCall {
+  id           String   @id @db.Uuid // made by the server before the call ends, so the browser can rate the answer
+  createdAt    DateTime @default(now())
+  feature      String // "assistant" | "nota-photo" | "chat" | "recommend" | "insight"
+  provider     String
+  model        String
+  status       String // "ok" | "error" | "refusal" | "cut" (hit a limit) | "stopped" (the visitor left)
+  error        String? // kind of failure, e.g. "rate_limit"
+  ms           Int
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costUsd      Float? // at the price of that day; null: price unknown
+  question     String? // admin assistant only, never in demo mode
+  answer       String?
+  steps        Json? // [{ tool, input, ok }]
+  rating       Int? // 1 = 👍, -1 = 👎
+  outcome      Json? // nota photo: what the admin changed before saving (lib/nota-photo/outcome.ts)
+
+  @@index([createdAt])
+}

@@ -7,7 +7,8 @@ import { limitByIp, rateLimit } from "@/lib/rate-limit";
 import { SIZE_CODES } from "@/lib/sales-codes";
 import { isPhotoReadingOn } from "@/lib/nota-photo/config";
 import { PHOTO_MAX_BYTES, preparePhoto } from "@/lib/nota-photo/prepare";
-import { readNotaPhoto } from "@/lib/nota-photo/read";
+import { photoModel, readNotaPhoto } from "@/lib/nota-photo/read";
+import { errorKind, logAiCall } from "@/lib/ai/log";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,7 +20,7 @@ const DAILY_LIMIT = Number(process.env.NOTA_PHOTO_DAILY_LIMIT) || (isDemoMode() 
 
 const fail = (error: string, status: number, headers?: HeadersInit) => NextResponse.json({ error }, { status, headers });
 
-// POST /api/admin/nota-photo  form-data { photo } -> { reading }
+// POST /api/admin/nota-photo  form-data { photo } -> { callId, reading }
 // Only reads. The photo isn't stored, and nothing is saved: the admin checks the
 // filled-in form and saves it like any other nota.
 export async function POST(req: Request) {
@@ -42,20 +43,26 @@ export async function POST(req: Request) {
   const daily = rateLimit("nota-photo:all", DAILY_LIMIT, 24 * HOUR);
   if (!daily.ok) return fail("Batas foto hari ini sudah habis. Isi nota seperti biasa.", 429, { "Retry-After": String(daily.retryAfter) });
 
+  // Known before the answer is, so the saved nota can be compared with this call.
+  const callId = crypto.randomUUID();
+  let started = Date.now();
+  const log = { id: callId, feature: "nota-photo" as const, provider: "anthropic" };
   try {
     const [flavors, sizes] = await Promise.all([
       prisma.flavor.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
       prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     ]);
-    const started = Date.now();
+    started = Date.now();
     const r = await readNotaPhoto(jpeg, {
       flavors: flavors.map((f) => f.name),
       sizes: [...new Set([...sizes.map((s) => s.label), ...SIZE_CODES.map((s) => s.label)])],
     });
     // Counts only: what is on the nota doesn't belong in the server log.
     console.info(`[nota-photo] ${r.model} nota=${r.reading.isNota} lines=${r.reading.lines.length} in=${r.inputTokens} out=${r.outputTokens} ${Date.now() - started}ms`);
-    return NextResponse.json({ reading: r.reading });
+    logAiCall({ ...log, model: r.model, status: "ok", ms: Date.now() - started, inputTokens: r.inputTokens, outputTokens: r.outputTokens });
+    return NextResponse.json({ callId, reading: r.reading });
   } catch (err) {
+    logAiCall({ ...log, model: photoModel(), status: "error", error: errorKind(err), ms: Date.now() - started });
     console.error("[nota-photo] failed", err instanceof Anthropic.APIError ? `${err.status} ${err.message}` : err);
     if (err instanceof Anthropic.RateLimitError) return fail("Layanan AI sedang sibuk, coba sebentar lagi.", 429);
     return fail("Foto belum bisa dibaca. Coba lagi, atau isi nota seperti biasa.", 502);

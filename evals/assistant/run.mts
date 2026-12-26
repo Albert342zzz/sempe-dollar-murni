@@ -13,6 +13,7 @@ import { runAssistant } from "../../src/lib/assistant/agent";
 import { runTool } from "../../src/lib/assistant/tools";
 import { anthropicProvider, type Effort } from "../../src/lib/assistant/providers/anthropic";
 import { geminiProvider } from "../../src/lib/assistant/providers/gemini";
+import { costUsd } from "../../src/lib/ai/prices";
 import { cases, type Case } from "./cases";
 import { frozenSalesSummary, TODAY } from "./dataset";
 import { gradeByCode, wordsIn, type Check } from "./grade";
@@ -28,9 +29,7 @@ const only = arg("only");
 const maxCost = Number(arg("max-cost") ?? 1);
 const chosen = cases.filter((c) => !only || c.category === only || c.id === only);
 
-// Dollars per million tokens, input and output (Claude pricing page, November 2026).
-const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-5": [2, 10] };
-const costOf = (model: string, input: number, output: number) => (PRICE[model] ? (input * PRICE[model][0] + output * PRICE[model][1]) / 1e6 : 0);
+const costOf = (model: string, input: number, output: number) => costUsd("anthropic", model, input, output) ?? 0;
 
 const MODELS: Record<string, { id: string; parallel: number }> = {
   haiku: { id: "claude-haiku-5-5", parallel: 8 },

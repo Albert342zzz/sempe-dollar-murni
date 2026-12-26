@@ -57,6 +57,21 @@ The admin photographs a paper receipt, Claude copies what is written, code check
 
 > 📖 [**Method, results and limits**](./docs/ai/nota-photo.md) · Run it: `pnpm eval:nota`
 
+### 📈 Monitored in real use
+
+<img src="./docs/images/ai-monitoring.png" width="270" align="right" alt="The AI monitoring page on a phone: cost over 30 days, number of calls, failures, answer time, and a chart of calls per day" />
+
+Evals cover the questions we thought of; monitoring shows the rest. Every AI call is logged with its cost, time, tokens and outcome.
+
+- **The saved receipt is the answer key.** The app compares the AI's draft with what the admin saved, which measures accuracy on real handwriting without labelling anything.
+- **Silent mistakes are counted in real use too:** corrected by the admin, though nothing asked to check it.
+- **👎 and failures** are listed with the question, the answer and the tools used, ready to become new eval questions.
+- **Private by design:** visitors' chat text is never stored, and the admin's questions are erased after 90 days.
+
+> 📖 [**What is logged, and how to read it**](./docs/ai/monitoring.md) · <sub>The picture shows the demo's made-up numbers.</sub>
+
+<br clear="right" />
+
 ---
 
 ## ✨ Highlights

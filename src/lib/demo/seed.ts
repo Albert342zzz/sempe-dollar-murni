@@ -8,6 +8,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
 import { convertQty } from "@/lib/hpp";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
+import { demoAiCalls } from "./ai-calls";
 import { buildDemoData } from "./data";
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -39,6 +40,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.salesReport.deleteMany();
   await db.salesCustomer.deleteMany();
   await db.siteEvent.deleteMany();
+  await db.aiCall.deleteMany();
   await db.userInvite.deleteMany();
   await db.userProfile.deleteMany();
   await db.faq.deleteMany();
@@ -136,6 +138,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     });
   }
 
+  await db.aiCall.createMany({ data: demoAiCalls(now) });
   await db.userProfile.createMany({ data: data.users });
   await db.userInvite.createMany({ data: data.invites });
 

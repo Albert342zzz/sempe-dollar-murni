@@ -7,14 +7,15 @@
 // floating chat window opened from the round button on every admin page).
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { FiAlertCircle, FiDatabase, FiMessageSquare, FiPlus, FiSend, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiDatabase, FiMessageSquare, FiPlus, FiSend, FiThumbsDown, FiThumbsUp, FiX } from "react-icons/fi";
+import { rateAnswer } from "@/app/admin/ai/actions";
 import Button from "@/components/Button";
 import AssistantMarkdown from "@/components/Admin/assistant/AssistantMarkdown";
 import { stepLabels, type StepInfo } from "@/lib/assistant/step-labels";
 
 type Msg =
   | { id: number; role: "user"; text: string }
-  | { id: number; role: "assistant"; text: string; steps: StepInfo[] }
+  | { id: number; role: "assistant"; text: string; steps: StepInfo[]; callId?: string }
   | { id: number; role: "error"; text: string; question: string };
 
 type Props = {
@@ -83,7 +84,7 @@ export default function AssistantChat({ enabled, providerLabel, suggestions, var
       const data = await res.json().catch(() => null);
       reply =
         res.ok && data?.answer
-          ? { id: nextId.current++, role: "assistant", text: data.answer, steps: data.steps ?? [] }
+          ? { id: nextId.current++, role: "assistant", text: data.answer, steps: data.steps ?? [], callId: data.callId }
           : { id: nextId.current++, role: "error", text: data?.error ?? "Terjadi kesalahan.", question: q };
     } catch {
       reply = {
@@ -123,7 +124,7 @@ export default function AssistantChat({ enabled, providerLabel, suggestions, var
   }
 
   return (
-    <div className={panel ? "flex h-full min-h-0 flex-col" : "flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh"}>
+    <div data-hide-tabbar={panel ? undefined : ""} className={panel ? "flex h-full min-h-0 flex-col" : "flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh"}>
       <header className={panel ? "bg-ink px-4 py-3 text-cream" : "border-b border-brown/10 px-4 py-4 sm:px-6 md:px-8"}>
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <div
@@ -306,7 +307,49 @@ function Bubble({
             ))}
           </div>
         )}
+        {msg.callId && <RateAnswer callId={msg.callId} />}
       </div>
+    </div>
+  );
+}
+
+// 👍 / 👎, read back on /admin/ai. Tapping the same one again takes it back.
+function RateAnswer({ callId }: { callId: string }) {
+  const [rating, setRating] = useState<1 | -1 | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  async function rate(value: 1 | -1) {
+    const before = rating;
+    const next = rating === value ? null : value;
+    setRating(next);
+    setFailed(false);
+    const ok = await rateAnswer(callId, next).then((r) => r.ok, () => false);
+    if (ok) return;
+    setRating(before);
+    setFailed(true);
+  }
+
+  const button = (value: 1 | -1, label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={rating === value}
+      onClick={() => void rate(value)}
+      className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-lg transition sm:h-8 sm:w-8 sm:rounded-lg sm:text-base ${
+        rating === value ? (value === 1 ? "bg-olive text-white" : "bg-red-600 text-white") : "text-ink/50 hover:bg-brown/10 hover:text-ink"
+      }`}
+    >
+      {icon}
+    </button>
+  );
+  return (
+    <div className="mt-2 flex items-center gap-1">
+      {button(1, "Jawaban benar", <FiThumbsUp />)}
+      {button(-1, "Jawaban salah", <FiThumbsDown />)}
+      <span role="status" className="ml-1 text-sm text-ink/60">
+        {failed ? "Belum tersimpan, coba lagi." : rating ? "Terima kasih." : ""}
+      </span>
     </div>
   );
 }

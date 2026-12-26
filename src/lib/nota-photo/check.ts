@@ -7,6 +7,7 @@
 
 import { cleanCustomerName, customerKey } from "@/lib/customer-key";
 import { itemKey, rupiahText, type DraftItems, type PayMode } from "@/lib/nota";
+import type { PhotoDraftCopy } from "@/lib/nota-photo/outcome";
 import type { NotaReading } from "@/lib/nota-photo/reading";
 
 // total: the paper's total differs. The form shows that one live instead, so it
@@ -14,7 +15,13 @@ import type { NotaReading } from "@/lib/nota-photo/reading";
 export type PhotoWarning = { about: "items" | "date" | "shop" | "payment"; text: string; total?: true };
 
 // What the form keeps showing next to a draft that came from a photo.
-export type PhotoNotes = { paperTotal: number | null; warnings: PhotoWarning[]; rowWarnings: Record<string, string> };
+export type PhotoNotes = {
+  paperTotal: number | null;
+  warnings: PhotoWarning[];
+  rowWarnings: Record<string, string>;
+  // For measuring: which AI call this was, and the draft before the admin touched it.
+  call?: { id: string; draft: PhotoDraftCopy };
+};
 
 export type PhotoDraft = PhotoNotes & {
   date: string;
