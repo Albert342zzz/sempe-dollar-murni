@@ -219,6 +219,7 @@ export async function linkSpreadsheet(year: number, link: string): Promise<Sheet
       update: { spreadsheetId, lastPushedAt: null },
     });
     revalidatePath("/admin/sales");
+    revalidatePath("/admin/sheets");
     return { ok: true, message: `Terhubung ke "${title}".` };
   } catch (e) {
     return sheetError(e);
@@ -230,6 +231,7 @@ export async function unlinkSpreadsheet(year: number): Promise<SheetState> {
   if (isDemoMode()) return { ok: false, error: DEMO_LOCKED_MESSAGE };
   await prisma.salesSpreadsheet.deleteMany({ where: { year: Number(year) } });
   revalidatePath("/admin/sales");
+  revalidatePath("/admin/sheets");
   return { ok: true };
 }
 
@@ -239,6 +241,7 @@ export async function pushToSheet(year: number): Promise<SheetState> {
   try {
     const { receipts } = await pushYear(Number(year));
     revalidatePath("/admin/sales");
+    revalidatePath("/admin/sheets");
     return { ok: true, message: `Google Sheets ${year} diperbarui (${receipts} nota).` };
   } catch (e) {
     return sheetError(e);
