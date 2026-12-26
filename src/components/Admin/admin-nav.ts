@@ -31,6 +31,7 @@ import {
   FiColumns,
   FiShare2,
   FiCheckSquare,
+  FiTarget,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 
@@ -72,6 +73,7 @@ export const NAV: (NavItem | NavGroup)[] = [
       { icon: FiLayers, label: "Bahan Baku", href: "/admin/materials" },
       { icon: FiBookOpen, label: "Resep & HPP", href: "/admin/recipes" },
       { icon: FiActivity, label: "Catat Produksi", href: "/admin/production-log" },
+      { icon: FiTarget, label: "Rencana Lebaran", href: "/admin/season" },
       { icon: FiCalendar, label: "Absensi Karyawan", href: "/admin/attendance" },
       { icon: FiArchive, label: "Stok Barang Jadi", href: "/admin/stock" },
       { icon: FiClipboard, label: "Rencana Produksi", href: "/admin/production" },

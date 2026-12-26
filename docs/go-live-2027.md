@@ -34,11 +34,11 @@ pnpm db:deploy:prod                                                      # appli
 node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
 ```
 
-Pending since the last release (14):
+Pending since the last release (15):
 `sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
 `production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
-`archive_months_rls`, `reminder_skips_rls`.
+`archive_months_rls`, `reminder_skips_rls`, `season_plan`.
 
 - [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
       and re-run

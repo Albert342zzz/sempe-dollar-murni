@@ -30,6 +30,7 @@ function revalidate() {
   revalidatePath("/admin/materials", "layout");
   revalidatePath("/admin/recipes");
   revalidatePath("/admin/shopping");
+  revalidatePath("/admin/season");
   revalidatePath("/admin");
   // Keep the Google Sheets copies in step.
   after(() => autoPushBooks("KEUANGAN", "HPP"));
