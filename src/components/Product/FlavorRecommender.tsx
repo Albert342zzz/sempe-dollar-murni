@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FiZap, FiSend } from "react-icons/fi";
 import { flavors } from "@/lib/flavors";
 import Spinner from "@/components/Spinner";
+import BoldText from "@/components/BoldText";
 
 const PREFS = [
   "Yang manis",
@@ -114,7 +115,7 @@ export default function FlavorRecommender() {
 
       {result && !loading && (
         <div className="mt-5 rounded-2xl border border-brown/10 bg-cream p-4">
-          <p className="leading-relaxed text-ink/80">{result}</p>
+          <p className="leading-relaxed whitespace-pre-line text-ink/80"><BoldText text={result} /></p>
           {matched.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2 border-t border-brown/10 pt-3">
               {matched.map((f) => (
