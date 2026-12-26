@@ -1,14 +1,42 @@
 # Sempe Dollar Murni — AI‑Integrated Company Profile & E‑Commerce
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Site-b8623d?style=for-the-badge&logo=vercel&logoColor=white)](https://sempe-dollar-murni.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_It-b8623d?style=for-the-badge&logo=vercel&logoColor=white)](https://sempe-dollar-murni-demo.vercel.app/)
 [![CI](https://github.com/Albert342zzz/sempe-dollar-murni/actions/workflows/ci.yml/badge.svg)](https://github.com/Albert342zzz/sempe-dollar-murni/actions/workflows/ci.yml)
 
-A full‑stack web app for **Sempe Dollar Murni**, a real Indonesian UMKM (small business) making traditional crunchy *Sempe* snacks in Temanggung since 1986. It combines a public storefront, a full admin panel, and **three AI features** — built to showcase full‑stack + AI engineering.
+A full‑stack web app for **Sempe Dollar Murni**, a real Indonesian UMKM (small business) making traditional crunchy *Sempe* snacks in Temanggung since 1986. It combines a public storefront, a full admin panel (receipts, cash book, stock, recipe costs, attendance), and **AI features whose answers are measured, not assumed**.
 
-> **🔗 Live demo:** **<https://sempe-dollar-murni.vercel.app/>**
-> **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind v4 · Prisma 7 · Supabase · Google Gemini
+> **🔗 Live demo:** **<https://sempe-dollar-murni-demo.vercel.app/>** (made‑up data; on the login page, choose **"Masuk sebagai Admin Demo"** to open the admin panel)
+> **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind v4 · Prisma 7 · Supabase · Claude · Google Gemini
 
-<!-- Add a screenshot or the generated OG image here, e.g.: ![Preview](./docs/preview.png) -->
+<p align="center">
+  <img src="./docs/images/home.png" width="270" alt="Admin home on a phone: cash balance, today's sales and large menu icons" />
+  &nbsp;&nbsp;
+  <img src="./docs/images/assistant.png" width="270" alt="The admin assistant names March as the best month of 2026, then says October's unpaid amount was not recorded, so it is unknown and not zero" />
+</p>
+<p align="center"><sub>The admin panel on a phone, and the AI assistant saying "unknown, not zero" when the data isn't there.</sub></p>
+
+---
+
+## 📊 Measured AI: 92% → 100% on the same model
+
+The admin assistant is an agent that answers questions about sales ("which month was best?") by calling typed tools. A wrong number could lead to a wrong business decision, so its answers are tested with an **eval set of 72 questions** on frozen, made‑up data.
+
+| Claude Haiku 5.5 | Before | After |
+|---|---|---|
+| Main questions answered correctly | 168/183 (92%) | **124/124 (100%)** |
+| Holdout questions (aimed at weak spots, not used for tuning) | 11/30 (37%) | **20/20 (100%)** |
+| Slow answers (p95) | 5.4 s | **3.7 s** |
+| Typical answer length | 42 words | **25 words** |
+| Cost per question | $0.0005 | $0.0005 |
+
+<sub>Each question was asked two or three times. 100% means "no known failures", not "never wrong".</sub>
+
+- **The tool was the problem, not the model.** Before the fixes, Sonnet 5.5 failed on the same two questions as Haiku 5.5 at 18× the cost. Better tool results fixed them, so the cheapest model stayed.
+- **Graded by code first.** Every amount in an answer must come from a tool, or from simple arithmetic on it. An AI judge only decides yes/no rules that numbers can't show.
+- **The graders are tested too.** One of them accepted 19% of random amounts until it was tightened to 5%.
+- **A fix caused a new error,** found by reading answers by hand. It is now a permanent check.
+
+> 📖 [**Method, results and limits**](./docs/ai/evals.md) · [Assistant design](./docs/ai/admin-assistant.md) · [AI roadmap](./docs/ai/roadmap.md) · Run it: `pnpm eval`
 
 ---
 
@@ -31,22 +59,23 @@ A full‑stack web app for **Sempe Dollar Murni**, a real Indonesian UMKM (small
 - **Users** — role management (USER / ADMIN)
 - Web‑traffic **Insight** (WhatsApp‑click / product‑view tracking)
 
-### 🧠 AI features (Google Gemini)
-1. **"Mbak Sempe" chat assistant** — streaming customer‑service chat; the system prompt is built live from the DB (flavors + current prices), so answers are always accurate.
-2. **Sales‑report insight** — upload an Excel of a month's sales → deterministic parser extracts the numbers → Gemini narrates a summary.
-3. **Cross‑report analytics** — statistics across all months (growth, z‑score anomalies, linear‑regression forecast) → Gemini turns the findings into a readable analysis.
+### 🧠 AI features (Claude or Gemini, chosen by configuration)
+1. **Admin assistant** — an agent with a hand‑written tool loop, zod‑validated arguments, step and daily caps, and one adapter per AI provider. [Measured with evals](./docs/ai/evals.md).
+2. **"Mbak Sempe" chat assistant** — streaming customer‑service chat; the system prompt is built live from the DB (flavors + current prices), so answers are always accurate.
+3. **Sales‑report insight** — upload an Excel of a month's sales → deterministic parser extracts the numbers → the model narrates a summary.
+4. **Cross‑report analytics** — statistics across all months (growth, z‑score anomalies, linear‑regression forecast) → the model turns the findings into a readable analysis.
 
 ---
 
 ## 🧩 The key engineering principle: **hybrid AI — code computes, AI narrates**
 
-Every number is calculated by deterministic code; the LLM only *interprets and phrases* pre‑computed, **anonymized aggregates**. This keeps results accurate and reproducible, protects privacy (no customer names/transactions ever leave the server), and stays comfortably within the Gemini free tier. Every AI feature also has a **template fallback** (toggle `USE_AI_INSIGHT=false`).
+Totals, trends and forecasts are calculated by deterministic code; the LLM *interprets and phrases* pre‑computed, **anonymized aggregates**. The assistant may compare two of those numbers, and the evals check that arithmetic. This keeps results accurate and reproducible, protects privacy (no customer names/transactions ever leave the server), and keeps prompts small and cheap. The written insights also have a **template fallback** (toggle `USE_AI_INSIGHT=false`).
 
 ```
 Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, forecast)
                                         │  (aggregates only — no PII)
                                         ▼
-                              Google Gemini  ─►  natural‑language narrative
+                             Claude / Gemini ─►  natural‑language narrative
 ```
 
 > 📖 **Deep dive:** [**How the AI works**](./docs/AI.md) — a plain‑English, no‑ML‑background walkthrough of each AI feature.
@@ -61,11 +90,11 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
                  │        │                 │                  │                 │               │
                  │        ▼                 ▼                  ▼                 ▼               │
                  │   React 19 UI      proxy.ts (JWT       /api/chat        Prisma 7            │
-                 │   Tailwind v4      admin guard)        (Gemini stream)  (driver adapter)    │
+                 │   Tailwind v4      admin guard)        (AI stream)      (driver adapter)    │
                  └────────────────────────────────────────────┬───────────────────┬────────────┘
                                                               │                   │
                                     Supabase Auth (Google) ◄──┘                   ▼
-                                    Google Gemini API                    Supabase PostgreSQL
+                                    Claude / Gemini API                  Supabase PostgreSQL
 ```
 
 - **Dual auth:** Supabase session (customers) + a separate signed **JWT cookie** (jose) that gates `/admin/*` via `proxy.ts` middleware, issued only when the DB role is `ADMIN`. The admin session lasts 30 days and re‑checks the role in the database every hour; customer sessions are logged out after an hour.
@@ -82,7 +111,7 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
 | Styling | Tailwind CSS v4 |
 | Database | Supabase PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) |
 | Auth | Supabase Auth (Google OAuth) + `jose` JWT for admin |
-| AI | Google Gemini via `@google/genai` (streaming chat + narration) |
+| AI | Claude via `@anthropic-ai/sdk` and Google Gemini via `@google/genai` (agent with tools, streaming chat, narration) |
 | Charts | Recharts (validated colorblind‑safe palette) |
 | Excel | SheetJS (`xlsx`) |
 | Images | `sharp` (resize → WebP) |
@@ -91,7 +120,7 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
 
 ## 🚀 Getting started
 
-**Prerequisites:** Node 20+, `pnpm`, a Supabase project, and a (free) Google AI Studio API key.
+**Prerequisites:** Node 20+, `pnpm`, a Supabase project, and an API key for Google AI Studio (free) or Claude.
 
 ```bash
 # 1. Install
@@ -109,7 +138,7 @@ pnpm dev            # http://localhost:3000
 ```
 
 ### Environment variables
-See [`.env.example`](./.env.example) — `DATABASE_URL` / `DIRECT_URL` (Supabase), `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY`, `GEMINI_API_KEY`, and `NEXT_PUBLIC_SITE_URL`.
+See [`.env.example`](./.env.example) — `DATABASE_URL` / `DIRECT_URL` (Supabase), `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, and `NEXT_PUBLIC_SITE_URL`.
 
 ### First admin
 New sign‑ups default to `USER`. Promote your account to `ADMIN` once via Prisma Studio (`pnpm prisma studio`) or SQL; afterwards roles are managed in **Admin → Pengguna**, where you can also **add a user by email before they have ever signed up** — the invite is consumed on their first Google login and the role applied automatically.
@@ -123,9 +152,10 @@ The deterministic core — the Excel **sales parser** and the **cross‑report a
 ```bash
 pnpm test          # run once
 pnpm test:watch    # watch mode
+pnpm eval          # AI evals; calls a paid API, so never part of CI
 ```
 
-Every push and PR to `main` runs **lint → unit tests → production build** via [GitHub Actions](./.github/workflows/ci.yml). The build doubles as the type check (it resolves the Next.js generated types and native modules that a standalone `tsc` does not).
+Every push and PR to `main` and `demo` runs **lint → unit tests → production build** via [GitHub Actions](./.github/workflows/ci.yml). The build doubles as the type check (it resolves the Next.js generated types and native modules that a standalone `tsc` does not).
 
 ---
 
@@ -133,7 +163,7 @@ Every push and PR to `main` runs **lint → unit tests → production build** vi
 
 1. Push to GitHub and import the repo in Vercel.
 2. Add all env vars from `.env.example` (set `NEXT_PUBLIC_SITE_URL` to the Vercel URL).
-3. Deploy. Migrations run against Supabase; `sharp` and the Gemini/Prisma routes run on the Node runtime.
+3. Deploy. Migrations run against Supabase; `sharp` and the AI/Prisma routes run on the Node runtime.
 
 ### Demo environment
 
@@ -141,7 +171,7 @@ The same repo runs a second deployment for showcasing the admin panel with **fak
 
 | | Production | Demo |
 |---|---|---|
-| Vercel project | `sempe-dollar-murni` (branch `main`) | `sempe-dollar-murni-demo` (branch `demo`) |
+| Deployed from | branch `main` | branch `demo` |
 | Database | real Supabase project | separate Supabase project, seeded by `pnpm db:seed-demo` |
 | Extras | — | `DEMO_MODE=true`: one‑click **"Masuk sebagai Admin Demo"**, banner, nightly reset (Vercel Cron → `/api/demo/reset`) |
 
@@ -163,12 +193,13 @@ src/
 ├─ app/
 │  ├─ (public)/            # storefront: home, product, gallery, contact, cart, my-orders
 │  ├─ admin/               # dashboard, products, orders, reports, analytics, gallery, users, insights
-│  ├─ api/                 # chat (Gemini stream), gallery image serving/upload, orders, products
+│  ├─ api/                 # chat (AI stream), assistant, gallery image serving/upload, orders, products
 │  ├─ opengraph-image.tsx  # dynamic OG card · robots.ts · sitemap.ts
 │  └─ auth/callback         # OAuth callback (issues admin JWT when role = ADMIN)
 ├─ components/             # UI (Header, Chat widget, admin managers, Recharts wrappers…)
-├─ lib/                    # sales-parser, sales-analytics, *-insight (Gemini), auth, prisma…
+├─ lib/                    # sales-parser, sales-analytics, assistant (agent), auth, prisma…
 └─ generated/prisma/       # generated Prisma client
+evals/                     # assistant question set, graders and runner
 prisma/                    # schema + migrations + seed
 ```
 

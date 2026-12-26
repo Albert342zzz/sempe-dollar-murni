@@ -1,6 +1,6 @@
 # How the AI Works
 
-This project uses AI (Google Gemini) in four places. This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
+This project uses AI in four simple places, described here with Google Gemini (they can also run on Claude, chosen by `AI_PROVIDER`), plus an admin assistant with its own [design](./ai/admin-assistant.md) and [evals](./ai/evals.md). This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
 
 ---
 
