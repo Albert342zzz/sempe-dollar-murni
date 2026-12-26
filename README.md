@@ -12,8 +12,10 @@ A full‑stack web app for **Sempe Dollar Murni**, a real Indonesian UMKM (small
   <img src="./docs/images/home.png" width="270" alt="Admin home on a phone: cash balance, today's sales and large menu icons" />
   &nbsp;&nbsp;
   <img src="./docs/images/assistant.png" width="270" alt="The admin assistant names March as the best month of 2026, then says October's unpaid amount was not recorded, so it is unknown and not zero" />
+  &nbsp;&nbsp;
+  <img src="./docs/images/nota-photo.png" width="270" alt="A photo of a handwritten receipt above the form the AI filled in; a yellow note says 7 × 22,000 is 154,000, not the 145,000 written on the paper" />
 </p>
-<p align="center"><sub>The admin panel on a phone, and the AI assistant saying "unknown, not zero" when the data isn't there.</sub></p>
+<p align="center"><sub>The admin panel on a phone; the AI assistant saying "unknown, not zero" when the data isn't there; and a paper receipt read from a photo, with the paper's own calculation mistake marked.</sub></p>
 
 ---
 
@@ -38,6 +40,23 @@ The admin assistant is an agent that answers questions about sales ("which month
 
 > 📖 [**Method, results and limits**](./docs/ai/evals.md) · [Assistant design](./docs/ai/admin-assistant.md) · [AI roadmap](./docs/ai/roadmap.md) · Run it: `pnpm eval`
 
+### 📷 Handwritten receipt → draft, with no silent mistakes
+
+The admin photographs a paper receipt, Claude copies what is written, code checks the arithmetic, and the admin compares and saves.
+
+| Claude Haiku 5.5, 27 made‑up receipts × 3 | |
+|---|---|
+| Product lines right | **189/189** |
+| Whole receipts right | **78/81 (96%)** |
+| Mistakes without a warning | **0** |
+| Per photo | $0.0007, 3 seconds |
+
+- **The AI copies, code judges.** Quantity × price must match the amount and the total, so the model is never asked how sure it is.
+- **The checks were attacked on purpose.** Wrong quantities, prices and sizes are always noticed; a wrong flavor never is, because all flavors cost the same. So the screen asks the admin to compare the flavors.
+- **Honest limit:** the photos are drawn with handwriting fonts. Accuracy on real handwriting is still to be measured.
+
+> 📖 [**Method, results and limits**](./docs/ai/nota-photo.md) · Run it: `pnpm eval:nota`
+
 ---
 
 ## ✨ Highlights
@@ -61,15 +80,16 @@ The admin assistant is an agent that answers questions about sales ("which month
 
 ### 🧠 AI features (Claude or Gemini, chosen by configuration)
 1. **Admin assistant** — an agent with a hand‑written tool loop, zod‑validated arguments, step and daily caps, and one adapter per AI provider. [Measured with evals](./docs/ai/evals.md).
-2. **"Mbak Sempe" chat assistant** — streaming customer‑service chat; the system prompt is built live from the DB (flavors + current prices), so answers are always accurate.
-3. **Sales‑report insight** — upload an Excel of a month's sales → deterministic parser extracts the numbers → the model narrates a summary.
-4. **Cross‑report analytics** — statistics across all months (growth, z‑score anomalies, linear‑regression forecast) → the model turns the findings into a readable analysis.
+2. **Photo → receipt** — Claude vision with structured output reads a handwritten receipt into a draft; arithmetic checks mark what doesn't fit, and a person saves it. [Measured too](./docs/ai/nota-photo.md).
+3. **"Mbak Sempe" chat assistant** — streaming customer‑service chat; the system prompt is built live from the DB (flavors + current prices), so answers are always accurate.
+4. **Sales‑report insight** — upload an Excel of a month's sales → deterministic parser extracts the numbers → the model narrates a summary.
+5. **Cross‑report analytics** — statistics across all months (growth, z‑score anomalies, linear‑regression forecast) → the model turns the findings into a readable analysis.
 
 ---
 
 ## 🧩 The key engineering principle: **hybrid AI — code computes, AI narrates**
 
-Totals, trends and forecasts are calculated by deterministic code; the LLM *interprets and phrases* pre‑computed, **anonymized aggregates**. The assistant may compare two of those numbers, and the evals check that arithmetic. This keeps results accurate and reproducible, protects privacy (no customer names/transactions ever leave the server), and keeps prompts small and cheap. The written insights also have a **template fallback** (toggle `USE_AI_INSIGHT=false`).
+Totals, trends and forecasts are calculated by deterministic code; the LLM *interprets and phrases* pre‑computed, **anonymized aggregates**. The assistant may compare two of those numbers, and the evals check that arithmetic. This keeps results accurate and reproducible, protects privacy (these features send no customer names or single transactions; only the receipt photo does, [as described here](./docs/ai/nota-photo.md#privacy-and-cost-limits)), and keeps prompts small and cheap. The written insights also have a **template fallback** (toggle `USE_AI_INSIGHT=false`).
 
 ```
 Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, forecast)
