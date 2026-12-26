@@ -26,6 +26,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/reports": "Laporan",
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",
+  "/admin/season": "Rencana Lebaran",
   "/admin/production-log": "Catat Produksi",
   "/admin/cashbook": "Buku Kas",
   "/admin/accounts": "Kas & Bank",

@@ -355,8 +355,14 @@ export function shoppingList(
     else noPackaging.add(p.sizeId);
   }
 
+  return { rows: toShoppingRows(needs, ctx.materials, keepMinStock), noRecipe: [...noRecipe], noPackaging: [...noPackaging] };
+}
+
+// What to buy to cover `needs` (material id → quantity in its own unit), most
+// important first: what is short, then what is in stock.
+export function toShoppingRows(needs: Map<number, number>, materials: Map<number, MaterialCost>, keepMinStock = false): ShoppingRow[] {
   const rows = [...needs].map(([id, raw]) => {
-    const material = ctx.materials.get(id)!;
+    const material = materials.get(id)!;
     const need = ceil3(raw);
     const reserve = keepMinStock ? material.minStock : 0;
     const toBuy = Math.max(0, ceil3(need + reserve - material.stock));
@@ -370,8 +376,7 @@ export function shoppingList(
       Number(b.toBuy > 0) - Number(a.toBuy > 0) ||
       a.material.name.localeCompare(b.material.name)
   );
-
-  return { rows, noRecipe: [...noRecipe], noPackaging: [...noPackaging] };
+  return rows;
 }
 
 // HPP of every flavor × size that has a complete recipe and packaging,
