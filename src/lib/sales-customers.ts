@@ -1,5 +1,5 @@
 // The shop list ("Daftar toko"). Names typed on receipts are matched without
-// caring about case or extra spaces, so "Prima Rasa" and "prima  rasa" are the
+// caring about case or extra spaces, so "Mawar Indah" and "mawar  indah" are the
 // same shop.
 
 import { prisma } from "@/lib/prisma";

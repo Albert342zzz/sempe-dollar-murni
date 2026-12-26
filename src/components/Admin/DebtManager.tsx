@@ -335,7 +335,7 @@ function OpeningSection({
               maxLength={100}
               value={customer}
               onChange={(e) => setCustomer(e.target.value)}
-              placeholder="mis. Toko Prima Rasa"
+              placeholder="mis. Toko Mawar Indah"
               className={inputClass}
             />
             <datalist id="opening-customers">
