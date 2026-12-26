@@ -374,7 +374,7 @@ export default function SalesEntryManager(props: Props) {
               maxLength={100}
               value={customer}
               onChange={(e) => changeCustomer(e.target.value)}
-              placeholder="mis. Toko Prima Rasa"
+              placeholder="mis. Toko Mawar Indah"
               className={inputClass}
             />
             <datalist id="sales-customers">

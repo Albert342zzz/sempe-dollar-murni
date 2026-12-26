@@ -42,7 +42,7 @@ const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// Names that are probably the same shop: "Toko Prima Rasa", "prima rasa", "PrimaRasa".
+// Names that are probably the same shop: "Toko Mawar Indah", "mawar indah", "MawarIndah".
 const looseKey = (name: string) => name.toLowerCase().replace(/\b(toko|tk|warung|wr)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 
 export default function CustomerManager({

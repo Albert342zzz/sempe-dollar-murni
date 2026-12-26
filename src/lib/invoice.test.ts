@@ -4,7 +4,7 @@ import { invoiceFileName, invoiceSummary, paginate, shortDate, type InvoiceData 
 const base: InvoiceData = {
   code: "2026-12-003",
   date: "2026-12-15",
-  customer: "Toko Lezat",
+  customer: "Toko Melati",
   customerContact: "",
   lines: [
     { name: "Wijen", size: "350gr", qty: 10, unitPrice: 30_000, amount: 300_000 },
@@ -77,7 +77,7 @@ describe("paginate", () => {
 
 describe("invoiceFileName", () => {
   it("makes a safe file name", () => {
-    expect(invoiceFileName({ code: "2026-12-003", customer: "Toko Lezat / Pak Budi's" })).toBe("Invoice-2026-12-003-Toko-Lezat-Pak-Budis.png");
+    expect(invoiceFileName({ code: "2026-12-003", customer: "Toko Melati / Pak Budi's" })).toBe("Invoice-2026-12-003-Toko-Melati-Pak-Budis.png");
     expect(invoiceFileName({ code: "", customer: "" })).toBe("Invoice-nota.png");
     expect(invoiceFileName({ code: "2026-12-003", customer: "Lezat" }, 2, 3)).toBe("Invoice-2026-12-003-Lezat-hal-2.png");
   });
