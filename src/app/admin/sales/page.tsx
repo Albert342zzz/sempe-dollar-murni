@@ -13,6 +13,7 @@ import { accountOptions } from "@/lib/accounts-data";
 import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
 import { waPhone, type ShopLast } from "@/lib/nota";
 import { todayWib } from "@/lib/materials";
+import { isPhotoReadingOn } from "@/lib/nota-photo/config";
 
 export const dynamic = "force-dynamic";
 
@@ -164,6 +165,7 @@ export default async function SalesEntryPage({
           customers={customers.map((c) => c.name)}
           customerPrices={customerPrices}
           priceNotes={priceNotes}
+          photoOn={isPhotoReadingOn()}
           shopLasts={shopLasts}
           shopPhones={shopPhones}
           autoSync={!!sheet && isSheetsConfigured()}

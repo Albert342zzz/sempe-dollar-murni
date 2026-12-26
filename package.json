@@ -17,6 +17,7 @@
     "db:seed-demo": "tsx prisma/seed-demo.ts",
     "db:studio": "prisma studio",
     "eval": "tsx evals/assistant/run.mts",
+    "eval:nota": "tsx evals/nota/run.mts",
     "assistant": "tsx scripts/ask-assistant.mts",
     "archive:import": "tsx scripts/import-archive.mts",
     "costs:import": "tsx scripts/import-costs.mts",
