@@ -17,6 +17,12 @@ describe("parseDraft", () => {
   it("gives the nota back, without products that have no quantity", () => {
     expect(parse(draft)).toEqual({ ...draft, items: { "wijen|250gr": draft.items["wijen|250gr"] } });
   });
+  it("keeps the notes of a photo, and drops broken ones", () => {
+    const photo = { paperTotal: 45_000, warnings: [{ about: "date", text: "Cek tanggal" }], rowWarnings: { "wijen|250gr": "Cek jumlah" } };
+    expect(parse({ ...draft, photo })?.photo).toEqual(photo);
+    expect(parse({ ...draft, photo: { ...photo, warnings: [{ about: "x" }, 3] } })?.photo?.warnings).toEqual([]);
+    expect(parse({ ...draft, photo: "x" })).not.toHaveProperty("photo");
+  });
   it("forgets it after three days", () => {
     expect(parse(draft, NOW + 2 * 86_400_000)).not.toBeNull();
     expect(parse(draft, NOW + 4 * 86_400_000)).toBeNull();

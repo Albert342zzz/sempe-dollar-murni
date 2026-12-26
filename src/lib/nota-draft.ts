@@ -2,14 +2,27 @@
 // browser or a lost connection doesn't cost the typing. Client-safe.
 
 import type { DraftItems, PayMode } from "@/lib/nota";
+import type { PhotoNotes, PhotoWarning } from "@/lib/nota-photo/check";
 
-export type NotaDraft = { savedAt: number; date: string; customer: string; items: DraftItems; payMode: PayMode; paidText: string; note: string };
+export type NotaDraft = { savedAt: number; date: string; customer: string; items: DraftItems; payMode: PayMode; paidText: string; note: string; photo?: PhotoNotes };
 
 export const DRAFT_KEY = "sdm_nota_draft";
 const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000; // older than this it is forgotten, not unfinished
 const PAY_MODES: PayMode[] = ["LUNAS", "SEBAGIAN", "BELUM"];
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
+
+// The "check this" notes of a nota that was filled in from a photo: kept with
+// the draft, or a reload would turn a doubtful nota into a normal looking one.
+function photoNotes(v: unknown): PhotoNotes | undefined {
+  const p = v as Partial<PhotoNotes> | undefined;
+  if (!p || !Array.isArray(p.warnings) || typeof p.rowWarnings !== "object" || p.rowWarnings === null) return undefined;
+  return {
+    paperTotal: typeof p.paperTotal === "number" ? p.paperTotal : null,
+    warnings: p.warnings.filter((w): w is PhotoWarning => typeof w?.text === "string" && ["items", "date", "shop", "payment"].includes(w.about)),
+    rowWarnings: Object.fromEntries(Object.entries(p.rowWarnings).filter(([, t]) => typeof t === "string")),
+  };
+}
 
 // The stored text as a draft; null when there is none worth continuing.
 // Products that no longer exist are left out.
@@ -26,6 +39,7 @@ export function parseDraft(stored: string | null, now: number, flavorIds: string
       }
     }
     if (!Object.keys(items).length) return null;
+    const photo = photoNotes(d.photo);
     return {
       savedAt: d.savedAt,
       date: text(d.date),
@@ -34,6 +48,7 @@ export function parseDraft(stored: string | null, now: number, flavorIds: string
       payMode: PAY_MODES.includes(d.payMode as PayMode) ? (d.payMode as PayMode) : "LUNAS",
       paidText: text(d.paidText),
       note: text(d.note),
+      ...(photo ? { photo } : {}),
     };
   } catch {
     return null;

@@ -1,6 +1,6 @@
 # How the AI Works
 
-This project uses AI in four simple places, described here with Google Gemini (they can also run on Claude, chosen by `AI_PROVIDER`), plus an admin assistant with its own [design](./ai/admin-assistant.md) and [evals](./ai/evals.md). This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
+This project uses AI in four simple places, described here with Google Gemini (they can also run on Claude, chosen by `AI_PROVIDER`), plus an admin assistant with its own [design](./ai/admin-assistant.md) and [evals](./ai/evals.md), and [reading handwritten notas from a photo](./ai/nota-photo.md). This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
 
 ---
 
@@ -8,7 +8,7 @@ This project uses AI in four simple places, described here with Google Gemini (t
 
 An LLM (Large Language Model) like Gemini is great at *language* — writing and summarizing in natural, human‑sounding text. But it is **not** reliable at exact arithmetic, and sending it private data has privacy costs.
 
-So this app follows one simple rule everywhere:
+So the four features on this page follow one simple rule:
 
 > **Plain code calculates every number. The AI only turns already‑computed, anonymized numbers into readable sentences.**
 

@@ -61,6 +61,16 @@ LLM-as-judge, regression test.
 *Portfolio proof:* a table of accuracy, cost per question and latency per
 model, and the model choice it justifies.
 
+### Phase 1b: Photo of a handwritten nota ⭐
+- [x] Photo → draft nota on the phone: the AI copies, code checks, the admin saves ([nota-photo.md](nota-photo.md))
+- [x] `pnpm eval:nota`: 27 made-up notas, with silent mistakes as the key metric
+- [x] Mutation tests: which mistakes can the checks notice, and which can't they?
+- [ ] Measure on real photos (kept outside the repository)
+
+*Terms:* vision, structured output, silent failure, mutation testing,
+human-in-the-loop.
+*Portfolio proof:* "189/189 lines right, 0 silent mistakes, $0.0007 per photo".
+
 ### Phase 2: Observability
 - [ ] `AgentRun` log: question, tool calls, tokens, cost, latency, stop reason
 - [ ] Monitoring page in the admin; 👍 / 👎 on answers

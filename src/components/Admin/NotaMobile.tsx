@@ -8,7 +8,7 @@
 import SempeRings from "./ui/SempeRings";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
+import { FiAlertTriangle, FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { formatRupiah } from "@/lib/flavors";
 import { todayWib } from "@/lib/materials";
@@ -32,6 +32,8 @@ import {
   type ShopLast,
 } from "@/lib/nota";
 import { openDraft, storeDraft, storedDraft, subscribeDraft, type NotaDraft } from "@/lib/nota-draft";
+import { draftFromPhoto, type PhotoNotes, type PhotoWarning } from "@/lib/nota-photo/check";
+import { sendNotaPhoto } from "@/lib/nota-photo/send";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
@@ -55,6 +57,7 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
+  photoOn?: boolean; // "Foto nota kertas": the AI fills in the form
   startNew?: boolean; // open a new nota right away (the bottom bar's round button)
 };
 
@@ -114,6 +117,7 @@ export default function NotaMobile(props: Props) {
     autoSync,
     initialDate,
     startNew = false,
+    photoOn = false,
   } = props;
   const ym = { year, month };
   const router = useRouter();
@@ -154,7 +158,7 @@ export default function NotaMobile(props: Props) {
     return customerPrices[shopKey(shop)]?.[k] ?? prices[k] ?? 0;
   };
   const phoneOf = (shop: string) => shopPhones[shopKey(shop)] ?? null;
-  const catalog = { flavors, sizes, priceOf, customers, customerPrices, priceNotes, shopLasts };
+  const catalog = { flavors, sizes, priceOf, customers, customerPrices, priceNotes, shopLasts, photoOn, today };
 
   // A new nota left unfinished on this phone (see lib/nota-draft).
   const stored = useSyncExternalStore(subscribeDraft, storedDraft, () => null);
@@ -576,6 +580,8 @@ type Catalog = {
   customerPrices: Record<string, Record<string, number>>;
   priceNotes: Record<string, string>;
   shopLasts: ShopLast[];
+  photoOn: boolean;
+  today: string;
 };
 
 // "Nota belum selesai": continue the one kept on this phone, or drop it.
@@ -623,7 +629,7 @@ function NotaForm({
   onCancel: () => void;
   onSaved: (saved: Saved) => void;
 }) {
-  const { flavors, sizes, priceOf, customers, priceNotes, shopLasts } = catalog;
+  const { flavors, sizes, priceOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
   const flavorIds = flavors.map((f) => f.id);
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
@@ -650,6 +656,15 @@ function NotaForm({
   const [note, setNote] = useState(editing?.note ?? draft?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Filled in from a photo: what to check, and the photo itself to compare with
+  // (only on this screen; it is never stored).
+  const [photo, setPhoto] = useState<PhotoNotes | null>(draft?.photo ?? null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  // On a slow connection the button is visible before it works; a photo chosen
+  // then would be lost without a word.
+  const ready = useSyncExternalStore(neverChanges, () => true, () => false);
+  useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
 
   const totals = draftTotals(items);
   const lines = linesFromDraft(items, flavorIds, sizes);
@@ -666,13 +681,13 @@ function NotaForm({
   const kept = useRef(!!draft);
   useEffect(() => {
     if (keep) {
-      storeDraft({ savedAt: Date.now(), date, customer, items, payMode, paidText, note });
+      storeDraft({ savedAt: Date.now(), date, customer, items, payMode, paidText, note, ...(photo ? { photo } : {}) });
       kept.current = true;
     } else if (kept.current) {
       storeDraft(null); // every product was taken off again
       kept.current = false;
     }
-  }, [keep, date, customer, items, payMode, paidText, note]);
+  }, [keep, date, customer, items, payMode, paidText, note, photo]);
   function forgetDraft() {
     if (editing) return;
     kept.current = false;
@@ -706,10 +721,39 @@ function NotaForm({
     return out;
   }
 
+  // Looked at or changed by hand: that note has done its work.
+  const checked = (about: PhotoWarning["about"]) => setPhoto((p) => p && { ...p, warnings: p.warnings.filter((w) => w.about !== about) });
+  const checkedRow = (k: string) => setPhoto((p) => p && { ...p, rowWarnings: Object.fromEntries(Object.entries(p.rowWarnings).filter(([key]) => key !== k)) });
+
+  async function readPhoto(file: File) {
+    setError(null);
+    setReading(true);
+    const res = await sendNotaPhoto(file);
+    setReading(false);
+    if ("error" in res) return setError(res.error);
+    if (!res.reading.isNota) return setError("Foto ini sepertinya bukan nota. Coba lagi, seluruh kertasnya harus kelihatan.");
+    const d = draftFromPhoto(res.reading, { flavors, sizes, customers, priceOf, today: maxDate ?? today });
+    const keys = Object.keys(d.items);
+    setPhoto({ paperTotal: d.paperTotal, warnings: d.warnings, rowWarnings: d.rowWarnings });
+    setPhotoUrl(URL.createObjectURL(file));
+    setDate(d.date);
+    setCustomer(d.customer);
+    setItems(d.items);
+    setPayMode(d.payMode);
+    setPaidText(d.paidText);
+    setSize(null);
+    setStage("items");
+    toTop();
+    if (keys.length) setSheetKeys(keys);
+    else setError("Barangnya tidak terbaca. Pilih sendiri di bawah, atau foto lagi.");
+  }
+
   function chooseShop(name: string, repeat: ShopLast | null) {
     if (repeat && totals.qty > 0 && !window.confirm("Ganti barang yang sudah dipilih dengan pesanan terakhir toko ini?")) return;
     setCustomer(name);
     setItems((all) => (repeat ? fromLast(repeat, name) : repriced(all, name)));
+    if (repeat) setPhoto(null); // other products: the photo's notes no longer apply
+    checked("shop");
     setSize(null);
     setError(null);
     setStage("items");
@@ -718,6 +762,7 @@ function NotaForm({
 
   function setQty(flavorId: string, s: string, qty: string) {
     const k = itemKey(flavorId, s);
+    checkedRow(k);
     setItems((all) => {
       const old = all[k];
       return { ...all, [k]: { qty, price: old?.touched ? old.price : String(priceOf(flavorId, s, customer)), touched: old?.touched ?? false } };
@@ -726,6 +771,7 @@ function NotaForm({
 
   function setPrice(flavorId: string, s: string, price: string) {
     const k = itemKey(flavorId, s);
+    checkedRow(k);
     setItems((all) => ({ ...all, [k]: { qty: all[k]?.qty ?? "", price, touched: true } }));
   }
 
@@ -810,7 +856,11 @@ function NotaForm({
           value={date}
           min={range?.first}
           max={dateMax}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            setDate(e.target.value);
+            checked("date");
+          }}
           className={`${bigInput} mt-3`}
         />
       ) : (
@@ -843,6 +893,27 @@ function NotaForm({
         </section>
 
         {!backToItems && draftCard}
+
+        {photoOn && !backToItems && (
+          <div className="space-y-2">
+            <label className={buttonClass({ variant: "secondary", size: "lg", className: reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-terracotta" })}>
+              {reading ? <Spinner className="h-5 w-5" /> : <FiCamera className="text-2xl" />}
+              {reading ? "Membaca foto…" : "Foto nota kertas"}
+              <input
+                type="file"
+                accept="image/*"
+                disabled={reading || !ready}
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = ""; // the same photo can be chosen again
+                  if (file) void readPhoto(file);
+                }}
+              />
+            </label>
+            <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
+          </div>
+        )}
 
         <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
 
@@ -988,9 +1059,14 @@ function NotaForm({
               </button>
             </div>
 
+            {photo && <PhotoCompare url={photoUrl} />}
+
             <section className="admin-card md:bg-cream-soft p-4">
               <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere]">{customer.trim() || "Tanpa nama toko"}</p>
+              <Notes photo={photo} about="shop" />
               <div className="mt-2">{dateLine}</div>
+              <Notes photo={photo} about="date" />
+              <Notes photo={photo} about="items" />
               <div className="mt-3 space-y-2">
                 {sheetKeys.map((k) => {
                   const [flavorId, s] = k.split("|");
@@ -1000,6 +1076,7 @@ function NotaForm({
                       title={`${flavorName(flavorId)} ${s}`}
                       item={items[k]}
                       listPrice={priceOf(flavorId, s, customer)}
+                      warning={photo?.rowWarnings[k]}
                       onQty={(q) => setQty(flavorId, s, q)}
                       onPrice={(p) => setPrice(flavorId, s, p)}
                     />
@@ -1010,11 +1087,20 @@ function NotaForm({
                 <span className="text-lg text-ink/80">Total ({totals.qty} pcs)</span>
                 <span className="ml-auto text-3xl font-bold text-ink min-w-0 tabular-nums [overflow-wrap:anywhere]">{formatRupiah(totals.amount)}</span>
               </div>
+              {photo?.paperTotal != null &&
+                (photo.paperTotal === totals.amount ? (
+                  <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-olive">
+                    <FiCheck className="shrink-0" /> Sama dengan total di kertas
+                  </p>
+                ) : (
+                  <Note text={`Total di kertas ${formatRupiah(photo.paperTotal)}. Cari baris yang berbeda.`} />
+                ))}
             </section>
 
             <section className="admin-card md:bg-cream-soft p-4" role="radiogroup" aria-label="Pembayaran">
               <p className="mb-2 text-lg font-semibold text-ink">Pembayaran</p>
-              <div className="space-y-2">
+              <Notes photo={photo} about="payment" />
+              <div className="mt-2 space-y-2">
                 {(
                   [
                     ["LUNAS", "Lunas", "Sudah dibayar semua"],
@@ -1029,7 +1115,10 @@ function NotaForm({
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setPayMode(mode)}
+                      onClick={() => {
+                        setPayMode(mode);
+                        checked("payment");
+                      }}
                       className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-4 text-left transition ${
                         on ? "border-terracotta bg-terracotta/10" : "border-brown/20 bg-cream"
                       }`}
@@ -1079,6 +1168,41 @@ function NotaForm({
         </div>
       )}
     </div>
+  );
+}
+
+const neverChanges = () => () => {};
+
+// ---- filled in from a photo ----------------------------------------------------------
+
+function Note({ text }: { text: string }) {
+  return (
+    <p className="mt-2 flex gap-2 rounded-xl bg-amber-100 p-3 text-base font-medium text-amber-950">
+      <FiAlertTriangle aria-hidden className="mt-1 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
+    </p>
+  );
+}
+
+const Notes = ({ photo, about }: { photo: PhotoNotes | null; about: PhotoWarning["about"] }) =>
+  photo?.warnings.filter((w) => w.about === about && !w.total).map((w) => <Note key={w.text} text={w.text} />);
+
+// The photo next to the form. Flavors are named on purpose: they all cost the
+// same, so a misread one is the mistake that no sum can catch.
+function PhotoCompare({ url }: { url: string | null }) {
+  const [large, setLarge] = useState(false);
+  return (
+    <section className="admin-card p-4 md:bg-cream-soft">
+      <p className="text-lg font-semibold text-ink">Diisi dari foto oleh AI</p>
+      <p className="text-lg text-ink/80">Cocokkan dengan kertasnya, terutama rasanya.</p>
+      {url && (
+        <button type="button" onClick={() => setLarge(!large)} aria-expanded={large} className="mt-3 block w-full overflow-hidden rounded-xl border-2 border-brown/20 bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local photo, never uploaded for display */}
+          <img src={url} alt="Foto nota kertas" className={large ? "w-full" : "h-44 w-full object-cover object-center"} />
+          <span className="block py-2 text-center text-lg font-semibold text-terracotta underline underline-offset-4">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -1251,12 +1375,14 @@ function ItemRow({
   title,
   item,
   listPrice,
+  warning,
   onQty,
   onPrice,
 }: {
   title: string;
   item: { qty: string; price: string; touched: boolean } | undefined;
   listPrice: number;
+  warning?: string; // from a photo: what to check in this row
   onQty: (qty: string) => void;
   onPrice: (price: string) => void;
 }) {
@@ -1315,6 +1441,7 @@ function ItemRow({
       ) : (
         <p className="mt-2 text-base text-ink/70">Tidak ikut di nota (jumlah 0)</p>
       )}
+      {warning && <Note text={warning} />}
       {(editingPrice || (qty > 0 && !price)) && (
         <label className="mt-2 block">
           <span className="text-base text-ink/70">Harga satuan (Rp)</span>
