@@ -387,6 +387,14 @@ export function parseSalesRows(rows: unknown[][], period?: Period): ParseResult 
     if (emitted === 0) skippedRowNumbers.push(excelRow);
   }
 
+  // Another kind of sheet that happens to have a flavor column (a bookkeeping
+  // tab, say) gives a few stray rows and a meaningless total. Refuse it.
+  if (skippedRowNumbers.length >= 20 && skippedRowNumbers.length > records.length * 2) {
+    throw new Error(
+      `Sepertinya ini bukan laporan penjualan: hanya ${records.length} baris terbaca dan ${skippedRowNumbers.length} baris tidak dikenali. Cek lagi berkas atau tab yang dipilih.`
+    );
+  }
+
   return {
     records,
     receipts,
