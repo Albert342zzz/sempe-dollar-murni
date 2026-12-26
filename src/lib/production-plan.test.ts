@@ -141,3 +141,31 @@ describe("computeProductionPlan — aggregation & sorting", () => {
     expect(p.totalRecommended).toBe(sum);
   });
 });
+
+describe("computeProductionPlan — Lebaran season", () => {
+  // Made-up: 100 pcs a month, 300 in February; Lebaran is in March these years.
+  const older = [2024, 2025].flatMap((year) => Array.from({ length: 12 }, (_, i) => ({ year, month: i + 1, value: i === 1 ? 300 : 100 })));
+  const reports = Array.from({ length: 12 }, (_, i) => {
+    const k = i === 1 ? 3 : 1;
+    return report(2026, i + 1, [rec("Keju", "350gr", 50 * k), rec("Wijen", "250gr", 30 * k), rec("Wijen", "150gr", 20 * k)]);
+  });
+  const p = computeProductionPlan(reports, older);
+
+  it("plans for the peak ahead instead of following the last months", () => {
+    expect(p.basis).toBe("season");
+    expect(p.outlook.map((o) => o.label)).toEqual(["Januari 2027", "Februari 2027", "Maret 2027", "April 2027"]);
+    const [, feb, , apr] = p.outlook;
+    expect(feb.qty).toBeGreaterThan(apr.qty * 1.5);
+  });
+  it("adds up the same per flavor, per size and per product", () => {
+    const sum = (xs: { recommended: number }[]) => xs.reduce((s, x) => s + x.recommended, 0);
+    expect(p.totalRecommended).toBe(p.outlook[0].qty);
+    expect(sum(p.byFlavor)).toBe(p.outlook[0].qty);
+    expect(sum(p.bySize)).toBe(p.outlook[0].qty);
+    expect(sum(p.byProduct)).toBe(p.outlook[0].qty);
+  });
+  it("uses the report, not the archive, for a month that has both", () => {
+    const doubled = reports.map((r) => ({ year: r.periodYear, month: r.periodMonth, value: 9999 }));
+    expect(computeProductionPlan(reports, [...older, ...doubled]).outlook).toEqual(p.outlook);
+  });
+});

@@ -2,12 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { monthLabel } from "@/lib/months";
 import { currentYearMonth } from "@/lib/sales-month";
 import { loadArchive } from "@/lib/archive/data";
+import { seasonForecast } from "@/lib/season-forecast";
 import { mergeMonthlySales, yearlyTotals, type YearTotal } from "@/lib/archive/merge";
 
 // =============================================================================
 // CROSS-REPORT ANALYTICS — deterministic, does NOT use AI.
-// Computes monthly trend, growth, anomalies (z-score), and a simple forecast
-// from all sales reports. AI only narrates the result.
+// Computes monthly trend, growth, anomalies (z-score), and a forecast from all sales reports. AI only narrates the result.
 // =============================================================================
 
 export type InputReport = {
@@ -200,13 +200,15 @@ export function computeAnalytics(reports: InputReport[], opts: { recent?: number
   anomalies.sort((a, b) => Math.abs(b.deviationPct) - Math.abs(a.deviationPct));
   const topAnomalies = anomalies.slice(0, 8);
 
-  // Next-month forecast (linear regression on the monthly totals).
+  // Next-month forecast: by the Lebaran season when the history (all of it) is
+  // long enough, otherwise a straight line through the monthly totals.
   let forecast: Forecast = null;
   if (months.length >= 2) {
     const { slope, intercept } = linreg(months.map((m) => m.amount));
-    const predicted = Math.max(0, Math.round(slope * months.length + intercept));
     const last = map.get(keys[keys.length - 1])!;
     const np = nextPeriod(last.year, last.month);
+    const history = [...map.values()].map((m) => ({ year: m.year, month: m.month, value: m.amount }));
+    const predicted = seasonForecast(history, np) ?? Math.max(0, Math.round(slope * months.length + intercept));
     forecast = { label: monthLabel(np.month, np.year), amount: predicted };
   }
 

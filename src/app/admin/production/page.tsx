@@ -88,7 +88,7 @@ export default async function ProductionPage() {
   return (
     <AdminPage
       title="Rencana Produksi"
-      description={<>Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung dari tren penjualan.</>}
+      description={<>Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung dari penjualan sebelumnya dan musim Lebaran.</>}
       short="Perkiraan yang perlu dibuat bulan depan."
     >
       {plan.monthCount === 0 ? (
@@ -123,9 +123,11 @@ export default async function ProductionPage() {
             />
             <StatCard
               label="Dasar Perhitungan"
-              value={plan.basis === "trend" ? "Tren" : "1 Bulan"}
+              value={plan.basis === "season" ? "Musim Lebaran" : plan.basis === "trend" ? "Tren" : "1 Bulan"}
               sub={
-                plan.basis === "trend"
+                plan.basis === "season"
+                  ? "Pola tahun-tahun sebelumnya"
+                  : plan.basis === "trend"
                   ? `Regresi ${plan.monthCount} bulan`
                   : "Mengikuti bulan terakhir"
               }
@@ -137,6 +139,31 @@ export default async function ProductionPage() {
               Baru ada 1 bulan data — angka ini mengikuti penjualan bulan terakhir.
               Rekomendasi akan makin akurat seiring bertambahnya laporan.
             </p>
+          )}
+
+          {plan.outlook.length > 1 && (
+            <section className="mt-6 admin-card">
+              <div className="p-4 sm:p-6">
+                <h2 className="text-lg font-semibold text-ink">Bulan-bulan ke depan</h2>
+                <p className="text-base text-ink/60 md:text-sm">Supaya stok bisa disiapkan dari sekarang.</p>
+              </div>
+              <ul className="divide-y divide-brown/10 border-t border-brown/10">
+                {plan.outlook.map((o) => (
+                  <li key={o.label} className="px-4 py-3 sm:px-6">
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-base">
+                      <span className="text-ink">{o.label}</span>
+                      <b className="tabular-nums text-ink">{o.qty.toLocaleString("id-ID")} pcs</b>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-brown/10" aria-hidden>
+                      <div
+                        className="h-full rounded-full bg-terracotta/70"
+                        style={{ width: `${(o.qty / Math.max(1, ...plan.outlook.map((x) => x.qty))) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {/* Plan tables */}
