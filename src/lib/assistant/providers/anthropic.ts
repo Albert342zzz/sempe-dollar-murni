@@ -39,7 +39,10 @@ function toProviderError(err: unknown): unknown {
   return err;
 }
 
-export function anthropicProvider(model: string): AssistantProvider {
+// How hard the model thinks, and how many tokens it spends doing so.
+export type Effort = "low" | "medium" | "high";
+
+export function anthropicProvider(model: string, effort: Effort = "medium"): AssistantProvider {
   // Server-side fallback: if Claude's safety filter declines, the API retries on
   // the model Anthropic recommends, inside the same request. Haiku has no
   // fallback model, so the parameter is only sent for the larger models.
@@ -73,8 +76,7 @@ export function anthropicProvider(model: string): AssistantProvider {
                   system: system.map((text) => ({ type: "text" as const, text })),
                   tools: claudeTools,
                   messages,
-                  // Effort controls how hard the model thinks (and how many tokens it spends).
-                  output_config: { effort: "medium" },
+                  output_config: { effort },
                   ...fallback,
                 })
                 .finalMessage();

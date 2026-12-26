@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Local, private files (import mappings that name real workbook headers)
 /private/
+
+# every answer of an eval run (summaries are in docs/ai/evals.md)
+/evals/*/runs/

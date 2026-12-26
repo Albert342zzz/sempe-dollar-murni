@@ -92,8 +92,8 @@ visible. Three alternatives were considered:
   $0.10 / $0.50 per million input/output tokens, roughly $0.001 per
   question, against about $0.05 on Opus 5.5.
 - `ASSISTANT_MODEL` switches to `claude-sonnet-5-5` or `claude-opus-5-5`
-  without a code change. Stage 2's eval set will show whether harder
-  questions need a bigger model.
+  without a code change. The [evals](evals.md) show that a bigger
+  model isn't needed so far.
 
 **Claude: streaming + `finalMessage()`.** The request streams, which avoids HTTP
 timeouts on long answers. Stage 1 will forward the text to the UI as it
@@ -130,7 +130,7 @@ tools run concurrently, and all results go back in a single message.
 | Public demo visitors using up the quota or budget | Demo login is open, so the demo allows 10 questions per IP per hour (30 elsewhere), plus a daily cap for everyone (`ASSISTANT_DAILY_LIMIT`, default 100), plus a spend limit in the Claude Console for the paid provider |
 | Real data going to a free tier | `ASSISTANT_PROVIDER` must be set explicitly; it never defaults to Gemini just because `GEMINI_API_KEY` exists (the public chat uses it) |
 | Runaway loops | At most 8 model calls per question |
-| Invented numbers | Instructions forbid numbers that don't come from tools; Stage 2 evals check this |
+| Invented numbers | Instructions forbid numbers that don't come from tools; the [evals](evals.md) check every amount and receipt count |
 | Prompt injection through data (shop names, notes) | Instructions treat tool results as data; read-only tools; write tools need approval |
 | Bad tool arguments | zod validation; failures go back to the model as `is_error` results |
 | Secrets in a public repo | API keys only in `.env.dev` (local) / Vercel env; `.env.example` holds placeholders |

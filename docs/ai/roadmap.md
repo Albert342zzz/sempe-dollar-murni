@@ -29,8 +29,8 @@ works.
 | Tool use and agents | When is one model call enough, and when is an agent needed? | ✅ [admin assistant](admin-assistant.md) |
 | Provider independence | How does the app switch models without code changes? | ✅ Claude / Gemini adapters |
 | Guardrails | How are model outputs validated, and how are cost and loops capped? | ✅ zod validation, step and daily caps |
-| Cost and latency | Which model is the cheapest one that is good enough? | 🟡 chosen, not yet measured |
-| **Evaluation** | How do we prove the system is right, with numbers? | ⬜ Phase 1 |
+| Cost and latency | Which model is the cheapest one that is good enough? | ✅ [measured](evals.md): Haiku 5.5 |
+| **Evaluation** | How do we prove the system is right, with numbers? | ✅ [72-question eval set](evals.md) |
 | **Observability** | What happens in production: cost, latency, failures, feedback? | ⬜ Phase 2 |
 | Retrieval (RAG) | When does retrieval help, and when is it the wrong tool? | ⬜ Phase 5 |
 | Security | Prompt injection, data leaks, unsafe actions | 🟡 read-only so far, Phase 4 |
@@ -51,10 +51,10 @@ Ship the web app to production so the business uses it daily.
 *Portfolio proof:* "used daily by a real business".
 
 ### Phase 1: Evaluation ⭐
-- [ ] Eval set: 40–60 questions with expected answers taken from the demo database
-- [ ] `pnpm eval`: runs the set, grades the answers, and reports accuracy, cost and latency
-- [ ] Compare models: Gemini Flash vs Claude Haiku vs Claude Sonnet
-- [ ] Add prompt-injection and out-of-scope questions (the model must refuse to invent numbers)
+- [x] Eval set: 72 questions with expected answers from frozen, made-up data ([evals.md](evals.md))
+- [x] `pnpm eval`: runs the set, grades the answers, and reports accuracy, cost and latency
+- [x] Compare models: Claude Haiku vs Claude Sonnet (Gemini's free tier was too slow and unreliable to score)
+- [x] Add prompt-injection and out-of-scope questions (the model must refuse to invent numbers)
 
 *Terms:* eval set, golden dataset, ground truth, grader, exact match vs
 LLM-as-judge, regression test.
