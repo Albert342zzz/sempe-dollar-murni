@@ -1,0 +1,29 @@
+{
+  "year": 2027,
+  "countDate": "2027-01-01",
+  "sizes": [{ "label": "400gr contoh", "price": 25000, "netGrams": 400 }],
+  "materials": [
+    { "name": "Tepung contoh", "category": "BAHAN", "unit": "kg", "minStock": 25, "packName": "karung", "packSize": 25, "stock": 100, "price": 10000 },
+    { "name": "Gula contoh", "category": "BAHAN", "unit": "kg", "stock": 50, "price": 16000 },
+    { "name": "Plastik contoh", "category": "KEMASAN", "unit": "pcs", "stock": 200, "price": 500 }
+  ],
+  "recipes": [
+    {
+      "flavor": "Wijen",
+      "yieldKg": 10,
+      "otherCost": 50000,
+      "items": [
+        { "material": "Tepung contoh", "qty": 7, "unit": "kg" },
+        { "material": "Gula contoh", "qty": 2500, "unit": "gram" }
+      ]
+    }
+  ],
+  "packaging": [{ "size": "400gr contoh", "items": [{ "material": "Plastik contoh", "qty": 1, "unit": "pcs" }] }],
+  "prices": [{ "flavor": "Wijen", "size": "400gr contoh", "price": 27000 }],
+  "priceGroups": [{ "name": "Kulakan", "prices": [{ "flavor": "Wijen", "size": "400gr contoh", "price": 24000 }] }],
+  "shops": [{ "name": "Toko Contoh", "contact": "0800-0000-0000", "priceGroup": "Kulakan" }],
+  "unpaid": [{ "shop": "Toko Contoh", "date": "2026-12-20", "amount": 480000, "note": "Nota lama" }],
+  "employees": [{ "name": "Karyawan Contoh", "daysWorked": 40, "asOf": "2026-12-31" }],
+  "accounts": [{ "name": "Kas Contoh", "kind": "KAS", "balance": 1000000 }],
+  "stock": [{ "flavor": "Wijen", "size": "400gr contoh", "qty": 30 }]
+}

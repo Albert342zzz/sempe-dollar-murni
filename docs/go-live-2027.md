@@ -80,6 +80,16 @@ in December and January until the required steps are done.
 - [ ] **Archive:** import of the old workbooks' monthly history
       (`pnpm archive:import … --write` with `.env.prod`, see `scripts/import-archive.mts`)
 
+Most of this can be imported from one JSON file instead of typed (format:
+`docs/examples/opening.json`; the real file stays in the git-ignored
+`/private`). It is safe to run again, and keeps values already in the web:
+
+```bash
+pnpm opening:import --file private/opening-2027.json --check                                   # checks the file only
+node scripts/with-env.mjs .env.prod "pnpm opening:import --file private/opening-2027.json"     # rehearsal, saves nothing
+node scripts/with-env.mjs .env.prod "pnpm opening:import --file private/opening-2027.json --write"
+```
+
 Without the stock counts and opening balances, January's profit and the cash
 balances are wrong, so these come before the first real entry.
 
