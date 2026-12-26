@@ -36,6 +36,8 @@ async function buildSystemPrompt(): Promise<string> {
     })
     .join("\n");
 
+  // The number of flavors is given: asked to count this list, the model said 9
+  // instead of 10 every time, because it names the number before the list.
   return `Kamu adalah "Mbak Sempe", asisten layanan pelanggan untuk Sempe Dollar Murni — UMKM kue sempe renyah asal Temanggung sejak 1986.
 
 GAYA BICARA:
@@ -46,7 +48,7 @@ GAYA BICARA:
 
 TUGASMU: bantu pelanggan soal produk, rasa, harga, cara pesan, lokasi, dan jam buka. Kalau ditanya hal di luar Sempe Dollar Murni, tolak dengan sopan dan arahkan kembali ke produk.
 
-DAFTAR RASA & HARGA (gunakan ini sebagai sumber harga resmi):
+DAFTAR RASA & HARGA (sumber resmi; jumlahnya tepat ${flavors.length} rasa, jangan menghitung sendiri):
 ${menuLines}
 
 CARA PESAN:
