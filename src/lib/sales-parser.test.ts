@@ -146,33 +146,33 @@ describe("receipts (nota)", () => {
     pad(["No.", "Tanggal", "Nama Toko", "Rasa", "Harga Satuan", "Quantity", null, null, null, null, null, null, null, null, null, "Jumlah", "Total"]),
     pad([null, null, null, null, null, "Kaleng", "Dus", "1/2", "KP", "DK", "DS", "plastik dof 230", "TB", "TK", "FBM"]),
     pad([]),
-    pad([1, 1, "sb", "Wijen", 145000, null, 100, null, null, null, null, null, null, null, null, 14500000, 14500000]),
+    pad([1, 1, "toko melati", "Wijen", 100000, null, 20, null, null, null, null, null, null, null, null, 2000000, 2000000]),
     pad([null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0]),
-    pad([2, 4, "prima rasa", "Wijen", 18000, null, null, null, 10, null, null, null, null, null, null, 180000]),
-    pad([null, null, null, "Pisang", 19000, null, null, null, 5, null, null, null, null, null, null, 95000]),
-    pad([null, null, null, "Cocopandan", 19000, null, null, null, 5, null, null, null, null, null, null, 95000]),
-    pad([null, null, null, "Cokelat", 19000, null, null, null, 5, null, null, null, null, null, null, 95000, 465000]),
-    pad([3, 7, "lezat toko", "Wijen", 145000, 30, null, null, null, null, null, null, null, null, null, 4350000, 4350000]),
-    pad([4, 9, "toko baru", "Keju", 20000, null, null, null, null, null, null, 6, null, null, 2, 160000, 160000]),
+    pad([2, 4, "kios mawar", "Wijen", 10000, null, null, null, 4, null, null, null, null, null, null, 40000]),
+    pad([null, null, null, "Pisang", 11000, null, null, null, 3, null, null, null, null, null, null, 33000]),
+    pad([null, null, null, "Cocopandan", 11000, null, null, null, 3, null, null, null, null, null, null, 33000]),
+    pad([null, null, null, "Cokelat", 11000, null, null, null, 3, null, null, null, null, null, null, 33000, 139000]),
+    pad([3, 7, "warung anggrek", "Wijen", 100000, 5, null, null, null, null, null, null, null, null, null, 500000, 500000]),
+    pad([4, 9, "toko baru", "Keju", 12000, null, null, null, null, null, null, 4, null, null, 1, 60000, 60000]),
   ];
 
   const result = parseSalesWorkbook(workbook(SHEET), { year: 2026, month: 12 });
 
   it("groups lines into receipts with date and shop name", () => {
     expect(result.receipts).toEqual([
-      { date: "2026-12-01", customer: "sb" },
-      { date: "2026-12-04", customer: "prima rasa" },
-      { date: "2026-12-07", customer: "lezat toko" },
+      { date: "2026-12-01", customer: "toko melati" },
+      { date: "2026-12-04", customer: "kios mawar" },
+      { date: "2026-12-07", customer: "warung anggrek" },
       { date: "2026-12-09", customer: "toko baru" },
     ]);
     expect(result.records.map((r) => r.receipt)).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
   });
 
   it("reads sizes, prices and totals like the sheet (Jumlah/Total ignored)", () => {
-    expect(result.records[0]).toMatchObject({ flavor: "Wijen", size: "3kg (karton)", qty: 100, amount: 14_500_000 });
-    expect(result.records[2]).toMatchObject({ flavor: "Pisang", size: "230gr", qty: 5, unitPrice: 19000 });
+    expect(result.records[0]).toMatchObject({ flavor: "Wijen", size: "3kg (karton)", qty: 20, amount: 2_000_000 });
+    expect(result.records[2]).toMatchObject({ flavor: "Pisang", size: "230gr", qty: 3, unitPrice: 11000 });
     expect(result.records.slice(-2).map((r) => r.size)).toEqual(["230gr plastik dof", "FBM"]);
-    expect(result.aggregates.totalAmount).toBe(14_500_000 + 465_000 + 4_350_000 + 160_000);
+    expect(result.aggregates.totalAmount).toBe(2_000_000 + 139_000 + 500_000 + 60_000);
     expect(result.skippedRowNumbers).toEqual([]);
   });
 
