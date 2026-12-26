@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FiMessageCircle, FiX, FiSend } from "react-icons/fi";
 import { eloquia } from "@/lib/fonts";
 import { createClient } from "@/lib/supabase/client";
+import BoldText from "@/components/BoldText";
 
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -186,7 +187,7 @@ export default function ChatWidget() {
                     : "rounded-bl-sm border border-brown/10 bg-cream text-ink"
                 }`}
               >
-                {m.content}
+                {m.role === "assistant" ? <BoldText text={m.content} /> : m.content}
               </div>
             </div>
           ))}
