@@ -58,7 +58,7 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
-  photoOn?: boolean; // "Foto nota kertas": the AI fills in the form
+  photoOn?: boolean; // "Foto nota penjualan": the AI fills in the form
   startNew?: boolean; // open a new nota right away (the bottom bar's round button)
 };
 
@@ -900,7 +900,7 @@ function NotaForm({
           <div className="space-y-2">
             <label className={buttonClass({ variant: "secondary", size: "lg", className: reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-terracotta" })}>
               {reading ? <Spinner className="h-5 w-5" /> : <FiCamera className="text-2xl" />}
-              {reading ? "Membaca foto…" : "Foto nota kertas"}
+              {reading ? "Membaca foto…" : "Foto nota penjualan"}
               <input
                 type="file"
                 accept="image/*"
@@ -1200,7 +1200,7 @@ function PhotoCompare({ url }: { url: string | null }) {
       {url && (
         <button type="button" onClick={() => setLarge(!large)} aria-expanded={large} className="mt-3 block w-full overflow-hidden rounded-xl border-2 border-brown/20 bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element -- a local photo, never uploaded for display */}
-          <img src={url} alt="Foto nota kertas" className={large ? "w-full" : "h-44 w-full object-cover object-center"} />
+          <img src={url} alt="Foto nota penjualan" className={large ? "w-full" : "h-44 w-full object-cover object-center"} />
           <span className="block py-2 text-center text-lg font-semibold text-terracotta underline underline-offset-4">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
         </button>
       )}
