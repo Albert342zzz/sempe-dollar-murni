@@ -75,7 +75,6 @@ export type MovementInput = {
   brand: string;
   supplier: string;
   note: string;
-  accountId?: number | null; // BELI: paid from (null: default account; left out: unchanged)
 };
 
 const DENIED: MaterialResult = { ok: false, error: "Tidak diizinkan." };
@@ -200,7 +199,6 @@ function movementData(input: MovementInput) {
     brand: isBuy ? text(input.brand) : null,
     supplier: isBuy ? text(input.supplier) : null,
     totalPrice: isBuy || input.type === "OPNAME" ? input.totalPrice : null,
-    ...(input.accountId !== undefined ? { accountId: isBuy && input.accountId ? Number(input.accountId) : null } : {}),
   };
 }
 

@@ -34,7 +34,6 @@ export type PaymentInput = {
   amount: number;
   method: string;
   note?: string;
-  accountId?: number | null; // null: the default account
 };
 
 export async function addPayment(input: PaymentInput): Promise<LedgerState> {
@@ -75,9 +74,7 @@ export async function addPayment(input: PaymentInput): Promise<LedgerState> {
   const error = checkPayment({ amount, date }, Math.max(0, debt - paid), earliest, maxEntryDate());
   if (error) return { ok: false, error };
 
-  const accountId = input.accountId ? Number(input.accountId) : null;
-  if (accountId && !(await prisma.cashAccount.count({ where: { id: accountId } }))) return { ok: false, error: "Akun tidak ditemukan." };
-  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note, accountId } });
+  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note } });
   return done(ownYear, Number(date.slice(0, 4)));
 }
 

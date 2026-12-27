@@ -59,7 +59,7 @@ export const NAV: (NavItem | NavGroup)[] = [
     label: "Keuangan",
     items: [
       { icon: FiBook, label: "Buku Kas", href: "/admin/cashbook" },
-      { icon: FiBriefcase, label: "Kas & Bank", href: "/admin/accounts" },
+      { icon: FiBriefcase, label: "Kas", href: "/admin/accounts" },
       { icon: FiPieChart, label: "Laba Rugi", href: "/admin/profit" },
       { icon: FiColumns, label: "Rekap Tahunan", href: "/admin/recap" },
       { icon: FiShare2, label: "Google Sheets", href: "/admin/sheets" },

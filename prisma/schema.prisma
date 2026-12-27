@@ -232,7 +232,7 @@ model SalesSpreadsheet {
 }
 
 // The other yearly Google Sheets books the web writes (read-only copies):
-// "Keuangan" (laba rugi, kas & bank, buku kas) and "HPP" (resep, harga bahan,
+// "Keuangan" (laba rugi, kas, buku kas) and "HPP" (resep, harga bahan,
 // HPP per bulan, harga jual & untung). One file per book per year.
 enum BookKind {
   KEUANGAN
@@ -473,11 +473,13 @@ model ProductMovement {
   @@index([flavorId, sizeId, date])
 }
 
-// ---- Cash & bank -------------------------------------------------------------
-// Money lives in accounts (cash box, bank, e-wallet). A balance is the opening
-// balance plus everything dated on or after the opening date: sales paid at
-// the sale and piutang payments in, cash book spending and stock purchases
-// out, and manual entries (other income, transfers, adjustments).
+// ---- Kas ---------------------------------------------------------------------
+// All the money of the business is one number: the opening balance plus
+// everything dated on or after the opening date (paid sales and piutang
+// payments in, cash book spending and stock purchases out, and the entries of
+// the Kas page). The app uses ONE CashAccount row, for the opening balance.
+// Several accounts, their kinds, transfers and the accountId columns of other
+// tables were part of an earlier design; nothing writes them any more.
 enum CashAccountKind {
   KAS
   BANK

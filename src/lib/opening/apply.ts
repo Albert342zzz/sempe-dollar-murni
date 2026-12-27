@@ -6,6 +6,7 @@
 
 import type { Prisma } from "@/generated/prisma/client";
 import { cleanCustomerName, customerKey } from "@/lib/customer-key";
+import { kasRow } from "@/lib/kas-data";
 import { type Opening, nameKey } from "./schema";
 
 export type Action = "new" | "same" | "changed" | "kept";
@@ -175,7 +176,7 @@ export async function applyOpening(tx: Prisma.TransactionClient, data: Opening, 
     );
   }
 
-  // ---- employees and accounts -----------------------------------------------------
+  // ---- employees and kas -----------------------------------------------------
   const employees = new Map((await tx.employee.findMany()).map((e) => [nameKey(e.name), e]));
   for (const [i, e] of data.employees.entries()) {
     const old = employees.get(nameKey(e.name));
@@ -186,17 +187,16 @@ export async function applyOpening(tx: Prisma.TransactionClient, data: Opening, 
     });
   }
 
-  const accounts = await tx.cashAccount.findMany();
-  for (const [i, a] of data.accounts.entries()) {
-    const old = accounts.find((x) => nameKey(x.name) === nameKey(a.name));
+  if (data.kas !== undefined) {
+    const balance = data.kas;
     const openingDate = `${data.year}-01-01`;
-    const text = (balance: number, date: string | null) => `Rp ${balance} on ${date}`;
-    await put("accounts", a.name, old ? text(old.openingBalance, isoOf(old.openingDate)) : null, text(a.balance, openingDate), async () => {
-      const values = { kind: a.kind, openingBalance: a.balance, openingDate: toDate(openingDate) };
-      if (old) return tx.cashAccount.update({ where: { id: old.id }, data: values });
-      // The web's own default stays the default.
-      const isDefault = a.isDefault && !accounts.some((x) => x.isDefault);
-      return tx.cashAccount.create({ data: { name: a.name, sortOrder: accounts.length + i, isDefault, ...values } });
+    const old = await kasRow(tx);
+    const text = (amount: number, date: string | null) => `Rp ${amount} on ${date}`;
+    await put("kas", "Kas", old ? text(old.openingBalance, isoOf(old.openingDate)) : null, text(balance, openingDate), () => {
+      const values = { openingBalance: balance, openingDate: toDate(openingDate) };
+      return old
+        ? tx.cashAccount.update({ where: { id: old.id }, data: values })
+        : tx.cashAccount.create({ data: { name: "Kas", kind: "KAS", isDefault: true, ...values } });
     });
   }
 

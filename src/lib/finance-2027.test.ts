@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { periodStock, stockValue, type StockMove, type StockSale } from "./product-stock";
-import { balances, periodFlows, type AccountInfo, type Flow } from "./accounts";
 import { runningCount, shiftDay } from "./attendance";
 import { materialValueAt, monthResult } from "./profit";
 import type { Movement } from "./materials";
@@ -34,34 +33,6 @@ describe("finished goods stock", () => {
     expect(v).toEqual({ value: (50 + 30 - 35) * 1000, unvalued: 0 });
     const other: StockMove[] = [{ date: "2027-01-01", key: "x|1", type: "MASUK", qty: 5 }];
     expect(stockValue(other, [], "2027-01-02", () => undefined)).toEqual({ value: 0, unvalued: 5 });
-  });
-});
-
-describe("cash & bank balances", () => {
-  const accounts: AccountInfo[] = [
-    { id: 1, name: "Kas", openingBalance: 1000, openingDate: "2027-01-01", isDefault: true },
-    { id: 2, name: "Bank", openingBalance: 5000, openingDate: "2027-01-01", isDefault: false },
-  ];
-  const flows: Flow[] = [
-    { date: "2026-12-31", accountId: null, amount: 999, source: "sale", label: "before opening" },
-    { date: "2027-01-02", accountId: null, amount: 300, source: "sale", label: "a" },
-    { date: "2027-01-03", accountId: 1, amount: -100, source: "expense", label: "b" },
-    { date: "2027-01-04", accountId: 1, amount: -500, source: "transfer", label: "c" },
-    { date: "2027-01-04", accountId: 2, amount: 500, source: "transfer", label: "c" },
-    { date: "2027-02-01", accountId: 2, amount: -50, source: "out", label: "d" },
-  ];
-
-  it("adds flows from the opening date, entries without account go to the default", () => {
-    const b = balances(accounts, flows);
-    expect(b.get(1)).toBe(1000 + 300 - 100 - 500);
-    expect(b.get(2)).toBe(5000 + 500 - 50);
-    expect(balances(accounts, flows, "2027-01-31").get(2)).toBe(5500);
-  });
-
-  it("sums a period's money in and out per account", () => {
-    const m = periodFlows(accounts, flows, "2027-01-01", "2027-01-31");
-    expect(m.get(1)).toMatchObject({ in: 300, out: 600 });
-    expect(m.get(2)).toMatchObject({ in: 500, out: 0 });
   });
 });
 

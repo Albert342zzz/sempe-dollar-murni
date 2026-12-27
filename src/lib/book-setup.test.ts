@@ -3,7 +3,7 @@ import { missingRequired, latestBookYear, setupReminderActive, setupSteps, setup
 import { buildReminders } from "@/lib/reminders";
 
 const ready: SetupCounts = {
-  accounts: 2,
+  kasOpening: true,
   materials: 5,
   materialsCounted: 5,
   productsCounted: 12,
@@ -44,7 +44,7 @@ describe("setupSteps", () => {
   });
 
   it("lists what is missing, required steps first in the reminder", () => {
-    const steps = setupSteps(2027, { ...ready, accounts: 0, materialsCounted: 3, productsCounted: 0, openingDebts: 0, employees: 0 });
+    const steps = setupSteps(2027, { ...ready, kasOpening: false, materialsCounted: 3, productsCounted: 0, openingDebts: 0, employees: 0 });
     expect(steps.filter((s) => !s.done).map((s) => s.key)).toEqual(["kas", "bahan", "barang-jadi", "piutang", "karyawan"]);
     // Opening debts and employees aren't needed by every business.
     expect(missingRequired(steps).map((s) => s.key)).toEqual(["kas", "bahan", "barang-jadi"]);
@@ -78,13 +78,13 @@ describe("set-up reminder", () => {
   };
 
   it("points at the set-up page while required steps are missing", () => {
-    const r = buildReminders({ ...base, setup: { year: 2027, missing: ["Saldo awal Kas & Bank", "Stok awal bahan baku"] } });
+    const r = buildReminders({ ...base, setup: { year: 2027, missing: ["Saldo awal Kas", "Stok awal bahan baku"] } });
     expect(r).toEqual([
       {
         key: "persiapan",
         href: "/admin/setup",
         title: "Persiapan buku 2027 belum lengkap",
-        detail: "2 langkah lagi: Saldo awal Kas & Bank, Stok awal bahan baku",
+        detail: "2 langkah lagi: Saldo awal Kas, Stok awal bahan baku",
         skippable: false,
       },
     ]);

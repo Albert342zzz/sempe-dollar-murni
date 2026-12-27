@@ -1,6 +1,6 @@
 "use server";
 
-// Cash & bank accounts and manual money movements.
+// The Kas page: opening balance, other money in/out, and corrections.
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -9,25 +9,27 @@ import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { MAX_AMOUNT } from "@/lib/cashbook";
 import { maxEntryDate } from "@/lib/sales-month";
-import { balances, type AccountKind } from "@/lib/accounts";
-import { loadAccounts, loadFlows } from "@/lib/accounts-data";
+import { kasAt } from "@/lib/kas";
+import { kasRow, loadFlows, loadKasOpening } from "@/lib/kas-data";
+import { ADJUSTMENT } from "@/lib/profit-data";
 
-export type AccountResult = { ok: boolean; error?: string };
+export type KasResult = { ok: boolean; error?: string };
 
-const DENIED: AccountResult = { ok: false, error: "Tidak diizinkan." };
-const KINDS: AccountKind[] = ["KAS", "BANK", "EWALLET", "LAINNYA"];
-const MAX_BALANCE = 100_000_000_000;
+const DENIED: KasResult = { ok: false, error: "Tidak diizinkan." };
+const NO_OPENING: KasResult = { ok: false, error: "Isi saldo awal Kas dulu." };
+const MAX_BALANCE = 2_000_000_000; // fits a Postgres integer
 
 const isIsoDate = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
 
-function fail(e: unknown): AccountResult {
-  console.error("[accounts]", e);
+function fail(e: unknown): KasResult {
+  console.error("[kas]", e);
   return { ok: false, error: "Gagal menyimpan. Coba lagi." };
 }
 
 function revalidate() {
+  revalidatePath("/admin");
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/cashbook");
   revalidatePath("/admin/profit");
@@ -42,39 +44,18 @@ function checkDate(date: string): string | null {
   return null;
 }
 
-// ---- accounts ----------------------------------------------------------------
+// ---- opening balance ---------------------------------------------------------
 
-export type AccountInput = {
-  id?: number;
-  name: string;
-  kind: AccountKind;
-  openingBalance: number;
-  openingDate: string;
-  note: string;
-};
-
-export async function saveAccount(input: AccountInput): Promise<AccountResult> {
+export async function saveOpening(balance: number, date: string): Promise<KasResult> {
   if (!(await isAdmin())) return DENIED;
-  const name = String(input.name ?? "").trim().replace(/\s+/g, " ");
-  if (!name) return { ok: false, error: "Nama akun wajib diisi." };
-  if (name.length > 60) return { ok: false, error: "Nama terlalu panjang." };
-  if (!KINDS.includes(input.kind)) return { ok: false, error: "Jenis akun tidak valid." };
-  const opening = Number(input.openingBalance);
-  if (!Number.isInteger(opening) || Math.abs(opening) > MAX_BALANCE) return { ok: false, error: "Saldo awal tidak valid." };
-  if (!isIsoDate(String(input.openingDate))) return { ok: false, error: "Tanggal saldo awal tidak valid." };
-  const note = String(input.note ?? "").trim();
-  if (note.length > 200) return { ok: false, error: "Catatan terlalu panjang." };
+  const openingBalance = Number(balance);
+  if (!Number.isInteger(openingBalance) || Math.abs(openingBalance) > MAX_BALANCE) return { ok: false, error: "Saldo awal tidak valid." };
+  if (!isIsoDate(String(date))) return { ok: false, error: "Tanggal saldo awal tidak valid." };
   try {
-    const data = { name, kind: input.kind, openingBalance: opening, openingDate: toDate(input.openingDate), note };
-    if (input.id) {
-      await prisma.cashAccount.update({ where: { id: Number(input.id) }, data });
-    } else {
-      const [last, any] = await Promise.all([
-        prisma.cashAccount.aggregate({ _max: { sortOrder: true } }),
-        prisma.cashAccount.count({ where: { isDefault: true } }),
-      ]);
-      await prisma.cashAccount.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? 0) + 10, isDefault: any === 0 } });
-    }
+    const data = { openingBalance, openingDate: toDate(date) };
+    const row = await kasRow();
+    if (row) await prisma.cashAccount.update({ where: { id: row.id }, data });
+    else await prisma.cashAccount.create({ data: { name: "Kas", kind: "KAS", isDefault: true, ...data } });
     revalidate();
     return { ok: true };
   } catch (e) {
@@ -82,79 +63,32 @@ export async function saveAccount(input: AccountInput): Promise<AccountResult> {
   }
 }
 
-export async function setDefaultAccount(id: number): Promise<AccountResult> {
-  if (!(await isAdmin())) return DENIED;
-  try {
-    const account = await prisma.cashAccount.findUnique({ where: { id: Number(id) }, select: { archived: true } });
-    if (!account || account.archived) return { ok: false, error: "Akun tidak ditemukan." };
-    await prisma.$transaction([
-      prisma.cashAccount.updateMany({ where: { isDefault: true }, data: { isDefault: false } }),
-      prisma.cashAccount.update({ where: { id: Number(id) }, data: { isDefault: true } }),
-    ]);
-    revalidate();
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-// Unused accounts are deleted; used ones are archived (hidden from pickers).
-export async function removeAccount(id: number, restore = false): Promise<AccountResult> {
-  if (!(await isAdmin())) return DENIED;
-  try {
-    const account = await prisma.cashAccount.findUnique({
-      where: { id: Number(id) },
-      include: { _count: { select: { transactions: true, transfersIn: true, expenses: true, payments: true, purchases: true } } },
-    });
-    if (!account) return { ok: false, error: "Akun tidak ditemukan." };
-    if (restore) {
-      await prisma.cashAccount.update({ where: { id: account.id }, data: { archived: false } });
-    } else {
-      if (account.isDefault) return { ok: false, error: "Akun utama tidak bisa dihapus. Jadikan akun lain sebagai utama dulu." };
-      const used = Object.values(account._count).some((n) => n > 0) || account.openingBalance !== 0;
-      if (used) await prisma.cashAccount.update({ where: { id: account.id }, data: { archived: true } });
-      else await prisma.cashAccount.delete({ where: { id: account.id } });
-    }
-    revalidate();
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-// ---- transactions ------------------------------------------------------------
+// ---- other money in and out ----------------------------------------------------
 
 export type TransactionInput = {
-  id?: number;
   date: string;
-  type: "MASUK" | "KELUAR" | "TRANSFER";
-  accountId: number;
-  toAccountId: number | null;
+  type: "MASUK" | "KELUAR";
   amount: number;
   label: string;
   note: string;
 };
 
-export async function saveTransaction(input: TransactionInput): Promise<AccountResult> {
+export async function saveTransaction(input: TransactionInput): Promise<KasResult> {
   if (!(await isAdmin())) return DENIED;
   const dateError = checkDate(input.date);
   if (dateError) return { ok: false, error: dateError };
-  if (!["MASUK", "KELUAR", "TRANSFER"].includes(input.type)) return { ok: false, error: "Jenis tidak valid." };
+  if (!["MASUK", "KELUAR"].includes(input.type)) return { ok: false, error: "Jenis tidak valid." };
   const amount = Number(input.amount);
   if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) return { ok: false, error: "Jumlah uang tidak valid." };
-  const transfer = input.type === "TRANSFER";
-  const toAccountId = transfer ? Number(input.toAccountId) : null;
-  if (transfer && (!toAccountId || toAccountId === Number(input.accountId))) return { ok: false, error: "Pilih akun tujuan yang berbeda." };
   const label = String(input.label ?? "").trim().replace(/\s+/g, " ");
   const note = String(input.note ?? "").trim();
   if (label.length > 80 || note.length > 200) return { ok: false, error: "Keterangan terlalu panjang." };
   try {
-    const ids = [Number(input.accountId), ...(toAccountId ? [toAccountId] : [])];
-    const found = await prisma.cashAccount.count({ where: { id: { in: ids } } });
-    if (found !== ids.length) return { ok: false, error: "Akun tidak ditemukan." };
-    const data = { date: toDate(input.date), type: input.type, accountId: Number(input.accountId), toAccountId, amount, label, note };
-    if (input.id) await prisma.cashTransaction.update({ where: { id: Number(input.id) }, data });
-    else await prisma.cashTransaction.create({ data });
+    const row = await kasRow();
+    if (!row) return NO_OPENING;
+    // Earlier money is already inside the opening balance; it would not count.
+    if (input.date < row.openingDate.toISOString().slice(0, 10)) return { ok: false, error: "Tanggal sebelum saldo awal Kas." };
+    await prisma.cashTransaction.create({ data: { date: toDate(input.date), type: input.type, accountId: row.id, amount, label, note } });
     revalidate();
     return { ok: true };
   } catch (e) {
@@ -162,7 +96,7 @@ export async function saveTransaction(input: TransactionInput): Promise<AccountR
   }
 }
 
-export async function deleteTransaction(id: number): Promise<AccountResult> {
+export async function deleteTransaction(id: number): Promise<KasResult> {
   if (!(await isAdmin())) return DENIED;
   try {
     await prisma.cashTransaction.deleteMany({ where: { id: Number(id) } });
@@ -173,31 +107,30 @@ export async function deleteTransaction(id: number): Promise<AccountResult> {
   }
 }
 
-// "Sesuaikan saldo": records the difference between the counted balance and
-// the app's balance at the end of `date`.
-export async function adjustBalance(accountId: number, date: string, actual: number): Promise<AccountResult> {
+// "Cocokkan Kas": records the difference between the money that is really
+// there and the app's Kas at the end of `date`.
+export async function adjustKas(date: string, actual: number): Promise<KasResult> {
   if (!(await isAdmin())) return DENIED;
   const dateError = checkDate(date);
   if (dateError) return { ok: false, error: dateError };
-  if (!Number.isInteger(Number(actual)) || Math.abs(Number(actual)) > MAX_BALANCE) return { ok: false, error: "Saldo tidak valid." };
+  const counted = Number(actual);
+  if (!Number.isInteger(counted) || Math.abs(counted) > MAX_BALANCE) return { ok: false, error: "Jumlah uang tidak valid." };
   try {
-    const accounts = await loadAccounts();
-    const account = accounts.find((a) => a.id === Number(accountId));
-    if (!account) return { ok: false, error: "Akun tidak ditemukan." };
-    if (date < account.openingDate) return { ok: false, error: "Tanggal sebelum saldo awal akun." };
-    const flows = await loadFlows(account.openingDate);
-    const current = balances(accounts, flows, date).get(account.id) ?? 0;
-    const diff = Number(actual) - current;
-    if (diff === 0) return { ok: false, error: "Saldo sudah sama, tidak ada yang disesuaikan." };
-    if (Math.abs(diff) > MAX_AMOUNT) return { ok: false, error: "Selisih terlalu besar. Cek saldo awal akun." };
+    const [row, opening] = await Promise.all([kasRow(), loadKasOpening()]);
+    if (!row || !opening) return NO_OPENING;
+    const current = kasAt(opening, await loadFlows(opening.date), date);
+    if (current === null) return { ok: false, error: "Tanggal sebelum saldo awal Kas." };
+    const diff = counted - current;
+    if (diff === 0) return { ok: false, error: "Sudah cocok, tidak ada yang perlu disesuaikan." };
+    if (Math.abs(diff) > MAX_AMOUNT) return { ok: false, error: "Selisih terlalu besar. Cek saldo awal Kas." };
     await prisma.cashTransaction.create({
       data: {
         date: toDate(date),
         type: diff > 0 ? "MASUK" : "KELUAR",
-        accountId: account.id,
+        accountId: row.id,
         amount: Math.abs(diff),
-        label: "Penyesuaian saldo",
-        note: `Saldo dihitung ${actual.toLocaleString("id-ID")}`,
+        label: ADJUSTMENT,
+        note: `Uang dihitung ${counted.toLocaleString("id-ID")}`,
       },
     });
     revalidate();
