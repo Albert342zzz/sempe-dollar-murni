@@ -383,7 +383,7 @@ async function seedCashBook(db: PrismaClient, now: Date) {
   await db.expense.createMany({ data: rows });
 }
 
-// Accounts, employees with attendance (and a daily wage line in the cash book),
+// Kas, employees with attendance (and a daily wage line in the cash book),
 // finished goods stock, and special prices for two shops. Deterministic.
 async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; name: string }[]) {
   let seed = 11;
@@ -393,21 +393,15 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   const days: Date[] = [];
   for (let d = start; d.toISOString().slice(0, 10) <= today; d = new Date(d.getTime() + 86_400_000)) days.push(d);
 
-  // Accounts
+  // Kas: the opening balance and the few entries made on the Kas page itself
   const kas = await db.cashAccount.create({
-    data: { name: "Kas", kind: "KAS", openingBalance: 2_500_000, openingDate: start, isDefault: true, sortOrder: 10 },
+    data: { name: "Kas", kind: "KAS", openingBalance: 5_000_000, openingDate: start, isDefault: true, sortOrder: 10 },
   });
-  const bank = await db.cashAccount.create({
-    data: { name: "Bank usaha", kind: "BANK", openingBalance: 15_000_000, openingDate: start, sortOrder: 20 },
+  await db.cashTransaction.createMany({
+    data: days
+      .filter((d) => d.getUTCDate() === 28)
+      .map((date) => ({ date, type: "KELUAR" as const, accountId: kas.id, amount: 15_000, label: "Biaya admin bank" })),
   });
-  const txs: { date: Date; type: "MASUK" | "KELUAR" | "TRANSFER"; accountId: number; toAccountId?: number; amount: number; label: string }[] = [];
-  for (const d of days) {
-    const day = d.getUTCDate();
-    if (d.getUTCDay() === 6) txs.push({ date: d, type: "TRANSFER", accountId: kas.id, toAccountId: bank.id, amount: 3_000_000, label: "Setor tunai" });
-    if (day === 28) txs.push({ date: d, type: "KELUAR", accountId: bank.id, amount: 15_000, label: "Biaya admin bank" });
-    if (day === 28) txs.push({ date: d, type: "MASUK", accountId: bank.id, amount: 12_500, label: "Bunga bank" });
-  }
-  await db.cashTransaction.createMany({ data: txs });
 
   // Employees and attendance
   const people = await db.employee.createManyAndReturn({

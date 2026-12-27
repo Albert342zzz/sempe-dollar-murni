@@ -34,7 +34,6 @@ const entry = (date: string, categoryId: number, amount: number, name = "x"): Ca
   amount,
   note: "",
   materialId: null,
-  accountId: null,
 });
 
 describe("cash book", () => {

@@ -19,7 +19,6 @@ import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 import { inputClass } from "./MaterialForms";
 import { buttonClass } from "@/components/Button";
-import { AccountSelect, useAccounts } from "./AccountPicker";
 
 export type StockMaterial = { id: number; name: string; unit: string };
 
@@ -65,8 +64,6 @@ export default function CashEntryForm({
   const [toStock, setToStock] = useState(true);
   // Phones: the optional fields stay folded until asked for (or needed).
   const [more, setMore] = useState(!!entry && (entry.qty !== null || !!entry.note));
-  const [accountId, setAccountId] = useState<number | null>(entry?.accountId ?? null);
-  const manyAccounts = useAccounts().length > 1;
 
   const category = categories.find((c) => c.id === categoryId);
   const isMaterialCategory = category?.key === MATERIAL_KEY;
@@ -144,7 +141,6 @@ export default function CashEntryForm({
               brand: "",
               supplier: "",
               note: note.trim(),
-              accountId,
             })
           : await saveExpense({
               id: entry?.id,
@@ -155,7 +151,6 @@ export default function CashEntryForm({
               unitPrice: p === null ? null : Math.round(p),
               amount: Math.round(total),
               note,
-              accountId,
             });
         if (!res.ok) {
           setError(res.error ?? "Gagal menyimpan.");
@@ -272,7 +267,6 @@ export default function CashEntryForm({
                 : "Total yang dibayar"}
           </span>
         </label>
-        {manyAccounts && <AccountSelect label="Dibayar dari" value={accountId} onChange={setAccountId} className="col-span-2 max-md:order-4 sm:col-span-3" />}
         {!detail && (
           <button
             type="button"
@@ -282,7 +276,7 @@ export default function CashEntryForm({
             <FiPlus /> Isi jumlah, harga satuan, atau catatan
           </button>
         )}
-        <label className={`col-span-2 max-md:order-7 ${optional} ${manyAccounts ? "sm:col-span-5" : "sm:col-span-8"}`}>
+        <label className={`col-span-2 max-md:order-7 ${optional} sm:col-span-8`}>
           <span className={labelClass}>Catatan</span>
           <input
             maxLength={200}

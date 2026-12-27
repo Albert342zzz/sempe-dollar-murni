@@ -10,7 +10,7 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 export async function loadSetupSteps(year: number): Promise<SetupStep[]> {
   // A count on the last day of the old year or the first day of the new one.
   const counted = { gte: day(`${year - 1}-12-31`), lte: day(`${year}-01-01`) };
-  const [accounts, materials, materialsCounted, productsCounted, openingDebts, carriedReceipts, employees, priced, flavors, sizes, shops, salesSheet, books] =
+  const [kasRows, materials, materialsCounted, productsCounted, openingDebts, carriedReceipts, employees, priced, flavors, sizes, shops, salesSheet, books] =
     await Promise.all([
       prisma.cashAccount.count({ where: { archived: false } }),
       prisma.material.count({ where: { archived: false } }),
@@ -39,7 +39,7 @@ export async function loadSetupSteps(year: number): Promise<SetupStep[]> {
     ]);
 
   return setupSteps(year, {
-    accounts,
+    kasOpening: kasRows > 0,
     materials,
     materialsCounted: materialsCounted.length,
     productsCounted: productsCounted.length,

@@ -5,8 +5,6 @@ import { ALLOW_FUTURE_ENTRY, currentYearMonth } from "@/lib/sales-month";
 import { latestBookYear } from "@/lib/book-setup";
 import { todayWib } from "@/lib/materials";
 import DebtManager, { type DebtItem, type OpeningRow } from "@/components/Admin/DebtManager";
-import { AccountsProvider } from "@/components/Admin/AccountPicker";
-import { accountOptions } from "@/lib/accounts-data";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +19,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   // The book year being set up; next year while it is being prepared.
   const year = years.includes(asked) ? asked : years[0];
 
-  const [accounts, owing, openings, customers, materials, opnamed, sheet] = await Promise.all([
-    accountOptions(),
+  const [owing, openings, customers, materials, opnamed, sheet] = await Promise.all([
     prisma.salesReceipt.findMany({
       where: { debt: { gt: 0 } },
       include: {
@@ -100,7 +97,6 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
       description={<>Semua nota yang belum lunas dari bulan mana pun, plus saldo awal piutang saat buku tahun baru dimulai.</>}
       short="Nota yang belum lunas."
     >
-      <AccountsProvider accounts={accounts}>
       <DebtManager
         items={items}
         year={year}
@@ -115,7 +111,6 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           sheetLinked: !!sheet,
         }}
       />
-      </AccountsProvider>
     </AdminPage>
   );
 }

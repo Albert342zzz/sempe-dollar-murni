@@ -2,7 +2,7 @@
 // read-only copy of the web's books, laid out like a financial report:
 //   • "Ringkasan"   – the year on one screen: sales, profit, cash, piutang, stock
 //   • "Laba Rugi"   – monthly income statement; subtotals are live formulas
-//   • "Kas & Bank"  – month-end balance, money in and money out per account
+//   • "Kas"         – month-end balance, money in and money out per source
 //   • "Piutang"     – what each shop owed at the end of every month
 // Data tabs (header on row 1, one full row per item, no totals; filterable):
 //   • "Mutasi Kas"  – every movement of money, from every source
@@ -41,7 +41,7 @@ import {
   type TabContent,
 } from "@/lib/sheet-format";
 
-export type FinanceFlow = { date: string; account: string; source: string; label: string; amount: number };
+export type FinanceFlow = { date: string; source: string; label: string; amount: number };
 export type FinanceExpense = {
   date: string;
   group: string; // "Usaha" | "Rumah tangga"
@@ -50,7 +50,6 @@ export type FinanceExpense = {
   qty: number | null;
   unitPrice: number | null;
   amount: number;
-  account: string;
   note: string;
 };
 export type FinanceBook = {
@@ -59,7 +58,7 @@ export type FinanceBook = {
   profit: MonthResult[]; // started months only
   unvalued: number;
   goodsUnvalued: number;
-  cash: YearView[]; // saldo, masuk, keluar (empty without accounts)
+  cash: YearView[]; // saldo, masuk, keluar (empty without an opening balance)
   debt: YearView[]; // sisa piutang per shop
   flows: FinanceFlow[];
   expenses: FinanceExpense[];
@@ -68,7 +67,7 @@ export type FinanceBook = {
 export const FINANCE_TAB = {
   summary: "Ringkasan",
   profit: "Laba Rugi",
-  cash: "Kas & Bank",
+  cash: "Kas",
   debt: "Piutang",
   flows: "Mutasi Kas",
   expenses: "Buku Kas",
@@ -183,7 +182,7 @@ export function profitRows(book: FinanceBook): Cell[][] {
     [str("• Laba usaha = penjualan − beban usaha + perubahan nilai persediaan (metode periodik).", NOTE)],
     [str("• Belanja bahan dicatat sebagai beban saat dibeli; yang masih tersisa di gudang dikembalikan lewat baris persediaan.", NOTE)],
     [str("• Persediaan bahan dinilai dengan harga rata-rata saat itu; barang jadi dengan HPP sekarang.", NOTE)],
-    [str("• \"Penyesuaian saldo\" dan transfer antar akun di Kas & Bank tidak masuk laba rugi.", NOTE)]
+    [str("• \"Penyesuaian saldo\" di Kas tidak masuk laba rugi.", NOTE)]
   );
   if (book.unvalued > 0 || book.goodsUnvalued > 0) {
     const parts = [
@@ -221,7 +220,7 @@ export function summaryRows(book: FinanceBook): Cell[][] {
     { label: "Margin laba usaha", value: profitOf((r) => (r.sales > 0 ? r.operating / r.sales : NaN)), total: "ratio", fmt: PCT },
     { label: "Pengeluaran rumah tangga", value: profitOf((r) => r.householdTotal), total: "sum" },
     { label: "Sisa (setelah rumah tangga)", value: profitOf((r) => r.net), total: "sum", strong: true },
-    { label: "Saldo kas & bank akhir bulan", value: (m) => lastOf(saldo, m), total: "last" },
+    { label: "Kas akhir bulan", value: (m) => lastOf(saldo, m), total: "last" },
     { label: "Sisa piutang akhir bulan", value: (m) => lastOf(piutang, m), total: "last" },
     { label: "Nilai persediaan bahan akhir bulan", value: profitOf((r) => r.materialClose), total: "last" },
     { label: "Nilai barang jadi akhir bulan", value: profitOf((r) => r.goodsClose), total: "last" },
@@ -244,23 +243,23 @@ export function summaryRows(book: FinanceBook): Cell[][] {
   }
   rows.push(
     [],
-    [str("Rincian ada di tab Laba Rugi, Kas & Bank dan Piutang. Data mentahnya di tab Mutasi Kas dan Buku Kas.", NOTE)],
+    [str("Rincian ada di tab Laba Rugi, Kas dan Piutang. Data mentahnya di tab Mutasi Kas dan Buku Kas.", NOTE)],
     [str("File ini salinan dari web. Ubah datanya di web; file ini ikut diperbarui otomatis.", NOTE)]
   );
   return rows;
 }
 
-// ---- Kas & Bank, Piutang -------------------------------------------------------
+// ---- Kas, Piutang --------------------------------------------------------------
 
 export function cashRows(book: FinanceBook): Cell[][] {
-  const rows: Cell[][] = [[str(`Kas & Bank ${book.year}`, TITLE)], [str(periodNote(book), NOTE)], []];
+  const rows: Cell[][] = [[str(`Kas ${book.year}`, TITLE)], [str(periodNote(book), NOTE)], []];
   if (book.cash.length === 0) {
-    rows.push([str("Belum ada akun kas atau bank. Tambahkan di menu Kas & Bank di web.", NOTE)]);
+    rows.push([str("Saldo awal Kas belum diisi. Isi di menu Kas di web.", NOTE)]);
     return rows;
   }
-  const titles: Record<string, string> = { saldo: "Saldo akhir bulan", masuk: "Uang masuk", keluar: "Uang keluar" };
+  const titles: Record<string, string> = { saldo: "Kas akhir bulan", masuk: "Uang masuk", keluar: "Uang keluar" };
   for (const v of book.cash) gridBlock(rows, v, titles[v.key] ?? v.label, "");
-  rows.push([str("Termasuk penjualan tunai, pelunasan piutang, belanja bahan, Buku Kas dan transaksi manual.", NOTE)]);
+  rows.push([str("Semua uang usaha (laci, bank, dompet digital) dihitung sebagai satu Kas.", NOTE)]);
   return rows;
 }
 
@@ -275,7 +274,6 @@ export function debtRows(book: FinanceBook): Cell[][] {
 export const FLOW_COLUMNS: Column[] = [
   { title: "Tanggal", width: 100 },
   { title: "Bulan", width: 100 },
-  { title: "Akun", width: 150 },
   { title: "Sumber", width: 140 },
   { title: "Keterangan", width: 280 },
   { title: "Masuk", width: 130 },
@@ -288,7 +286,6 @@ export function flowRows(book: FinanceBook): Cell[][] {
     rows.push([
       dateCell(f.date),
       str(monthName(f.date)),
-      str(f.account),
       str(f.source),
       str(f.label),
       f.amount > 0 ? num(f.amount, RP) : blank(),
@@ -307,7 +304,6 @@ export const EXPENSE_COLUMNS: Column[] = [
   { title: "Jumlah", width: 80 },
   { title: "Harga Satuan", width: 120 },
   { title: "Nominal", width: 130 },
-  { title: "Akun", width: 140 },
   { title: "Keterangan", width: 240 },
 ];
 
@@ -323,7 +319,6 @@ export function expenseRows(book: FinanceBook): Cell[][] {
       e.qty === null ? blank() : num(e.qty, DECIMAL),
       e.unitPrice === null ? blank() : num(e.unitPrice, RP),
       num(e.amount, RP),
-      str(e.account),
       str(e.note, { wrapStrategy: "WRAP" }),
     ]);
   }
@@ -345,4 +340,13 @@ export function financeTabs(book: FinanceBook): Map<string, TabContent> {
   ]);
 }
 
-export const financeEnsureTabs = (existing: ExistingTab[]) => ensureTabs(existing, FINANCE_TABS);
+// Files made while the tab was still called "Kas & Bank" get it renamed.
+const OLD_CASH_TAB = "Kas & Bank";
+export function financeEnsureTabs(existing: ExistingTab[]) {
+  const old = existing.some((t) => t.title === FINANCE_TAB.cash) ? undefined : existing.find((t) => t.title === OLD_CASH_TAB);
+  if (!old) return ensureTabs(existing, FINANCE_TABS);
+  const renamed = { ...old, title: FINANCE_TAB.cash };
+  const { requests, ids } = ensureTabs(existing.map((t) => (t === old ? renamed : t)), FINANCE_TABS);
+  const rename = { updateSheetProperties: { properties: { sheetId: old.sheetId, title: FINANCE_TAB.cash }, fields: "title" } };
+  return { requests: [rename, ...requests], ids };
+}

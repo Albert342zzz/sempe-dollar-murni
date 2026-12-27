@@ -80,7 +80,7 @@ Entered in the admin (production) by the business, dated **1 January 2027**.
 is already filled in and links to each page; the reminder bell also shows it
 in December and January until the required steps are done.
 
-- [ ] **Kas & Bank:** every account with its opening balance
+- [ ] **Kas:** one opening balance, all the money on 1 January (drawer, bank, e-wallet)
 - [ ] **Bahan Baku:** stock count (opname) of every material
 - [ ] **Stok Barang Jadi:** stock count of every product
 - [ ] **Piutang:** opening balance per shop for money still owed from 2026
@@ -113,7 +113,7 @@ balances are wrong, so these come before the first real entry.
 
 - [ ] Record one receipt on a phone; send its invoice to WhatsApp
 - [ ] Record a debt payment; check Piutang
-- [ ] One Buku Kas entry; check Kas & Bank
+- [ ] One Buku Kas entry; check Kas
 - [ ] Attendance for today; the red dot on Absensi goes away
 - [ ] Google Sheets updates after an entry
 - [ ] (If AI is on) ask the assistant one question; check the Claude Console usage

@@ -1,5 +1,5 @@
 // Import the opening data of a book year (prices, recipes, shops, counted
-// stock, unpaid receipts, employees, accounts) from one JSON file.
+// stock, unpaid receipts, employees, kas) from one JSON file.
 //
 //   pnpm opening:import --file private/opening-2027.json --check   only reads the file
 //   pnpm opening:import --file private/opening-2027.json           rehearsal: does everything
@@ -36,6 +36,7 @@ console.log(`\nOpening data ${data.year}, stock counted on ${data.countDate}`);
 for (const [section, rows] of Object.entries(data)) {
   if (Array.isArray(rows) && rows.length) console.log(`  ${section.padEnd(12)} ${rows.length}`);
 }
+if (data.kas !== undefined) console.log(`  ${"kas".padEnd(12)} Rp ${data.kas.toLocaleString("id-ID")}`);
 if (flag("check")) {
   console.log("\nThe file is valid. Nothing was read from or written to a database.");
   process.exit(0);

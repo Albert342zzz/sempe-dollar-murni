@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const TABS = [
   { key: "penjualan", label: "Penjualan", title: "Penjualan per bulan", load: salesViews, empty: { text: "Belum ada penjualan.", href: "/admin/sales", link: "Catat nota" } },
   { key: "piutang", label: "Piutang", title: "Sisa piutang di akhir bulan", load: debtViews, empty: { text: "Tidak ada piutang.", href: "/admin/sales/piutang", link: "Buka Piutang" } },
-  { key: "kas", label: "Kas & Bank", title: "Kas & bank per bulan", load: cashViews, empty: { text: "Belum ada akun kas atau bank.", href: "/admin/accounts", link: "Tambah di Kas & Bank" } },
+  { key: "kas", label: "Kas", title: "Kas per bulan", load: cashViews, empty: { text: "Saldo awal Kas belum diisi.", href: "/admin/accounts", link: "Isi di Kas" } },
   { key: "bahan", label: "Harga Bahan", title: "Harga & stok bahan per bulan", load: materialViews, empty: { text: "Belum ada bahan.", href: "/admin/materials", link: "Buka Bahan Baku" } },
   { key: "hpp", label: "HPP", title: "HPP per bulan", load: hppViews, empty: { text: "Belum ada resep.", href: "/admin/recipes", link: "Isi Resep & HPP" } },
   { key: "arsip", label: "Arsip lama", title: "Arsip pembukuan lama", load: archiveTab, empty: { text: "Tidak ada arsip untuk tahun ini.", href: "/admin/recap", link: "Kembali ke tahun ini" } },

@@ -150,7 +150,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             Nilainya belum ikut dihitung.
           </p>
         )}
-        <p>&quot;Penyesuaian saldo&quot; dan transfer di Kas &amp; Bank tidak masuk laba rugi.</p>
+        <p>&quot;Penyesuaian saldo&quot; di Kas tidak masuk laba rugi.</p>
       </div>
     </AdminPage>
   );
