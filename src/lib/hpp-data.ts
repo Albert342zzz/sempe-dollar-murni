@@ -45,7 +45,7 @@ export async function loadHppData(): Promise<HppData> {
     prices,
     tiers,
     materials: materials.map((m) => {
-      const { stock, avgPrice, lastPrice, lastBuy } = replayMovements(
+      const { stock, avgPrice, lastPrice, lastBuy, countedSince } = replayMovements(
         m.movements.map(toMovement)
       );
       return {
@@ -58,6 +58,7 @@ export async function loadHppData(): Promise<HppData> {
         lastPrice,
         lastBuy,
         stock,
+        countedSince,
         minStock: Number(m.minStock),
         pack: packOf({ packName: m.packName, packSize: m.packSize === null ? null : Number(m.packSize) }),
       };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { batchUsage, checkBatches, shortages, type StockMaterial } from "./production";
-import { formatPacks, packsToBuy } from "./materials";
+import { batchUsage, checkBatches, packagingUse, shortages, type StockMaterial } from "./production";
+import { deepestShortage, formatPacks, packsToBuy, replayMovements, type Movement } from "./materials";
 
 const materials = new Map<number, StockMaterial>([
   [1, { id: 1, name: "Terigu", unit: "kg", stock: 100, avgPrice: 12_000, pack: { name: "karung", size: 25 } }],
@@ -43,6 +43,47 @@ describe("batchUsage", () => {
     const { rows, problems } = batchUsage([{ materialId: 4, qty: 2, unit: "kg" }], 1, materials);
     expect(rows).toEqual([]);
     expect(problems[0]).toMatch(/Satuan Minyak/);
+  });
+});
+
+describe("packaging", () => {
+  const stock = new Map<number, StockMaterial>([
+    [10, { id: 10, name: "Karton", unit: "pcs", stock: 20, avgPrice: 5_000, pack: null, countedSince: "2027-01-01" }],
+    [11, { id: 11, name: "Label", unit: "pcs", stock: 30, avgPrice: 100, pack: null, countedSince: "2027-01-01" }],
+    [12, { id: 12, name: "Plastik", unit: "pcs", stock: 0, avgPrice: null, pack: null, countedSince: null }],
+    [13, { id: 13, name: "Lem", unit: "kg", stock: 1, avgPrice: 40_000, pack: null, countedSince: "2027-01-01" }],
+  ]);
+  const perSize = new Map([
+    [1, [{ materialId: 10, qty: 1, unit: "pcs" }, { materialId: 11, qty: 2, unit: "pcs" }, { materialId: 13, qty: 5, unit: "gram" }]],
+    [2, [{ materialId: 12, qty: 1, unit: "pcs" }, { materialId: 11, qty: 1, unit: "pcs" }]],
+  ]);
+  const use = (packed: { sizeId: number; qty: number }[], date = "2027-01-05", back?: Map<number, number>) => packagingUse(packed, perSize, stock, date, back);
+
+  it("adds up what every filled package takes, over all sizes", () => {
+    const { rows } = use([{ sizeId: 1, qty: 11 }, { sizeId: 2, qty: 4 }]);
+    expect(rows.map((r) => [r.name, r.qty, r.after])).toEqual([["Karton", 11, 9], ["Label", 26, 4], ["Lem", 0.055, 0.945]]);
+  });
+
+  it("leaves out packaging whose stock was never counted, or only later", () => {
+    expect(use([{ sizeId: 2, qty: 4 }]).uncounted).toEqual(["Plastik"]);
+    expect(use([{ sizeId: 1, qty: 1 }], "2026-12-30")).toMatchObject({ rows: [], uncounted: ["Karton", "Label", "Lem"] });
+  });
+
+  it("names sizes without packaging, and gives back what an edited run took", () => {
+    expect(use([{ sizeId: 3, qty: 2 }])).toEqual({ rows: [], uncounted: [], unsetSizes: [3] });
+    expect(use([{ sizeId: 1, qty: 25 }], undefined, new Map([[10, 11]])).rows[0]).toMatchObject({ available: 31, after: 6 });
+  });
+
+  it("lets a purchase through while the stock is short, and heals with it", () => {
+    const mv = (id: number, type: Movement["type"], date: string, qty: number): Movement => ({ id, type, date, qty, totalPrice: null, brand: null, supplier: null, note: null });
+    const short = [mv(1, "OPNAME", "2027-01-01", 10), mv(2, "PAKAI", "2027-01-05", 60)];
+    expect(deepestShortage(short)).toBe(50);
+    const bought = [...short, mv(3, "BELI", "2027-01-06", 100)];
+    expect(deepestShortage(bought)).toBe(50); // no worse, so it is accepted
+    expect(replayMovements(bought).stock).toBe(50);
+    expect(deepestShortage([...short, mv(3, "PAKAI", "2027-01-06", 1)])).toBe(51); // worse: refused
+    expect(replayMovements(short.slice(1)).countedSince).toBeNull();
+    expect(deepestShortage(short.slice(0, 1))).toBe(0);
   });
 });
 

@@ -16,6 +16,7 @@ export type Movement = {
   supplier: string | null;
   note: string | null;
   productionId?: number | null; // PAKAI made by a production run
+  repackId?: number | null; // PAKAI made by packing into another size
 };
 
 export type MovementResult = Movement & { delta: number; balance: number };
@@ -30,6 +31,7 @@ export type MaterialState = {
   lastBuy: LastBuy | null;
   history: MovementResult[]; // oldest first
   negativeOn: string | null; // first date the stock would drop below zero
+  countedSince: string | null; // first purchase or opname; null: stock was never counted
 };
 
 export type MaterialStatus = "HABIS" | "MENIPIS" | "AMAN";
@@ -69,8 +71,13 @@ export function replayMovements(movements: Movement[]): MaterialState {
     history.push({ ...m, delta: round3(stock - before), balance: stock });
   }
 
-  return { stock, avgPrice, lastPrice, lastBuy, history, negativeOn };
+  const countedSince = sorted.find((m) => m.type === "BELI" || m.type === "OPNAME")?.date ?? null;
+  return { stock, avgPrice, lastPrice, lastBuy, history, negativeOn, countedSince };
 }
+
+// The deepest the stock ever goes below zero, or 0. Packaging can be short
+// (see packagingUse), so a change is refused only when it makes this worse.
+export const deepestShortage = (movements: Movement[]) => Math.max(0, ...replayMovements(movements).history.map((h) => -h.balance));
 
 export function materialStatus(stock: number, minStock: number): MaterialStatus {
   if (stock <= 0) return "HABIS";
@@ -139,6 +146,7 @@ export function toMovement(m: {
   supplier: string | null;
   note: string | null;
   productionId?: number | null;
+  repackId?: number | null;
 }): Movement {
   return {
     id: m.id,
@@ -150,6 +158,7 @@ export function toMovement(m: {
     supplier: m.supplier,
     note: m.note,
     productionId: m.productionId ?? null,
+    repackId: m.repackId ?? null,
   };
 }
 

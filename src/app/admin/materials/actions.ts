@@ -12,6 +12,7 @@ import {
   MATERIAL_UNITS,
   formatDay,
   isIsoDate,
+  deepestShortage,
   replayMovements,
   toMovement,
   todayWib,
@@ -133,14 +134,14 @@ function packData(input: MaterialInput) {
   return { packName, packSize: packName ? input.packSize ?? null : null };
 }
 
-// Usage made by a production run changes only together with that run.
+// Usage made by a production run or a repack changes only together with it.
 async function fromProduction(id: number): Promise<boolean> {
-  const m = await prisma.materialMovement.findUnique({ where: { id }, select: { productionId: true } });
-  return !!m?.productionId;
+  const m = await prisma.materialMovement.findUnique({ where: { id }, select: { productionId: true, repackId: true } });
+  return !!(m?.productionId || m?.repackId);
 }
 const PRODUCTION_OWNED: MaterialResult = {
   ok: false,
-  error: "Pemakaian ini tercatat dari produksi. Ubah atau hapus lewat menu Catat Produksi.",
+  error: "Pemakaian ini tercatat otomatis. Ubah atau hapus lewat Catat Produksi atau Ubah kemasan di Stok Barang Jadi.",
 };
 
 function checkMovement(input: MovementInput): string | null {
@@ -171,17 +172,20 @@ async function nameTaken(name: string, exceptId?: number) {
 }
 
 // Runs a ledger change while holding a lock on the material, then rejects it
-// if stock would be negative at any point in the timeline.
+// if stock would be negative at any point in the timeline. Packaging that is
+// short already may stay short: a purchase or count that helps must go through.
 async function changeLedger(
   materialId: number,
   change: (tx: Prisma.TransactionClient) => Promise<unknown>
 ) {
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
+    const ledger = async () => (await tx.materialMovement.findMany({ where: { materialId } })).map(toMovement);
+    const shortBefore = deepestShortage(await ledger());
     await change(tx);
-    const rows = await tx.materialMovement.findMany({ where: { materialId } });
-    const { negativeOn } = replayMovements(rows.map(toMovement));
-    if (negativeOn) {
+    const rows = await ledger();
+    const { negativeOn } = replayMovements(rows);
+    if (negativeOn && deepestShortage(rows) > shortBefore) {
       throw new UserError(
         `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
       );

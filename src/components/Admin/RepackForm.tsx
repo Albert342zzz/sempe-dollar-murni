@@ -4,7 +4,7 @@
 // what they became. Both sides are counted by the owner; the weights are only
 // shown as a guide and never have to match.
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { FiArrowDown, FiSave, FiX } from "react-icons/fi";
 import { saveRepack } from "@/app/admin/stock/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
@@ -13,9 +13,11 @@ import { buttonClass } from "@/components/Button";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
-import type { SizeInfo } from "@/lib/hpp";
+import { PackagingUsage } from "@/components/Admin/UsageList";
+import type { Ingredient, SizeInfo } from "@/lib/hpp";
 import { formatQty } from "@/lib/materials";
 import { parseKg } from "@/lib/packing";
+import { packagingUse, type StockMaterial } from "@/lib/production";
 
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 
@@ -24,6 +26,8 @@ export default function RepackForm({
   sizes,
   stock,
   leftover,
+  packaging,
+  materials,
   firstFlavor,
   defaultDate,
   maxDate,
@@ -35,6 +39,8 @@ export default function RepackForm({
   sizes: SizeInfo[];
   stock: Map<string, number>; // "flavorId|sizeId" -> recorded stock
   leftover: Record<string, number>; // flavorId -> kg
+  packaging: { sizeId: number; items: Ingredient[] }[]; // for one package
+  materials: StockMaterial[]; // the packaging materials
   firstFlavor?: string;
   defaultDate: string;
   maxDate: string | null;
@@ -56,6 +62,9 @@ export default function RepackForm({
   const usedKg = parseKg(used);
   const keptKg = parseKg(kept);
   const bySize = new Map(sizes.map((s) => [s.id, stock.get(`${flavorId}|${s.id}`) ?? 0]));
+  const packagingBySize = useMemo(() => new Map(packaging.map((p) => [p.sizeId, p.items])), [packaging]);
+  const materialMap = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
+  const sizeLabel = useMemo(() => new Map(sizes.map((s) => [s.id, s.label])), [sizes]);
   const ready = usedKg !== null && keptKg !== null && (toPacked(from).length > 0 || usedKg > 0) && (toPacked(to).length > 0 || keptKg > 0);
 
   function submit(e: React.FormEvent) {
@@ -114,6 +123,8 @@ export default function RepackForm({
           <KgInput label="Sisa yang belum bisa dikemas (kg)" value={kept} onChange={setKept} hint="Kosongkan kalau habis" />
         </div>
       </section>
+
+      <PackagingUsage use={packagingUse(toPacked(to), packagingBySize, materialMap, date)} sizeLabel={sizeLabel} />
 
       <label className="block">
         <span className={labelClass}>Catatan</span>

@@ -163,7 +163,7 @@ export default function MaterialDetail({
             {[
               ["Stok minimum", `${formatQty(material.minStock)} ${unit}`],
               ["Harga rata-rata", avgPrice === null ? "Belum ada" : `${formatRupiah(Math.round(avgPrice))}/${unit}`],
-              ["Nilai stok", avgPrice === null ? "-" : formatRupiah(Math.round(stock * avgPrice))],
+              ["Nilai stok", avgPrice === null ? "-" : formatRupiah(Math.round(Math.max(0, stock) * avgPrice))],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3">
                 <dt className="text-ink/70">{label}</dt>
@@ -217,10 +217,16 @@ export default function MaterialDetail({
         <Stat
           label="Nilai Stok"
           value={
-            avgPrice === null ? "-" : formatRupiah(Math.round(stock * avgPrice))
+            avgPrice === null ? "-" : formatRupiah(Math.round(Math.max(0, stock) * avgPrice))
           }
         />
       </div>
+
+      {stock < 0 && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-base text-amber-900 md:text-sm">
+          Terpakai {formatQty(-stock)} {unit} lebih banyak dari yang tercatat. Catat pembeliannya, atau hitung ulang dengan Stok Opname.
+        </p>
+      )}
 
       {!material.archived && (
         <div className="grid grid-cols-2 gap-2 max-md:[&>button]:px-2 md:flex md:flex-wrap">
@@ -311,6 +317,10 @@ export default function MaterialDetail({
                   {m.productionId ? (
                     <Link href="/admin/production-log" className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-terracotta hover:bg-cream-soft">
                       Dari produksi →
+                    </Link>
+                  ) : m.repackId ? (
+                    <Link href="/admin/stock" className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-terracotta hover:bg-cream-soft">
+                      Dari ubah kemasan →
                     </Link>
                   ) : (
                   <div className="flex shrink-0 gap-1">
@@ -405,6 +415,10 @@ export default function MaterialDetail({
                       {m.productionId ? (
                         <Link href="/admin/production-log" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
                           Dari produksi
+                        </Link>
+                      ) : m.repackId ? (
+                        <Link href="/admin/stock" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
+                          Dari ubah kemasan
                         </Link>
                       ) : (
                       <>

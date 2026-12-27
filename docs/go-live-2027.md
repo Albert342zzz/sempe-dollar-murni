@@ -36,12 +36,12 @@ pnpm db:deploy:prod                                                      # appli
 node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
 ```
 
-Pending since the last release (18):
+Pending since the last release (19):
 `sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
 `production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
 `archive_months_rls`, `reminder_skips_rls`, `season_plan`, `archive_costs`,
-`ai_call`, `production_output`.
+`ai_call`, `production_output`, `packaging_stock`.
 
 Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
 `main` with 4,800 made-up sales rows, then the first 16 migrations. They took a few

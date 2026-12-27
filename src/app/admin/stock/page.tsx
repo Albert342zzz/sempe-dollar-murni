@@ -85,6 +85,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
+  const usedToPack = new Set(hppData.packaging.flatMap((p) => p.items.map((i) => i.materialId)));
+
   return (
     <AdminPage
       title="Stok Barang Jadi"
@@ -98,6 +100,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         sizes={hppData.sizes}
         lines={lines}
         history={history}
+        packaging={hppData.packaging}
+        materials={hppData.materials
+          .filter((m) => usedToPack.has(m.id))
+          .map(({ id, name, unit, stock, avgPrice, pack, countedSince }) => ({ id, name, unit, stock, avgPrice, pack: pack ?? null, countedSince }))}
         leftover={Object.fromEntries(leftover)}
         defaultDate={defaultEntryDate(ym)}
         maxDate={maxEntryDate()}

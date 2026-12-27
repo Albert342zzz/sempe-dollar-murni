@@ -332,15 +332,19 @@ model MaterialMovement {
   brand        String?
   supplier     String?
   note         String?
-  // Set on PAKAI rows made by a production batch; they change with it.
+  // Set on PAKAI rows made by a production batch or a repack (its packaging);
+  // they change with it.
   production   Production?          @relation(fields: [productionId], references: [id], onDelete: Cascade)
   productionId Int?
+  repack       Repack?              @relation(fields: [repackId], references: [id], onDelete: Cascade)
+  repackId     Int?
   account      CashAccount?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
   accountId    Int? // BELI: paid from; null: the default account
   createdAt    DateTime             @default(now())
 
   @@index([materialId, date])
   @@index([productionId])
+  @@index([repackId])
 }
 
 // A production run: `batches` times a flavor's recipe ("3x resep"). Saving it
@@ -393,7 +397,8 @@ model RecipeItem {
   @@unique([recipeId, materialId])
 }
 
-// Packaging used per piece of a size.
+// Packaging used per piece of a size. Counts towards the HPP, and comes out of
+// the material stock when a production run or a repack fills that size.
 model PackagingItem {
   id         Int      @id @default(autoincrement())
   size       Size     @relation(fields: [sizeId], references: [id], onDelete: Cascade)
@@ -501,6 +506,7 @@ model Repack {
   createdAt DateTime           @default(now())
   packed    ProductMovement[]
   leftovers LeftoverMovement[]
+  materials MaterialMovement[] // packaging taken out of stock
 
   @@index([date])
 }
