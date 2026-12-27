@@ -130,6 +130,29 @@ tool calls are (numbers always come from tools).
 *Terms:* few-shot, fine-tuning, baseline, ablation.
 *Portfolio proof:* a write-up with the numbers, whichever approach wins.
 
+### Phase 9 (idea): Shop follow-up agent on WhatsApp
+Ask a shop how much it has left when it is probably running low or hasn't
+ordered for longer than usual, and turn its answer into an order.
+- [ ] Step A, no AI: list the shops to contact, from each shop's own ordering
+  rhythm; the owner sends a prepared message by hand
+- [ ] Step B: the official WhatsApp Business Platform sends the message after
+  the owner approves; the model reads the reply into structured data (what is
+  left, flavors, sizes, quantities, wanted date), saved per shop
+- [ ] An order in a reply becomes a **draft** order and a notification; the
+  owner confirms it before the shop gets a "yes"
+- [ ] Step C: automatic sending within limits (only shops that agreed, daytime,
+  a maximum per shop per month, a way to stop, handover to a person)
+- [ ] Eval set of made-up replies: slang, typos, several flavors in one
+  message, "still plenty", questions about price, attempts to get a discount
+
+Never: unofficial WhatsApp libraries (the number can be banned), or a promise
+about price, discount, stock or delivery date by the model.
+
+*Terms:* event-driven agent, webhook, structured extraction, conversation
+state, handover, opt-in, idempotency.
+*Portfolio proof:* "X% of replies read correctly, 0 wrong orders confirmed,
+Y orders per month started by the agent".
+
 ## How each feature is built
 
 1. **Design first.** Write the problem, the options, the choice and how it
