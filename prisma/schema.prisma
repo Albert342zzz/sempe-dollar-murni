@@ -661,6 +661,29 @@ model TierPrice {
   @@unique([tierId, flavorId, sizeId])
 }
 
+enum PriceListKind {
+  UMUM
+  GOLONGAN
+  TOKO
+}
+
+// Every change of a selling price, written together with the change itself
+// (lib/price-log.ts). Names are copies: the row stays readable after a flavor,
+// group or shop is renamed or removed. Rows of one save share `changedAt`.
+model PriceLog {
+  id         Int           @id @default(autoincrement())
+  changedAt  DateTime      @default(now())
+  kind       PriceListKind
+  listName   String // "Eceran (umum)", the group's or the shop's name
+  flavorId   String // no relation, on purpose
+  flavorName String
+  sizeLabel  String
+  oldPrice   Int? // null: no price of its own
+  newPrice   Int?
+
+  @@index([changedAt])
+}
+
 // Monthly totals from the old bookkeeping workbooks (the years before the web
 // books), imported with scripts/import-archive.mts. Kept apart from the live
 // books on purpose: nothing here touches receipts, payments, cash, stock or

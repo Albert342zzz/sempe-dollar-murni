@@ -7,6 +7,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
 import { convertQty } from "@/lib/hpp";
+import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { demoAiCalls } from "./ai-calls";
 import { buildDemoData } from "./data";
@@ -47,6 +48,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.userProfile.deleteMany();
   await db.faq.deleteMany();
   await db.outlet.deleteMany();
+  await db.priceLog.deleteMany();
   await db.flavorPrice.deleteMany();
   await db.flavor.deleteMany();
   await db.size.deleteMany();
@@ -501,6 +503,26 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   const kulakan = await db.priceTier.upsert({ where: { name: "Kulakan" }, create: { name: "Kulakan", sortOrder: 1 }, update: {} });
   await db.tierPrice.createMany({
     data: prices.map((p) => ({ tierId: kulakan.id, flavorId: p.flavorId, sizeId: p.sizeId, price: Math.round((p.price * 0.85) / 500) * 500 })),
+  });
+  const labelOf = new Map((await db.size.findMany({ select: { id: true, label: true } })).map((s) => [s.id, s.label]));
+  // Price history: three made-up price rises that lead to today's prices.
+  const flavorName = new Map(flavors.map((f) => [f.id, f.name]));
+  const round500 = (n: number) => Math.round(n / 500) * 500;
+  const rise = (daysAgo: number, share: number, kind: "UMUM" | "GOLONGAN", listName: string, pick: (label: string) => boolean, level = 1) =>
+    prices.flatMap((p) => {
+      const sizeLabel = labelOf.get(p.sizeId) ?? "";
+      const newPrice = round500(p.price * level);
+      const oldPrice = round500(newPrice * (1 - share));
+      return !pick(sizeLabel) || oldPrice === newPrice
+        ? []
+        : [{ changedAt: new Date(now.getTime() - daysAgo * 86_400_000), kind, listName, flavorId: p.flavorId, flavorName: flavorName.get(p.flavorId) ?? p.flavorId, sizeLabel, oldPrice, newPrice }];
+    });
+  await db.priceLog.createMany({
+    data: [
+      ...rise(210, 0.06, "UMUM", GENERAL_TIER_LABEL, (s) => s.startsWith("3kg")),
+      ...rise(95, 0.05, "UMUM", GENERAL_TIER_LABEL, (s) => ["250gr", "500gr"].includes(s)),
+      ...rise(94, 0.05, "GOLONGAN", "Kulakan", (s) => ["250gr", "500gr"].includes(s), 0.85),
+    ],
   });
   await db.salesCustomer.updateMany({ where: { id: { in: shops.slice(2, 6).map((s) => s.id) } }, data: { tierId: kulakan.id } });
 }
