@@ -7,6 +7,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { cleanCustomerName, customerKey } from "@/lib/customer-key";
 import { kasRow } from "@/lib/kas-data";
+import type { PriceRow } from "@/lib/price-history";
+import { logPrices } from "@/lib/price-log";
+import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { type Opening, nameKey } from "./schema";
 
 export type Action = "new" | "same" | "changed" | "kept";
@@ -115,16 +118,22 @@ export async function applyOpening(tx: Prisma.TransactionClient, data: Opening, 
   }
 
   // ---- selling prices ----------------------------------------------------------
+  // A replaced price goes into the price history; a first price is no change.
+  const replaced = { before: [] as PriceRow[], after: [] as PriceRow[] };
   const prices = new Map((await tx.flavorPrice.findMany()).map((p) => [productKey(p), p.price]));
   for (const p of data.prices) {
     const at = product(p, "prices");
     if (!at) continue;
     const { label, ...ids } = at;
     const old = prices.get(productKey(ids));
-    await put("prices", label, old === undefined ? null : `Rp ${old}`, `Rp ${p.price}`, () =>
-      tx.flavorPrice.upsert({ where: { flavorId_sizeId: ids }, create: { ...ids, price: p.price }, update: { price: p.price } }),
-    );
+    await put("prices", label, old === undefined ? null : `Rp ${old}`, `Rp ${p.price}`, async () => {
+      await tx.flavorPrice.upsert({ where: { flavorId_sizeId: ids }, create: { ...ids, price: p.price }, update: { price: p.price } });
+      if (old === undefined) return;
+      replaced.before.push({ ...ids, price: old });
+      replaced.after.push({ ...ids, price: p.price });
+    });
   }
+  await logPrices(tx, "UMUM", GENERAL_TIER_LABEL, replaced.before, replaced.after);
 
   const groups = new Map((await tx.priceTier.findMany({ include: { prices: true } })).map((g) => [nameKey(g.name), g]));
   for (const [i, g] of data.priceGroups.entries()) {
@@ -135,16 +144,21 @@ export async function applyOpening(tx: Prisma.TransactionClient, data: Opening, 
       lines.push({ section: "priceGroups", label: g.name, action: "new" });
     }
     const tierId = group.id;
+    const inGroup = { before: [] as PriceRow[], after: [] as PriceRow[] };
     const own = new Map(group.prices.map((p) => [productKey(p), p.price]));
     for (const p of g.prices) {
       const at = product(p, `priceGroups ${g.name}`);
       if (!at) continue;
       const { label, ...ids } = at;
       const old = own.get(productKey(ids));
-      await put(`prices ${g.name}`, label, old === undefined ? null : `Rp ${old}`, `Rp ${p.price}`, () =>
-        tx.tierPrice.upsert({ where: { tierId_flavorId_sizeId: { tierId, ...ids } }, create: { tierId, ...ids, price: p.price }, update: { price: p.price } }),
-      );
+      await put(`prices ${g.name}`, label, old === undefined ? null : `Rp ${old}`, `Rp ${p.price}`, async () => {
+        await tx.tierPrice.upsert({ where: { tierId_flavorId_sizeId: { tierId, ...ids } }, create: { tierId, ...ids, price: p.price }, update: { price: p.price } });
+        if (old === undefined) return;
+        inGroup.before.push({ ...ids, price: old });
+        inGroup.after.push({ ...ids, price: p.price });
+      });
     }
+    await logPrices(tx, "GOLONGAN", group.name, inGroup.before, inGroup.after);
   }
 
   // ---- shops and what they still owe --------------------------------------------

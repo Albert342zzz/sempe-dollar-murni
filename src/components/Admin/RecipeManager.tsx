@@ -23,7 +23,6 @@ import {
   tierPrices,
   type HppData,
   type Ingredient,
-  type ProductionCost,
   type SizeInfo,
 } from "@/lib/hpp";
 import Select from "@/components/Select";
@@ -37,6 +36,8 @@ import { ChangeBadge, ImpactList, markupTone } from "./PriceImpact";
 import YearlyCostCard from "./YearlyCostCard";
 import PriceSimulator from "./PriceSimulator";
 import type { CostHistory } from "@/lib/archive/costs";
+import { batchProfits, type ProductionRun } from "@/lib/batch-profit";
+import BatchProfitTab from "./BatchProfitTab";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
 
@@ -47,6 +48,7 @@ const HppTrendChart = dynamic(() => import("./charts/HppCharts").then((m) => m.H
 
 const TABS = [
   { key: "hpp", label: "HPP & Untung" },
+  { key: "batch", label: "Laba per Resep" },
   { key: "recipes", label: "Resep per Rasa" },
   { key: "packaging", label: "Kemasan per Ukuran" },
   { key: "history", label: "Riwayat HPP" },
@@ -101,11 +103,15 @@ export default function RecipeManager({
   runs,
   yearly,
   alertSince,
+  profitDays,
+  profitSince,
 }: {
   data: HppData;
-  runs: ProductionCost[];
+  runs: ProductionRun[];
   yearly: CostHistory;
   alertSince: string; // price changes on or after this date are flagged
+  profitDays: number; // "Laba per Resep" looks at the runs of the last days
+  profitSince: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -119,6 +125,7 @@ export default function RecipeManager({
   const tiers = data.tiers ?? [];
   const tierName = tiers.find((t) => t.id === sellTier)?.name ?? GENERAL_TIER_LABEL;
   const priced: HppData = sellTier === null ? data : { ...data, prices: tierPrices(data, sellTier) };
+  const sells = tab === "hpp" || tab === "batch"; // tabs that use selling prices
   const changes = priceChanges(data.materials, alertSince);
   const history = hppHistory(runs);
   const [historyFlavor, setHistoryFlavor] = useState(() => {
@@ -246,7 +253,7 @@ export default function RecipeManager({
               <span className="block text-base font-semibold text-ink">Cara hitung</span>
               <span className="block text-sm text-ink/60">
                 {BASIS.find((b) => b.key === basis)?.label}
-                {tab === "hpp" && tiers.length > 0 && ` · harga ${tierName}`}
+                {sells && tiers.length > 0 && ` · harga ${tierName}`}
               </span>
             </span>
             <FiChevronDown className="shrink-0 text-xl text-ink/40 transition group-open:rotate-180" aria-hidden />
@@ -258,7 +265,7 @@ export default function RecipeManager({
               value={basis}
               onChange={setBasis}
             />
-            {tab === "hpp" && tiers.length > 0 && (
+            {sells && tiers.length > 0 && (
               <ChoiceList
                 label="Untung dari harga jual"
                 options={[{ id: null, name: GENERAL_TIER_LABEL }, ...tiers].map((t) => ({ key: t.id, label: t.name }))}
@@ -291,7 +298,7 @@ export default function RecipeManager({
           <p className="mt-2 text-xs text-ink/60">
             {BASIS.find((b) => b.key === basis)?.hint}
           </p>
-          {tab === "hpp" && tiers.length > 0 && (
+          {sells && tiers.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brown/10 pt-3">
               <span className="text-sm text-ink/70">Untung dari harga jual</span>
               <div className="inline-flex flex-wrap rounded-full border border-brown/20 p-0.5" role="group" aria-label="Harga jual">
@@ -510,6 +517,10 @@ export default function RecipeManager({
 
           <PriceSimulator data={priced} priceLabel={tierName} />
         </>
+      )}
+
+      {tab === "batch" && (
+        <BatchProfitTab profits={batchProfits(priced, runs, profitSince, price)} flavors={data.flavors} sizes={data.sizes} days={profitDays} priceLabel={tierName} />
       )}
 
       {tab === "recipes" && (

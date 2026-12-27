@@ -4,6 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { logPrices } from "@/lib/price-log";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { asDate } from "@/lib/sales-entries";
@@ -238,7 +239,7 @@ export async function saveCustomerPrices(customerId: number, prices: CustomerPri
       return { ok: false, error: "Ada harga yang tidak valid." };
     }
   }
-  const shop = await prisma.salesCustomer.findUnique({ where: { id }, select: { id: true } });
+  const shop = await prisma.salesCustomer.findUnique({ where: { id }, select: { name: true } });
   if (!shop) return { ok: false, error: "Toko sudah tidak ada. Muat ulang halaman." };
   const seen = new Set<string>();
   const rows = list.filter((p) => {
@@ -248,16 +249,19 @@ export async function saveCustomerPrices(customerId: number, prices: CustomerPri
     return true;
   });
   try {
-    await prisma.$transaction([
-      prisma.customerPrice.deleteMany({ where: { customerId: id } }),
-      prisma.customerPrice.createMany({
-        data: rows.map((p) => ({ customerId: id, flavorId: String(p.flavorId), sizeId: Number(p.sizeId), price: p.price })),
-      }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SalesCustomer" WHERE id = ${id} FOR UPDATE`;
+      const before = await tx.customerPrice.findMany({ where: { customerId: id } });
+      const after = rows.map((p) => ({ customerId: id, flavorId: String(p.flavorId), sizeId: Number(p.sizeId), price: p.price }));
+      await tx.customerPrice.deleteMany({ where: { customerId: id } });
+      await tx.customerPrice.createMany({ data: after });
+      await logPrices(tx, "TOKO", shop.name, before, after);
+    });
   } catch (e) {
     console.error("[customer prices]", e);
     return { ok: false, error: "Gagal menyimpan. Pastikan rasa dan ukurannya masih ada." };
   }
   revalidatePath("/admin/sales", "layout");
+  revalidatePath("/admin/products");
   return { ok: true };
 }
