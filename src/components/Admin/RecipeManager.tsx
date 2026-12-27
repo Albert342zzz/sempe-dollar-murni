@@ -572,6 +572,7 @@ export default function RecipeManager({
 
       {tab === "packaging" && (
         <div className="grid gap-3 lg:grid-cols-2">
+          <p className="text-base text-ink/70 md:text-sm lg:col-span-2">Stok plastik dan kardus berkurang sesuai isian ini tiap kali produksi atau ubah kemasan dicatat.</p>
           {data.sizes.map((s) => {
             const items = packaging.get(s.id) ?? [];
             const cost = ingredientsCost(items, materials, price);

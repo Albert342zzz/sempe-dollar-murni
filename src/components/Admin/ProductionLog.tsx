@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiAlertTriangle, FiChevronDown, FiEdit2, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import { formatDay, formatPacks, formatQty } from "@/lib/materials";
-import { batchUsage, formatBatches, shortages, type StockMaterial } from "@/lib/production";
+import { formatDay, formatQty } from "@/lib/materials";
+import { batchUsage, formatBatches, packagingUse, shortages, type StockMaterial } from "@/lib/production";
 import type { Ingredient, SizeInfo } from "@/lib/hpp";
 import { estimateOutput, leftoverAt, packedKg, packedText, parseKg, type LeftoverRow, type Packed } from "@/lib/packing";
 import { fromPacked, KgInput, PackInputs, toPacked, type PackValues } from "@/components/Admin/PackInputs";
+import { PackagingUsage, qtyWithPacks, UsageRows } from "@/components/Admin/UsageList";
 import { pillClass } from "@/components/Admin/ui/pills";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
@@ -44,6 +45,7 @@ type Props = {
   recipes: RecipeOption[];
   materials: StockMaterial[];
   sizes: SizeInfo[];
+  packaging: { sizeId: number; items: Ingredient[] }[]; // for one package
   leftovers: LeftoverRow[];
   runs: ProductionRow[];
 };
@@ -53,15 +55,12 @@ const QUICK = [1, 2, 3, 4];
 
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
-const qtyWithPacks = (qty: number, unit: string, pack: StockMaterial["pack"]) => {
-  const packs = formatPacks(qty, unit, pack);
-  return packs ? `${formatQty(qty)} ${unit} (${packs})` : `${formatQty(qty)} ${unit}`;
-};
 
-export default function ProductionLog({ month, today, recipes, materials, sizes, leftovers, runs }: Props) {
+export default function ProductionLog({ month, today, recipes, materials, sizes, packaging, leftovers, runs }: Props) {
   const router = useRouter();
   const materialMap = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
   const sizeLabel = useMemo(() => new Map(sizes.map((s) => [s.id, s.label])), [sizes]);
+  const packagingBySize = useMemo(() => new Map(packaging.map((p) => [p.sizeId, p.items])), [packaging]);
   const labelled = (packed: Packed[]) => packed.map((p) => ({ label: sizeLabel.get(p.sizeId) ?? "?", qty: p.qty }));
 
   const [editing, setEditing] = useState<ProductionRow | null>(null);
@@ -95,6 +94,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
   const giveBack = useMemo(() => new Map((editing?.used ?? []).map((u) => [u.materialId, u.qty])), [editing]);
   const usage = recipe && n > 0 ? batchUsage(recipe.items, n, materialMap, giveBack) : null;
   const short = usage ? shortages(usage.rows) : [];
+  const wrapping = packagingUse(packed, packagingBySize, materialMap, date, giveBack);
   const otherCost = recipe ? Math.round(recipe.otherCost * n) : 0;
   const totalCost = (usage?.materialCost ?? 0) + otherCost;
   const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length && short.length === 0;
@@ -142,7 +142,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
   }
 
   function remove(r: ProductionRow) {
-    if (!window.confirm(`Hapus produksi ${r.flavorName} ${formatBatches(r.batches)}× resep (${formatDay(r.date)})? Bahannya dikembalikan ke stok, dan hasil kemasan serta sisanya dikeluarkan lagi.`)) return;
+    if (!window.confirm(`Hapus produksi ${r.flavorName} ${formatBatches(r.batches)}× resep (${formatDay(r.date)})? Bahan dan plastik/kardusnya dikembalikan ke stok, dan hasil kemasan serta sisanya dikeluarkan lagi.`)) return;
     setBusyId(r.id);
     start(async () => {
       try {
@@ -319,29 +319,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                   <p className="text-sm font-medium text-ink">Bahan yang dipotong dari stok</p>
                   <p className="text-xs text-ink/60">{formatBatches(n)}× resep</p>
                 </div>
-                <ul className="divide-y divide-brown/10">
-                  {usage.rows.map((r) => {
-                    const isShort = r.after < 0;
-                    return (
-                      <li key={r.materialId} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${isShort ? "bg-red-50" : ""}`}>
-                        <span className="min-w-0 flex-1 font-medium text-ink">{r.name}</span>
-                        <span className="tabular-nums text-ink">−{qtyWithPacks(r.qty, r.unit, r.pack)}</span>
-                        <span className={`w-full text-xs tabular-nums sm:w-auto ${isShort ? "font-medium text-red-700" : "text-ink/60"}`}>
-                          {isShort ? (
-                            <>
-                              stok {formatQty(r.available)} {r.unit}, kurang {formatQty(-r.after)} {r.unit} ·{" "}
-                              <Link href={`/admin/materials/${r.materialId}`} className="underline">
-                                catat pembelian
-                              </Link>
-                            </>
-                          ) : (
-                            <>sisa {qtyWithPacks(r.after, r.unit, r.pack)}</>
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <UsageRows rows={usage.rows} />
                 <div className="flex flex-wrap justify-between gap-2 border-t border-brown/10 bg-cream-soft px-3 py-2 text-xs text-ink/70">
                   <span>
                     Bahan {formatRupiah(usage.materialCost)}
@@ -359,6 +337,10 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                 <FiAlertTriangle className="mt-0.5 shrink-0" /> {p}
               </p>
             ))}
+
+            <div className="mt-4">
+              <PackagingUsage use={wrapping} sizeLabel={sizeLabel} />
+            </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {short.length > 0 && <p className="mr-auto text-sm text-red-700">Stok {short.map((s) => s.name).join(", ")} tidak cukup.</p>}

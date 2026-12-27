@@ -6,10 +6,12 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { maxEntryDate } from "@/lib/sales-month";
-import { todayWib } from "@/lib/materials";
+import { replayMovements, todayWib, toMovement } from "@/lib/materials";
+import { packagingUse, type StockMaterial } from "@/lib/production";
 import { checkPacked, leftoverRows, round3, validKg, type Packed } from "@/lib/packing";
 import type { StockEntryType } from "@/lib/product-stock";
 
@@ -28,6 +30,15 @@ function revalidate() {
   revalidatePath("/admin/profit");
   // Keep the Google Sheets copies in step.
   after(() => autoPushBooks("KEUANGAN"));
+}
+
+// Packing takes packaging out of the material stock.
+function revalidateMaterials() {
+  revalidatePath("/admin/materials", "layout");
+  revalidatePath("/admin/recipes");
+  revalidatePath("/admin/shopping");
+  revalidatePath("/admin/season");
+  revalidatePath("/admin");
 }
 
 function checkDate(date: string): string | null {
@@ -109,7 +120,8 @@ export type RepackInput = {
 };
 
 // Both sides are what the owner counted. Their weights are not compared: a
-// carton is never exactly its label, and some product breaks.
+// carton is never exactly its label, and some product breaks. The new packages
+// take their packaging out of stock; what was opened is not put back.
 export async function saveRepack(input: RepackInput): Promise<StockResult> {
   if (!(await isAdmin())) return DENIED;
   const dateError = checkDate(input.date);
@@ -127,13 +139,34 @@ export async function saveRepack(input: RepackInput): Promise<StockResult> {
   try {
     const flavorId = String(input.flavorId);
     const date = new Date(`${input.date}T00:00:00Z`);
+    const [flavor, items] = await Promise.all([
+      prisma.flavor.findUnique({ where: { id: flavorId }, select: { name: true } }),
+      prisma.packagingItem.findMany({ where: { sizeId: { in: to.map((p) => p.sizeId) } }, orderBy: { id: "asc" } }),
+    ]);
+    if (!flavor) return { ok: false, error: "Rasa tidak ditemukan." };
+    const packaging = new Map(to.map((p) => [p.sizeId, items.filter((i) => i.sizeId === p.sizeId).map((i) => ({ materialId: i.materialId, qty: Number(i.qty), unit: i.unit }))]));
+    const ids = [...new Set(items.map((i) => i.materialId))].sort((a, b) => a - b);
     const side = (rows: Packed[], type: "KEMAS_KELUAR" | "KEMAS_MASUK") => rows.map((p) => ({ date, flavorId, sizeId: p.sizeId, type, qty: p.qty }));
     await prisma.$transaction(async (tx) => {
       const { id: repackId } = await tx.repack.create({ data: { date, flavorId, note } });
       await tx.productMovement.createMany({ data: [...side(from, "KEMAS_KELUAR"), ...side(to, "KEMAS_MASUK")].map((m) => ({ ...m, repackId })) });
       await tx.leftoverMovement.createMany({ data: leftoverRows(leftoverUsedKg, leftoverKg).map((qtyKg) => ({ date, flavorId, qtyKg, repackId })) });
+      if (!ids.length) return;
+      await tx.$queryRaw`SELECT id FROM "Material" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+      const materials = await tx.material.findMany({ where: { id: { in: ids } }, include: { movements: true } });
+      const stock = new Map<number, StockMaterial>(
+        materials.map((m) => {
+          const { stock, avgPrice, countedSince } = replayMovements(m.movements.map(toMovement));
+          return [m.id, { id: m.id, name: m.name, unit: m.unit, stock, avgPrice, pack: null, countedSince }];
+        }),
+      );
+      const { rows } = packagingUse(to, packaging, stock, input.date);
+      await tx.materialMovement.createMany({
+        data: rows.filter((r) => r.qty > 0).map((r) => ({ materialId: r.materialId, type: "PAKAI" as const, date, qty: r.qty, note: `Ubah kemasan ${flavor.name}`, repackId })),
+      });
     });
     revalidate();
+    revalidateMaterials();
     return { ok: true };
   } catch (e) {
     console.error("[stock]", e);
@@ -146,6 +179,7 @@ export async function deleteRepack(id: number): Promise<StockResult> {
   try {
     await prisma.repack.deleteMany({ where: { id: Number(id) } });
     revalidate();
+    revalidateMaterials();
     return { ok: true };
   } catch (e) {
     console.error("[stock]", e);

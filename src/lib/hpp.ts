@@ -27,6 +27,7 @@ export type MaterialCost = {
   stock: number;
   minStock: number;
   pack?: Pack | null; // how it is bought, e.g. a 25 kg "karung"
+  countedSince?: string | null; // see replayMovements
 };
 
 export type Ingredient = { materialId: number; qty: number; unit: string };

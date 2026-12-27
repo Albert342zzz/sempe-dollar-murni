@@ -49,7 +49,7 @@ export default async function MaterialsPage() {
   }
 
   const active = rows.filter((r) => !r.archived);
-  const value = active.reduce((s, r) => s + r.stock * (r.avgPrice ?? 0), 0);
+  const value = active.reduce((s, r) => s + Math.max(0, r.stock) * (r.avgPrice ?? 0), 0);
   const unpriced = active.filter((r) => r.stock > 0 && r.avgPrice === null).length;
   const toBuy = active.filter((r) => r.status !== "AMAN").length;
 

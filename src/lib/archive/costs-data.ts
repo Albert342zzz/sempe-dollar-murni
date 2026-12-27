@@ -59,7 +59,7 @@ async function webMonths(archive: CostMonth[]): Promise<CostMonth[]> {
   }
 
   // What the month's production cost per kg, times the size's weight, plus its
-  // packaging at the latest purchase price (packaging isn't part of a run).
+  // packaging at the latest purchase price (a run's cost is without it).
   const packed = sizes.flatMap((s) => {
     const kg = netKg(s);
     const materials = new Map(
