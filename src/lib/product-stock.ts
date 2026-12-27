@@ -1,10 +1,12 @@
 // Finished goods stock per flavor × size (client-safe, no prisma).
 //
 // Stock is a ledger: OPNAME is a count at the start of its day and resets the
-// stock; MASUK adds; RUSAK and sales take away. A product is tracked from its
+// stock; MASUK adds; RUSAK and sales take away; KEMAS_KELUAR / KEMAS_MASUK are
+// the two sides of packing into another size. A product is tracked from its
 // first movement, so sales from before the web was used don't count.
 
-export type StockMoveType = "MASUK" | "RUSAK" | "OPNAME";
+export type StockMoveType = "MASUK" | "RUSAK" | "OPNAME" | "KEMAS_KELUAR" | "KEMAS_MASUK";
+export type StockEntryType = "MASUK" | "RUSAK" | "OPNAME"; // typed in by hand on the stock page
 export type StockMove = { date: string; key: string; type: StockMoveType; qty: number };
 export type StockSale = { date: string; key: string; qty: number };
 
@@ -14,11 +16,15 @@ export type StockRow = {
   opening: number;
   masuk: number;
   rusak: number;
+  repack: number; // packed into this size − taken out for other sizes
   sold: number;
   adjust: number; // what opnames in the period corrected
   closing: number;
   lastOpname: string | null;
 };
+
+// What a movement does to the stock (OPNAME sets it instead).
+const SIGN: Record<StockMoveType, 1 | -1 | 0> = { MASUK: 1, KEMAS_MASUK: 1, RUSAK: -1, KEMAS_KELUAR: -1, OPNAME: 0 };
 
 type Book = { since: string; moves: StockMove[]; sales: StockSale[] };
 
@@ -50,8 +56,7 @@ function stockAt(b: Book, day: string): number {
   let qty = base;
   for (const m of b.moves) {
     if (m.date < from || m.date >= day) continue;
-    if (m.type === "MASUK") qty += m.qty;
-    else if (m.type === "RUSAK") qty -= m.qty;
+    qty += SIGN[m.type] * m.qty;
   }
   for (const s of b.sales) if (s.date >= from && s.date < day) qty -= s.qty;
   return qty;
@@ -67,8 +72,10 @@ export function periodStock(moves: StockMove[], sales: StockSale[], first: strin
     const inPeriod = (d: string) => d >= first && d < next;
     const opening = stockAt(b, first);
     const closing = stockAt(b, next);
-    const masuk = b.moves.filter((m) => m.type === "MASUK" && inPeriod(m.date)).reduce((s, m) => s + m.qty, 0);
-    const rusak = b.moves.filter((m) => m.type === "RUSAK" && inPeriod(m.date)).reduce((s, m) => s + m.qty, 0);
+    const sum = (type: StockMoveType) => b.moves.filter((m) => m.type === type && inPeriod(m.date)).reduce((s, m) => s + m.qty, 0);
+    const masuk = sum("MASUK");
+    const rusak = sum("RUSAK");
+    const repack = sum("KEMAS_MASUK") - sum("KEMAS_KELUAR");
     const sold = b.sales.filter((s) => inPeriod(s.date)).reduce((s, x) => s + x.qty, 0);
     const opnames = b.moves.filter((m) => m.type === "OPNAME" && m.date <= next).map((m) => m.date);
     out.set(key, {
@@ -77,8 +84,9 @@ export function periodStock(moves: StockMove[], sales: StockSale[], first: strin
       opening,
       masuk,
       rusak,
+      repack,
       sold,
-      adjust: closing - (opening + masuk - rusak - sold),
+      adjust: closing - (opening + masuk - rusak + repack - sold),
       closing,
       lastOpname: opnames.length ? opnames[opnames.length - 1] : null,
     });
