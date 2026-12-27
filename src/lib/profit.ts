@@ -17,8 +17,8 @@ export type MonthFigures = {
   sales: number;
   business: CostLine[]; // cash book USAHA categories + material purchases
   household: CostLine[]; // cash book RUMAH categories
-  otherIn: number; // Kas & Bank: other income
-  otherOut: number; // Kas & Bank: other spending
+  otherIn: number; // Kas page: other income
+  otherOut: number; // Kas page: other spending
   materialOpen: number;
   materialClose: number;
   goodsOpen: number;

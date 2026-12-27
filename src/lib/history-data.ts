@@ -1,8 +1,8 @@
 // Loads the month-by-month tables of "Rekap Tahunan" (server only).
 import { prisma } from "@/lib/prisma";
 import { toMovement, type Movement } from "@/lib/materials";
-import { balances, periodFlows } from "@/lib/accounts";
-import { loadAccounts, loadFlows } from "@/lib/accounts-data";
+import { kasViews } from "@/lib/kas-views";
+import { loadFlows, loadKasOpening } from "@/lib/kas-data";
 import { loadHppData } from "@/lib/hpp-data";
 import { byLast, doughCostPerKg, netKg, productCost } from "@/lib/hpp";
 import {
@@ -124,33 +124,11 @@ export async function debtViews(year: number, months: number[]): Promise<YearVie
 }
 
 export async function cashViews(year: number, months: number[]): Promise<YearView[]> {
-  const accounts = await loadAccounts();
-  if (accounts.length === 0) return [];
-  const since = accounts.reduce((min, a) => (a.openingDate < min ? a.openingDate : min), monthStartOf(year, 1));
-  const flows = await loadFlows(since);
-  const saldo = new Map(accounts.map((a) => [a.id, emptySeries()]));
-  const masuk = new Map(accounts.map((a) => [a.id, emptySeries()]));
-  const keluar = new Map(accounts.map((a) => [a.id, emptySeries()]));
-  for (const m of months) {
-    const first = monthStartOf(year, m);
-    const last = monthEndOf(year, m);
-    const end = balances(accounts, flows, last);
-    const period = periodFlows(accounts, flows, first, last);
-    for (const a of accounts) {
-      const open = a.openingDate <= last;
-      saldo.get(a.id)![m - 1] = open ? end.get(a.id) ?? 0 : null;
-      masuk.get(a.id)![m - 1] = open ? period.get(a.id)?.in ?? 0 : null;
-      keluar.get(a.id)![m - 1] = open ? period.get(a.id)?.out ?? 0 : null;
-    }
-  }
-  // Archived accounts only when they held money this year.
-  const shown = accounts.filter((a) => !a.archived || saldo.get(a.id)!.some((v) => v));
-  const rows = (map: Map<number, Series>) => shown.map((a) => ({ label: a.name, values: map.get(a.id)! }));
-  return [
-    { key: "saldo", label: "Saldo akhir bulan", rows: rows(saldo), format: "rp", total: "last", change: "up-good", footer: "Total semua akun" },
-    { key: "masuk", label: "Uang masuk", rows: rows(masuk), format: "rp", total: "sum", footer: "Total masuk" },
-    { key: "keluar", label: "Uang keluar", rows: rows(keluar), format: "rp", total: "sum", footer: "Total keluar" },
-  ];
+  const opening = await loadKasOpening();
+  if (!opening) return [];
+  const start = monthStartOf(year, 1);
+  const flows = await loadFlows(opening.date < start ? opening.date : start);
+  return kasViews(opening, flows, year, months);
 }
 
 async function movementsUpTo(year: number): Promise<Map<number, Movement[]>> {

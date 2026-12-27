@@ -6,7 +6,7 @@
 // starts at zero), so the page and its reminder stay until each step is done.
 
 export type SetupCounts = {
-  accounts: number; // active cash / bank accounts
+  kasOpening: boolean; // the opening balance of Kas is filled in
   materials: number; // active materials
   materialsCounted: number; // of which counted (opname) at the year's start
   productsCounted: number; // finished products counted at the year's start
@@ -55,11 +55,11 @@ export function setupSteps(year: number, c: SetupCounts): SetupStep[] {
   const steps: SetupStep[] = [
     {
       key: "kas",
-      title: "Saldo awal Kas & Bank",
-      done: c.accounts > 0,
-      detail: c.accounts
-        ? `${c.accounts} akun. Pastikan saldo awalnya sesuai uang yang ada per ${start}.`
-        : `Belum ada akun. Tambahkan kas, bank, dan dompet digital beserta saldonya per ${start}.`,
+      title: "Saldo awal Kas",
+      done: c.kasOpening,
+      detail: c.kasOpening
+        ? `Sudah diisi. Pastikan sesuai uang yang ada per ${start}.`
+        : `Jumlahkan semua uang usaha (laci, bank, dompet digital) per ${start}, lalu isi satu angka.`,
       href: "/admin/accounts",
     },
     {

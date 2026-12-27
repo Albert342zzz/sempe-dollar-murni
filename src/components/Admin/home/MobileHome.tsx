@@ -21,7 +21,7 @@ export default async function MobileHome() {
           </p>
           <p className="text-base text-cream/75">{longDate(summary.today)}</p>
           <div className="mt-4">
-            <BalanceCard cash={summary.cash} accountCount={summary.accountCount} salesToday={summary.salesToday} notaToday={summary.notaToday} />
+            <BalanceCard kas={summary.kas} salesToday={summary.salesToday} notaToday={summary.notaToday} />
           </div>
         </div>
       </div>

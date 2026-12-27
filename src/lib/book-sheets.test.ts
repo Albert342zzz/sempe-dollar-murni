@@ -3,7 +3,7 @@ import { monthResult, type MonthResult } from "./profit";
 import type { YearView } from "./history";
 import { colName, ensureTabs, PROTECTION_NOTE, type Cell } from "./sheet-format";
 import { gridBlock } from "./sheet-grid";
-import { cashRows, FINANCE_TABS, flowRows, profitRows, summaryRows, type FinanceBook } from "./finance-sheet-layout";
+import { cashRows, FINANCE_TABS, financeEnsureTabs, flowRows, profitRows, summaryRows, type FinanceBook } from "./finance-sheet-layout";
 import { priceRows, purchaseRows, recipeRows, type HppBook } from "./hpp-sheet-layout";
 
 // ---- a tiny spreadsheet: enough to check the formulas the books write ------
@@ -59,14 +59,22 @@ const month = (m: number, over: Partial<Parameters<typeof monthResult>[0]> = {})
 
 const saldo: YearView = {
   key: "saldo",
-  label: "Saldo akhir bulan",
-  rows: [
-    { label: "Kas", values: [1000, 2000, ...Array(10).fill(null)] },
-    { label: "Bank", values: [500, null, ...Array(10).fill(null)] },
-  ],
+  label: "Kas akhir bulan",
+  rows: [{ label: "Kas", values: [1500, 2000, ...Array(10).fill(null)] }],
   format: "rp",
   total: "last",
-  footer: "Total semua akun",
+};
+
+const masuk: YearView = {
+  key: "masuk",
+  label: "Uang masuk",
+  rows: [
+    { label: "Penjualan", values: [1000, 700, ...Array(10).fill(null)] },
+    { label: "Pelunasan piutang", values: [500, 0, ...Array(10).fill(null)] },
+  ],
+  format: "rp",
+  total: "sum",
+  footer: "Total masuk",
 };
 
 const finance: FinanceBook = {
@@ -75,11 +83,11 @@ const finance: FinanceBook = {
   profit: [month(1), month(2, { sales: 8_000_000, otherIn: 0 })],
   unvalued: 0,
   goodsUnvalued: 0,
-  cash: [saldo],
+  cash: [saldo, masuk],
   debt: [],
   flows: [
-    { date: "2027-01-05", account: "Kas", source: "Penjualan", label: "Toko A", amount: 250_000 },
-    { date: "2027-01-06", account: "Kas", source: "Buku Kas", label: "Gas", amount: -40_000 },
+    { date: "2027-01-05", source: "Penjualan", label: "Toko A", amount: 250_000 },
+    { date: "2027-01-06", source: "Buku Kas", label: "Gas", amount: -40_000 },
   ],
   expenses: [],
 };
@@ -118,20 +126,21 @@ describe("Laba Rugi", () => {
   });
 });
 
-describe("Ringkasan and Kas & Bank", () => {
+describe("Ringkasan and Kas", () => {
   it("summary: totals per year, balances as the latest month", () => {
     const rows = summaryRows(finance);
     expect(evaluate(rows, `N${findRow(rows, "Penjualan")}`)).toBe(18_000_000);
-    expect(evaluate(rows, `N${findRow(rows, "Saldo kas & bank akhir bulan")}`)).toBe(2000); // Feb: Kas 2000, Bank blank
-    expect(evaluate(rows, `B${findRow(rows, "Saldo kas & bank akhir bulan")}`)).toBe(1500);
+    expect(evaluate(rows, `N${findRow(rows, "Kas akhir bulan")}`)).toBe(2000);
+    expect(evaluate(rows, `B${findRow(rows, "Kas akhir bulan")}`)).toBe(1500);
   });
 
-  it("grid: total row sums each month and the last values", () => {
+  it("grid: total row sums each month and the year", () => {
     const rows = cashRows(finance);
-    const foot = findRow(rows, "Total semua akun");
+    const foot = findRow(rows, "Total masuk");
     expect(evaluate(rows, `B${foot}`)).toBe(1500);
-    expect(evaluate(rows, `C${foot}`)).toBe(2000);
-    expect(evaluate(rows, `N${foot}`)).toBe(2500); // Kas 2000 (Feb) + Bank 500 (Jan)
+    expect(evaluate(rows, `C${foot}`)).toBe(700);
+    expect(evaluate(rows, `N${foot}`)).toBe(2200);
+    expect(evaluate(rows, `N${findRow(rows, "Kas")}`)).toBe(2000); // the latest month, not a sum
     expect(rows[foot - 1][3].userEnteredValue).toBeUndefined(); // March: nothing yet
   });
 
@@ -151,9 +160,9 @@ describe("Ringkasan and Kas & Bank", () => {
   it("Mutasi Kas: money in and out in their own columns", () => {
     const rows = flowRows(finance);
     expect(rows).toHaveLength(3);
-    expect(rows[1][5].userEnteredValue?.numberValue).toBe(250_000);
-    expect(rows[2][6].userEnteredValue?.numberValue).toBe(40_000);
-    expect(rows[2][5].userEnteredValue).toBeUndefined();
+    expect(rows[1][4].userEnteredValue?.numberValue).toBe(250_000);
+    expect(rows[2][5].userEnteredValue?.numberValue).toBe(40_000);
+    expect(rows[2][4].userEnteredValue).toBeUndefined();
   });
 });
 
@@ -229,5 +238,13 @@ describe("tabs", () => {
     );
     expect(again.requests).toEqual([]);
     expect(again.ids.get("Catatan saya")).toBe(9);
+  });
+
+  it("the old \"Kas & Bank\" tab is renamed, not duplicated", () => {
+    const old = FINANCE_TABS.map((t) => ({ ...t, title: t.title === "Kas" ? "Kas & Bank" : t.title, protections: [PROTECTION_NOTE] }));
+    const { requests, ids } = financeEnsureTabs(old);
+    const sheetId = old.find((t) => t.title === "Kas & Bank")!.sheetId;
+    expect(requests).toEqual([{ updateSheetProperties: { properties: { sheetId, title: "Kas" }, fields: "title" } }]);
+    expect(ids.get("Kas")).toBe(sheetId);
   });
 });

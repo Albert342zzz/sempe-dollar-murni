@@ -24,6 +24,6 @@
   "shops": [{ "name": "Toko Contoh", "contact": "0800-0000-0000", "priceGroup": "Kulakan" }],
   "unpaid": [{ "shop": "Toko Contoh", "date": "2026-12-20", "amount": 480000, "note": "Nota lama" }],
   "employees": [{ "name": "Karyawan Contoh", "daysWorked": 40, "asOf": "2026-12-31" }],
-  "accounts": [{ "name": "Kas Contoh", "kind": "KAS", "balance": 1000000 }],
+  "kas": 1000000,
   "stock": [{ "flavor": "Wijen", "size": "400gr contoh", "qty": 30 }]
 }

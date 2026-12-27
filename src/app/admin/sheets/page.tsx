@@ -27,7 +27,7 @@ const BOOKS = [
     name: "Keuangan",
     tabs: FINANCE_TABS.map((t) => t.title),
     description:
-      "Pengganti sheet akuntansi: ringkasan setahun, laba rugi bulanan dalam format laporan keuangan, saldo kas & bank, piutang per akhir bulan, plus semua mutasi kas dan isi Buku Kas.",
+      "Pengganti sheet akuntansi: ringkasan setahun, laba rugi bulanan dalam format laporan keuangan, kas, piutang per akhir bulan, plus semua mutasi kas dan isi Buku Kas.",
   },
   {
     kind: "HPP" as const,

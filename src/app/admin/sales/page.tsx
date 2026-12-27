@@ -8,8 +8,6 @@ import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
 import NotaMobile from "@/components/Admin/NotaMobile";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
-import { AccountsProvider } from "@/components/Admin/AccountPicker";
-import { accountOptions } from "@/lib/accounts-data";
 import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
 import { waPhone, type ShopLast } from "@/lib/nota";
 import { todayWib } from "@/lib/materials";
@@ -32,8 +30,7 @@ export default async function SalesEntryPage({
   const ym = !ALLOW_FUTURE_ENTRY && isFutureMonth(requested) ? currentYearMonth() : requested;
   const initialDate = params.d && isDateInMonth(params.d, ym) ? params.d : undefined;
 
-  const [accounts, flavors, sizes, prices, reports, customers, sheet, tiers, recent] = await Promise.all([
-    accountOptions(),
+  const [flavors, sizes, prices, reports, customers, sheet, tiers, recent] = await Promise.all([
     prisma.flavor.findMany({ select: { id: true, name: true, accent: true }, orderBy: { createdAt: "asc" } }),
     prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
@@ -148,7 +145,6 @@ export default async function SalesEntryPage({
 
   return (
     <div className="p-4 md:p-8">
-      <AccountsProvider accounts={accounts}>
       {/* Phones and tablets: the simple screen, made for older users. */}
       <div className="lg:hidden">
         <h1 className="sr-only">Nota Penjualan</h1>
@@ -219,7 +215,6 @@ export default async function SalesEntryPage({
         }
       />
       </div>
-      </AccountsProvider>
     </div>
   );
 }

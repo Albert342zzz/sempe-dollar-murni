@@ -44,33 +44,30 @@ function setShow(show: boolean) {
 }
 
 export function BalanceCard({
-  cash,
-  accountCount,
+  kas,
   salesToday,
   notaToday,
 }: {
-  cash: number;
-  accountCount: number;
+  kas: number | null;
   salesToday: number;
   notaToday: number;
 }) {
   const show = useSyncExternalStore(subscribeShow, readShow, () => false);
-  const noAccounts = accountCount === 0;
   return (
     <section className="overflow-hidden rounded-3xl bg-cream-soft shadow-xl">
       <div className="p-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-base text-ink/70">Total Kas &amp; Bank</p>
+          <p className="text-base text-ink/70">Kas</p>
           <Link href="/admin/accounts" className="flex min-h-11 items-center gap-1 text-base font-semibold text-terracotta">
-            {noAccounts ? "Atur akun" : `Lihat ${accountCount} akun`} <FiChevronRight />
+            {kas === null ? "Isi saldo awal" : "Rincian"} <FiChevronRight />
           </Link>
         </div>
-        {noAccounts ? (
-          <p className="mt-1 text-lg text-ink/70">Belum ada akun kas. Isi saldo awal di Kas &amp; Bank dulu.</p>
+        {kas === null ? (
+          <p className="mt-1 text-lg text-ink/70">Isi saldo awal dulu supaya Kas bisa dihitung.</p>
         ) : (
         <div className="mt-1 flex items-center gap-3">
           <p className="min-w-0 flex-1 text-[clamp(1.5rem,8vw,2rem)] leading-tight font-bold text-ink tabular-nums [overflow-wrap:anywhere]">
-            {show ? rupiahText(cash) : "Rp ●●●●●●"}
+            {show ? rupiahText(kas) : "Rp ●●●●●●"}
           </p>
           <button
             type="button"

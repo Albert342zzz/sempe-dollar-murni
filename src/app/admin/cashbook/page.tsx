@@ -16,8 +16,6 @@ import {
   type RecapCell,
 } from "@/lib/cashbook";
 import CashBook from "@/components/Admin/CashBook";
-import { AccountsProvider } from "@/components/Admin/AccountPicker";
-import { accountOptions } from "@/lib/accounts-data";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +41,7 @@ export default async function CashBookPage({
   const yearFrom = new Date(Date.UTC(ym.year, 0, 1));
   const yearTo = new Date(Date.UTC(ym.year + 1, 0, 1));
 
-  const [categoryRows, expenses, purchases, reports, recent, materials, cells, stockCells, yearSales, accounts] =
+  const [categoryRows, expenses, purchases, reports, recent, materials, cells, stockCells, yearSales] =
     await Promise.all([
       prisma.expenseCategory.findMany(),
       prisma.expense.findMany({
@@ -84,7 +82,6 @@ export default async function CashBookPage({
         where: { periodYear: ym.year },
         select: { periodMonth: true, totalAmount: true },
       }),
-      accountOptions(),
     ]);
 
   const categories: CashCategory[] = sortCategories(categoryRows);
@@ -103,7 +100,6 @@ export default async function CashBookPage({
       amount: e.amount,
       note: e.note,
       materialId: null,
-      accountId: e.accountId,
     })),
     ...(materialCategory
       ? purchases.map((p) => {
@@ -120,7 +116,6 @@ export default async function CashBookPage({
             amount: p.totalPrice ?? 0,
             note: [p.supplier, p.note].filter(Boolean).join(" · "),
             materialId: p.materialId,
-            accountId: p.accountId,
           };
         })
       : []),
@@ -134,19 +129,17 @@ export default async function CashBookPage({
   ];
 
   return (
-    <AccountsProvider accounts={accounts}>
-      <CashBook
-        ym={ym}
-        today={todayWib()}
-        maxDate={maxEntryDate()}
-        categories={categories}
-        entries={entries}
-        sales={reports.reduce((s, r) => s + r.totalAmount, 0)}
-        recap={recap}
-        yearSales={yearSales.map((r) => ({ month: r.periodMonth, amount: r.totalAmount }))}
-        suggestions={suggestions(recent)}
-        materials={materials}
-      />
-    </AccountsProvider>
+    <CashBook
+      ym={ym}
+      today={todayWib()}
+      maxDate={maxEntryDate()}
+      categories={categories}
+      entries={entries}
+      sales={reports.reduce((s, r) => s + r.totalAmount, 0)}
+      recap={recap}
+      yearSales={yearSales.map((r) => ({ month: r.periodMonth, amount: r.totalAmount }))}
+      suggestions={suggestions(recent)}
+      materials={materials}
+    />
   );
 }

@@ -1,42 +1,34 @@
 import { currentYearMonth, defaultEntryDate, maxEntryDate, monthRange } from "@/lib/sales-month";
-import { balances, periodFlows } from "@/lib/accounts";
-import { loadAccounts, loadFlows } from "@/lib/accounts-data";
-import AccountsBoard, { type AccountCard } from "@/components/Admin/AccountsBoard";
+import { kasAt, kasPeriod } from "@/lib/kas";
+import { loadFlows, loadKasOpening } from "@/lib/kas-data";
+import KasBoard from "@/components/Admin/KasBoard";
 import MonthNav, { parseMonthParam, ymParam } from "@/components/Admin/MonthNav";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
-export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+export default async function KasPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const ym = parseMonthParam((await searchParams).m, currentYearMonth());
   const { first, last } = monthRange(ym);
-  const accounts = await loadAccounts();
-  const since = accounts.reduce((min, a) => (a.openingDate < min ? a.openingDate : min), first);
-  const flows = await loadFlows(since);
-
-  const now = balances(accounts, flows);
-  const atMonthEnd = balances(accounts, flows, last);
-  const month = periodFlows(accounts, flows, first, last);
-
-  const cards: AccountCard[] = accounts.map((a) => ({
-    ...a,
-    balance: now.get(a.id) ?? 0,
-    monthEnd: atMonthEnd.get(a.id) ?? 0,
-    monthIn: month.get(a.id)?.in ?? 0,
-    monthOut: month.get(a.id)?.out ?? 0,
-  }));
-  const journal = [...month.entries()]
-    .flatMap(([id, m]) => m.flows.map((f) => ({ ...f, accountId: id })))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+  const opening = await loadKasOpening();
+  const flows = await loadFlows(opening && opening.date < first ? opening.date : first);
 
   return (
     <AdminPage
-      title={<>Kas &amp; Bank</>}
-      description={<>Saldo dihitung otomatis dari penjualan, pelunasan piutang, Buku Kas, dan pembelian bahan. Catat di sini pemasukan lain, transfer antar akun, dan penyesuaian saldo.</>}
-      short="Semua uang usaha, dihitung otomatis."
+      title="Kas"
+      description={<>Semua uang usaha jadi satu angka: saldo awal + uang masuk − uang keluar. Dihitung otomatis dari penjualan, pelunasan piutang, beli bahan, dan Buku Kas.</>}
+      short="Uang masuk dikurangi uang keluar."
       nav={<MonthNav basePath="/admin/accounts" ym={ym} />}
     >
-      <AccountsBoard key={ymParam(ym)} accounts={cards} journal={journal} defaultDate={defaultEntryDate(ym)} maxDate={maxEntryDate()} year={ym.year} />
+      <KasBoard
+        key={ymParam(ym)}
+        opening={opening}
+        now={kasAt(opening, flows)}
+        month={kasPeriod(opening, flows, first, last)}
+        defaultDate={defaultEntryDate(ym)}
+        maxDate={maxEntryDate()}
+        year={ym.year}
+      />
     </AdminPage>
   );
 }

@@ -47,7 +47,8 @@ export const openingSchema = z.strictObject({
   shops: z.array(z.strictObject({ name: name(100), contact: z.string().max(300).default(""), note: z.string().max(300).default(""), priceGroup: name(40).optional() })).default([]),
   unpaid: z.array(z.strictObject({ shop: name(100), date: day.optional(), amount: rupiah.positive(), note: z.string().max(300).default("") })).default([]),
   employees: z.array(z.strictObject({ name: name(60), daysWorked: z.number().int().min(0).max(20_000).default(0), asOf: day })).default([]),
-  accounts: z.array(z.strictObject({ name: name(60), kind: z.enum(["KAS", "BANK", "EWALLET", "LAINNYA"]), balance: z.number().int().min(-MAX_INT).max(MAX_INT), isDefault: z.boolean().default(false) })).default([]),
+  // All the money on 1 January (drawer, bank, e-wallet) as one number.
+  kas: z.number().int().min(-MAX_INT).max(MAX_INT).optional(),
   stock: z.array(z.strictObject({ flavor: name(60), size: name(40), qty: z.number().int().min(0).max(1_000_000) })).default([]),
 });
 
@@ -96,12 +97,10 @@ function duplicates(d: Opening): string[] {
   for (const g of d.priceGroups) check(`priceGroups ${g.name}`, g.prices.map(product));
   check("shops", d.shops.map((s) => nameKey(s.name)));
   check("employees", d.employees.map((e) => nameKey(e.name)));
-  check("accounts", d.accounts.map((a) => nameKey(a.name)));
   check("stock", d.stock.map(product));
   for (const r of [...d.recipes, ...d.packaging]) {
     check("flavor" in r ? `recipes ${r.flavor}` : `packaging ${r.size}`, r.items.map((i) => nameKey(i.material)));
   }
-  if (d.accounts.filter((a) => a.isDefault).length > 1) out.push("accounts: only one can be the default");
   return out;
 }
 

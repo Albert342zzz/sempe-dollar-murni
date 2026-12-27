@@ -144,7 +144,7 @@ export async function replaceMonth(
     async (tx) => {
       const oldPayments = await tx.salesPayment.findMany({
         where: paymentsOfMonth(ym),
-        select: { date: true, amount: true, method: true, note: true, accountId: true, createdAt: true, receipt: { select: { code: true } } },
+        select: { date: true, amount: true, method: true, note: true, createdAt: true, receipt: { select: { code: true } } },
         orderBy: [{ date: "asc" }, { id: "asc" }],
       });
       await tx.salesReport.deleteMany({ where: { periodYear: ym.year, periodMonth: ym.month } });
@@ -183,7 +183,7 @@ export async function replaceMonth(
       const kept = oldPayments.flatMap((p, i) => {
         const target = targets[i];
         if (target === null) return [];
-        return [{ receiptId: created[target].id, date: p.date, amount: p.amount, method: p.method, note: p.note, accountId: p.accountId, createdAt: p.createdAt }];
+        return [{ receiptId: created[target].id, date: p.date, amount: p.amount, method: p.method, note: p.note, createdAt: p.createdAt }];
       });
       if (kept.length) await tx.salesPayment.createMany({ data: kept });
       await tx.salesRecord.createMany({

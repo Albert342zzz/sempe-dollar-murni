@@ -10,8 +10,8 @@ import { maxEntryDate } from "@/lib/sales-month";
 import { startedMonths } from "@/lib/history";
 import { cashViews, debtViews, hppViews, materialViews } from "@/lib/history-data";
 import { loadProfitYear } from "@/lib/profit-data";
-import { loadAccounts, loadFlows } from "@/lib/accounts-data";
-import { SOURCE_LABEL } from "@/lib/accounts";
+import { loadFlows } from "@/lib/kas-data";
+import { SOURCE_LABEL } from "@/lib/kas";
 import { loadHppData } from "@/lib/hpp-data";
 import { byLast, convertQty, netKg, productCost, type Ingredient, type MaterialCost } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
@@ -34,21 +34,17 @@ export async function buildFinanceBook(year: number): Promise<FinanceBook> {
   const months = startedMonths(year, maxEntryDate());
   const first = `${year}-01-01`;
   const last = `${year}-12-31`;
-  const [profit, cash, debt, accounts, flows, expenses] = await Promise.all([
+  const [profit, cash, debt, flows, expenses] = await Promise.all([
     loadProfitYear(year),
     cashViews(year, months),
     debtViews(year, months),
-    loadAccounts(),
     loadFlows(first),
     prisma.expense.findMany({
       where: { date: yearRange(year) },
-      include: { category: { select: { name: true, group: true } }, account: { select: { name: true } } },
+      include: { category: { select: { name: true, group: true } } },
       orderBy: [{ date: "asc" }, { id: "asc" }],
     }),
   ]);
-  const names = new Map(accounts.map((a) => [a.id, a.name]));
-  const fallback = accounts.find((a) => a.isDefault)?.name ?? "Akun utama";
-  const accountName = (id: number | null) => (id === null ? fallback : names.get(id) ?? fallback);
 
   return {
     year,
@@ -61,7 +57,7 @@ export async function buildFinanceBook(year: number): Promise<FinanceBook> {
     flows: flows
       .filter((f) => f.date <= last && f.amount !== 0)
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((f) => ({ date: f.date, account: accountName(f.accountId), source: SOURCE_LABEL[f.source], label: f.label, amount: f.amount })),
+      .map((f) => ({ date: f.date, source: SOURCE_LABEL[f.source], label: f.label, amount: f.amount })),
     expenses: expenses.map((e) => ({
       date: iso(e.date),
       group: e.category.group === "USAHA" ? "Usaha" : "Rumah tangga",
@@ -70,7 +66,6 @@ export async function buildFinanceBook(year: number): Promise<FinanceBook> {
       qty: e.qty === null ? null : Number(e.qty),
       unitPrice: e.unitPrice,
       amount: e.amount,
-      account: e.account?.name ?? fallback,
       note: e.note,
     })),
   };
