@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiChevronDown, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
+import { FiChevronDown, FiChevronRight, FiPlus, FiRepeat, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import type { StockMoveType, StockRow } from "@/lib/product-stock";
-import { deleteStockMovement, saveStockEntry } from "@/app/admin/stock/actions";
+import type { SizeInfo } from "@/lib/hpp";
+import type { StockEntryType, StockRow } from "@/lib/product-stock";
+import { deleteRepack, deleteStockMovement, saveStockEntry } from "@/app/admin/stock/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import LeftoverCard from "@/components/Admin/LeftoverCard";
+import RepackForm from "@/components/Admin/RepackForm";
 import { buttonClass } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -21,21 +25,23 @@ export type StockLine = {
   hpp: number | null;
   row: StockRow | null; // null: not tracked yet
 };
-export type StockHistory = { id: number; date: string; type: StockMoveType; qty: number; note: string; name: string };
+// One line of "Catatan bulan ini". Rows of a production run are changed in
+// Catat Produksi, not here.
+export type StockHistory = { kind: "entry" | "production" | "repack"; id: number; date: string; name: string; text: string; note: string };
 
-const TYPE: Record<StockMoveType, { label: string; verb: string; hint: string }> = {
-  MASUK: { label: "Barang masuk", verb: "masuk", hint: "Hasil produksi yang sudah dikemas dan siap jual." },
-  RUSAK: { label: "Rusak / dipakai", verb: "rusak", hint: "Barang rusak, kedaluwarsa, sampel, atau dipakai sendiri." },
+const TYPE: Record<StockEntryType, { label: string; hint: string }> = {
+  MASUK: { label: "Barang masuk lain", hint: "Hasil produksi tidak perlu diisi di sini: sudah masuk sendiri dari Catat Produksi." },
+  RUSAK: { label: "Rusak / dipakai", hint: "Barang rusak, kedaluwarsa, sampel, atau dipakai sendiri." },
   OPNAME: {
     label: "Stok opname",
-    verb: "opname",
     hint: "Hitungan stok di gudang pada awal hari itu. Kosongkan produk yang tidak dihitung. Untuk mulai mencatat, opname dulu semua produk.",
   },
 };
-const ORDER: StockMoveType[] = ["MASUK", "RUSAK", "OPNAME"];
+const ORDER: StockEntryType[] = ["MASUK", "RUSAK", "OPNAME"];
 
 const rp = (n: number) => formatRupiah(Math.round(n));
 const num = (n: number) => n.toLocaleString("id-ID");
+const signed = (n: number) => `${n > 0 ? "+" : "−"}${num(Math.abs(n))}`;
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -44,22 +50,26 @@ export default function StockBoard({
   sizes,
   lines,
   history,
+  leftover,
   defaultDate,
   maxDate,
   year,
 }: {
   flavors: { id: string; name: string }[];
-  sizes: { id: number; label: string }[];
+  sizes: SizeInfo[];
   lines: StockLine[];
   history: StockHistory[];
+  leftover: Record<string, number>; // flavorId -> kg kept now
   defaultDate: string;
   maxDate: string | null;
   year: number;
 }) {
   const router = useRouter();
-  const [entry, setEntry] = useState<StockMoveType | null>(null);
+  const [entry, setEntry] = useState<StockEntryType | "KEMAS" | null>(null);
+  const [packFlavor, setPackFlavor] = useState<string>();
+  const formRef = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
-  const [removingId, setRemovingId] = useState<number | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const removing = pending ? removingId : null;
 
   const tracked = lines.filter((l) => l.row);
@@ -72,11 +82,11 @@ export default function StockBoard({
   const negative = tracked.filter((l) => (l.row?.closing ?? 0) < 0);
 
   function remove(h: StockHistory) {
-    if (!window.confirm(`Hapus ${TYPE[h.type].verb} ${h.name} (${num(h.qty)})?`)) return;
-    setRemovingId(h.id);
+    if (!window.confirm(`Hapus catatan ${h.name}: ${h.text}?`)) return;
+    setRemovingId(`${h.kind}-${h.id}`);
     start(async () => {
       try {
-        const res = await deleteStockMovement(h.id);
+        const res = await (h.kind === "repack" ? deleteRepack(h.id) : deleteStockMovement(h.id));
         if (!res.ok) window.alert(res.error ?? "Gagal.");
         else router.refresh();
       } catch {
@@ -84,6 +94,17 @@ export default function StockBoard({
       }
     });
   }
+
+  const openRepack = (flavorId?: string) => {
+    setPackFlavor(flavorId);
+    setEntry("KEMAS");
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const close = () => setEntry(null);
+  const done = () => {
+    setEntry(null);
+    router.refresh();
+  };
 
   return (
     <div className="space-y-6">
@@ -100,6 +121,9 @@ export default function StockBoard({
       </StatGrid>
 
       <div className="grid gap-2 md:flex md:flex-wrap">
+        <button type="button" onClick={() => openRepack()} className={buttonClass()}>
+          <FiRepeat /> Ubah kemasan
+        </button>
         {ORDER.map((t) => (
           <button key={t} type="button" onClick={() => setEntry(t)} className={buttonClass({ variant: entry === t ? "primary" : "secondary" })}>
             <FiPlus /> {TYPE[t].label}
@@ -107,7 +131,23 @@ export default function StockBoard({
         ))}
       </div>
 
-      {entry && (
+      <div ref={formRef} className="scroll-mt-20 empty:hidden">
+      {entry === "KEMAS" && (
+        <RepackForm
+          key={packFlavor ?? ""}
+          flavors={flavors}
+          sizes={sizes}
+          stock={new Map(lines.map((l) => [l.key, l.row?.closing ?? 0]))}
+          leftover={leftover}
+          firstFlavor={packFlavor}
+          defaultDate={defaultDate}
+          maxDate={maxDate}
+          year={year}
+          onCancel={close}
+          onDone={done}
+        />
+      )}
+      {entry && entry !== "KEMAS" && (
         <EntryForm
           key={entry}
           type={entry}
@@ -117,13 +157,13 @@ export default function StockBoard({
           defaultDate={defaultDate}
           maxDate={maxDate}
           year={year}
-          onCancel={() => setEntry(null)}
-          onDone={() => {
-            setEntry(null);
-            router.refresh();
-          }}
+          onCancel={close}
+          onDone={done}
         />
       )}
+      </div>
+
+      <LeftoverCard flavors={flavors} leftover={leftover} onPack={openRepack} onDone={() => router.refresh()} />
 
       {tracked.length === 0 ? (
         <div className="admin-card p-8 text-center text-sm text-ink/60">
@@ -150,7 +190,8 @@ export default function StockBoard({
                     ["Barang masuk", `+${num(l.row.masuk)}`],
                     ["Terjual", `−${num(l.row.sold)}`],
                     ["Rusak", `−${num(l.row.rusak)}`],
-                    ...(l.row.adjust ? [["Koreksi opname", `${l.row.adjust > 0 ? "+" : "−"}${num(Math.abs(l.row.adjust))}`]] : []),
+                    ...(l.row.repack ? [["Ubah kemasan", signed(l.row.repack)]] : []),
+                    ...(l.row.adjust ? [["Koreksi opname", signed(l.row.adjust)]] : []),
                     ["Nilai HPP", l.hpp === null ? "-" : rp(closing(l) * l.hpp)],
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between gap-3">
@@ -173,6 +214,9 @@ export default function StockBoard({
                 <th className="px-3 py-2.5 text-right font-medium">Masuk</th>
                 <th className="px-3 py-2.5 text-right font-medium">Terjual</th>
                 <th className="px-3 py-2.5 text-right font-medium">Rusak</th>
+                <th className="px-3 py-2.5 text-right font-medium" title="Dikemas ulang dari atau ke ukuran lain">
+                  Ubah kemasan
+                </th>
                 <th className="px-3 py-2.5 text-right font-medium" title="Selisih hitungan opname dengan catatan">
                   Koreksi
                 </th>
@@ -192,8 +236,9 @@ export default function StockBoard({
                     <td className="px-3 py-2 text-right tabular-nums text-olive">{l.row.masuk ? `+${num(l.row.masuk)}` : "-"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{l.row.sold ? `−${num(l.row.sold)}` : "-"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{l.row.rusak ? `−${num(l.row.rusak)}` : "-"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{l.row.repack ? signed(l.row.repack) : "-"}</td>
                     <td className={`px-3 py-2 text-right tabular-nums ${l.row.adjust ? "text-brown" : "text-ink/40"}`}>
-                      {l.row.adjust ? `${l.row.adjust > 0 ? "+" : "−"}${num(Math.abs(l.row.adjust))}` : "-"}
+                      {l.row.adjust ? signed(l.row.adjust) : "-"}
                     </td>
                     <td className={`px-3 py-2 text-right font-semibold tabular-nums ${l.row.closing < 0 ? "text-red-600" : "text-ink"}`}>
                       {num(l.row.closing)}
@@ -204,8 +249,8 @@ export default function StockBoard({
               )}
               {untracked > 0 && (
                 <tr className="border-t border-brown/10 text-ink/50">
-                  <td colSpan={8} className="px-4 py-2 text-xs">
-                    {untracked} produk lain belum dicatat. Isi lewat Stok opname atau Barang masuk.
+                  <td colSpan={9} className="px-4 py-2 text-xs">
+                    {untracked} produk lain belum dicatat. Isi lewat Stok opname atau Catat Produksi.
                   </td>
                 </tr>
               )}
@@ -220,25 +265,31 @@ export default function StockBoard({
           <h2 className="mb-2 font-semibold text-ink">Catatan bulan ini</h2>
           <ul className="divide-y divide-brown/10 text-sm">
             {history.map((h) => (
-              <li key={h.id} className="flex items-center gap-3 py-2">
+              <li key={`${h.kind}-${h.id}`} className="flex items-center gap-3 py-2">
                 <span className="w-16 shrink-0 text-ink/60">{shortDate(h.date)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium text-ink">{h.name}</span>
                   <span className="text-ink/60">
                     {" "}
-                    · {TYPE[h.type].label.toLowerCase()} {num(h.qty)}
+                    · {h.text}
                     {h.note && ` · ${h.note}`}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => remove(h)}
-                  aria-label={`Hapus catatan ${h.name}`}
-                  className="rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-red-600"
-                >
-                  {removing === h.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
-                </button>
+                {h.kind === "production" ? (
+                  <Link href={`/admin/production-log?m=${h.date.slice(0, 7)}`} aria-label={`Buka produksi ${h.name}`} className="rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-terracotta">
+                    <FiChevronRight />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => remove(h)}
+                    aria-label={`Hapus catatan ${h.name}`}
+                    className="rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-red-600"
+                  >
+                    {removing === `${h.kind}-${h.id}` ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -259,7 +310,7 @@ function EntryForm({
   onCancel,
   onDone,
 }: {
-  type: StockMoveType;
+  type: StockEntryType;
   flavors: { id: string; name: string }[];
   sizes: { id: number; label: string }[];
   lines: StockLine[];

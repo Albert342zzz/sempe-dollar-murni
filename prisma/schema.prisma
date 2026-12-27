@@ -12,17 +12,19 @@ datasource db {
 
 // Rasa Sempe (id memakai slug, mis. "original", "keju")
 model Flavor {
-  id             String            @id
+  id             String             @id
   name           String
   description    String
   accent         String
   image          String
-  createdAt      DateTime          @default(now())
+  createdAt      DateTime           @default(now())
   orderItems     OrderItem[]
   prices         FlavorPrice[]
   recipe         Recipe?
   productions    Production[]
   stock          ProductMovement[]
+  repacks        Repack[]
+  leftovers      LeftoverMovement[]
   customerPrices CustomerPrice[]
   tierPrices     TierPrice[]
 }
@@ -342,7 +344,10 @@ model MaterialMovement {
 }
 
 // A production run: `batches` times a flavor's recipe ("3x resep"). Saving it
-// takes the recipe's materials out of stock as PAKAI movements.
+// takes the recipe's materials out of stock as PAKAI movements. What came out
+// is typed by the owner, never derived from the recipe: packages per size
+// (`packed`, straight into the finished goods stock) and dough that was too
+// little to pack (`leftovers`).
 model Production {
   id           Int                @id @default(autoincrement())
   date         DateTime           @db.Date
@@ -350,13 +355,15 @@ model Production {
   flavorId     String?
   flavorName   String // kept if the flavor is removed later
   batches      Decimal            @db.Decimal(10, 3)
-  outputKg     Decimal            @db.Decimal(14, 3) // finished product (kg)
+  outputKg     Decimal            @db.Decimal(14, 3) // finished product (kg), by default estimated from the packages
   materialCost Int // materials at their average price when recorded (IDR)
   costComplete Boolean            @default(true) // false: a material had no price yet
   otherCost    Int                @default(0) // recipe's labour, gas, ... x batches
   note         String             @default("")
   createdAt    DateTime           @default(now())
   movements    MaterialMovement[]
+  packed       ProductMovement[]
+  leftovers    LeftoverMovement[]
 
   @@index([date])
 }
@@ -449,28 +456,74 @@ model Expense {
 }
 
 // ---- Finished goods ("stok barang jadi") ------------------------------------
-// Packed products come in (MASUK), get damaged (RUSAK) or are counted (OPNAME,
-// the stock at the start of that day). Sales are not stored here: they are
-// read from the sales receipts, so a sale is recorded once.
+// Packed products come in (MASUK), get damaged (RUSAK), are counted (OPNAME,
+// the stock at the start of that day) or change package (KEMAS_*, see Repack).
+// Sales are not stored here: they are read from the sales receipts, so a sale
+// is recorded once.
 enum ProductMovementType {
   MASUK
   RUSAK
   OPNAME
+  KEMAS_KELUAR
+  KEMAS_MASUK
 }
 
 model ProductMovement {
-  id        Int                 @id @default(autoincrement())
-  date      DateTime            @db.Date
-  flavor    Flavor              @relation(fields: [flavorId], references: [id], onDelete: Cascade)
-  flavorId  String
-  size      Size                @relation(fields: [sizeId], references: [id], onDelete: Cascade)
-  sizeId    Int
-  type      ProductMovementType
-  qty       Int // >= 0; OPNAME: the counted stock
-  note      String              @default("")
-  createdAt DateTime            @default(now())
+  id           Int                 @id @default(autoincrement())
+  date         DateTime            @db.Date
+  flavor       Flavor              @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId     String
+  size         Size                @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+  sizeId       Int
+  type         ProductMovementType
+  qty          Int // >= 0; OPNAME: the counted stock
+  note         String              @default("")
+  // Rows made by a production run or a repack change only together with it.
+  production   Production?         @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  productionId Int?
+  repack       Repack?             @relation(fields: [repackId], references: [id], onDelete: Cascade)
+  repackId     Int?
+  createdAt    DateTime            @default(now())
 
   @@index([flavorId, sizeId, date])
+  @@index([productionId])
+  @@index([repackId])
+}
+
+// Packages opened and packed again in other sizes (5 cartons of 3kg into bags
+// of 250gr). Both sides are what the owner counted; the weights need not match.
+model Repack {
+  id        Int                @id @default(autoincrement())
+  date      DateTime           @db.Date
+  flavor    Flavor             @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId  String
+  note      String             @default("")
+  createdAt DateTime           @default(now())
+  packed    ProductMovement[]
+  leftovers LeftoverMovement[]
+
+  @@index([date])
+}
+
+// Finished product that is not packed yet ("sisa"), kept for next time. The
+// leftover of a flavor is the sum of its rows: + kept, − used. Rows without a
+// production or repack are corrections after weighing.
+model LeftoverMovement {
+  id           Int         @id @default(autoincrement())
+  date         DateTime    @db.Date
+  flavor       Flavor      @relation(fields: [flavorId], references: [id], onDelete: Cascade)
+  flavorId     String
+  qtyKg        Decimal     @db.Decimal(10, 3)
+  note         String      @default("")
+  production   Production? @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  productionId Int?
+  repack       Repack?     @relation(fields: [repackId], references: [id], onDelete: Cascade)
+  repackId     Int?
+  createdAt    DateTime    @default(now())
+
+  @@index([flavorId, date])
+  @@index([productionId])
+  @@index([repackId])
 }
 
 // ---- Kas ---------------------------------------------------------------------

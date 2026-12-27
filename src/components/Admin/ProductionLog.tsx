@@ -7,7 +7,10 @@ import { FiAlertTriangle, FiChevronDown, FiEdit2, FiSave, FiTrash2, FiX } from "
 import { formatRupiah } from "@/lib/flavors";
 import { formatDay, formatPacks, formatQty } from "@/lib/materials";
 import { batchUsage, formatBatches, shortages, type StockMaterial } from "@/lib/production";
-import type { Ingredient } from "@/lib/hpp";
+import type { Ingredient, SizeInfo } from "@/lib/hpp";
+import { estimateOutput, leftoverAt, packedKg, packedText, parseKg, type LeftoverRow, type Packed } from "@/lib/packing";
+import { fromPacked, KgInput, PackInputs, toPacked, type PackValues } from "@/components/Admin/PackInputs";
+import { pillClass } from "@/components/Admin/ui/pills";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
@@ -16,7 +19,7 @@ import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
 
-export type RecipeOption = { flavorId: string; name: string; yieldKg: number; otherCost: number; items: Ingredient[] };
+export type RecipeOption = { flavorId: string; name: string; otherCost: number; items: Ingredient[] };
 
 export type ProductionRow = {
   id: number;
@@ -29,6 +32,9 @@ export type ProductionRow = {
   costComplete: boolean;
   otherCost: number;
   note: string;
+  packed: Packed[];
+  leftoverKg: number;
+  leftoverUsedKg: number;
   used: { materialId: number; qty: number }[];
 };
 
@@ -37,6 +43,8 @@ type Props = {
   today: string;
   recipes: RecipeOption[];
   materials: StockMaterial[];
+  sizes: SizeInfo[];
+  leftovers: LeftoverRow[];
   runs: ProductionRow[];
 };
 
@@ -50,17 +58,20 @@ const qtyWithPacks = (qty: number, unit: string, pack: StockMaterial["pack"]) =>
   return packs ? `${formatQty(qty)} ${unit} (${packs})` : `${formatQty(qty)} ${unit}`;
 };
 
-export default function ProductionLog({ month, today, recipes, materials, runs }: Props) {
+export default function ProductionLog({ month, today, recipes, materials, sizes, leftovers, runs }: Props) {
   const router = useRouter();
   const materialMap = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
-  const withRecipe = recipes.filter((r) => r.items.length > 0);
+  const sizeLabel = useMemo(() => new Map(sizes.map((s) => [s.id, s.label])), [sizes]);
+  const labelled = (packed: Packed[]) => packed.map((p) => ({ label: sizeLabel.get(p.sizeId) ?? "?", qty: p.qty }));
 
   const [editing, setEditing] = useState<ProductionRow | null>(null);
   const [date, setDate] = useState(today.startsWith(month) ? today : `${month}-01`);
-  const [flavorId, setFlavorId] = useState(withRecipe[0]?.flavorId ?? "");
+  const [flavorId, setFlavorId] = useState((recipes.find((r) => r.items.length > 0) ?? recipes[0])?.flavorId ?? "");
   const [batches, setBatches] = useState("1");
-  const [output, setOutput] = useState("");
-  const [outputTouched, setOutputTouched] = useState(false);
+  const [packs, setPacks] = useState<PackValues>({});
+  const [leftover, setLeftover] = useState("");
+  const [useOld, setUseOld] = useState(true); // the old leftover was packed along
+  const [weighed, setWeighed] = useState<string | null>(null); // null: estimate from the packages
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -69,21 +80,32 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
 
   const recipe = recipes.find((r) => r.flavorId === flavorId);
   const n = Number(batches.replace(",", ".")) || 0;
-  const expectedKg = recipe ? Math.round(recipe.yieldKg * n * 1000) / 1000 : 0;
-  const outputKg = outputTouched ? Number(output.replace(",", ".")) || 0 : expectedKg;
+  const packed = toPacked(packs);
+  const newLeftover = parseKg(leftover);
+  // What was in the bucket before this run. A run being edited keeps at least
+  // what it used itself.
+  const oldLeftover = Math.max(0, leftoverAt(leftovers, flavorId, date, editing?.id ?? null), editing?.flavorId === flavorId ? editing.leftoverUsedKg : 0);
+  const usedLeftover = useOld ? oldLeftover : 0;
+  const totalLeftover = Math.round((oldLeftover - usedLeftover + (newLeftover ?? 0)) * 1000) / 1000;
+  const guess = packedKg(packed, sizes);
+  const weighedKg = weighed?.trim() ? parseKg(weighed) : null;
+  const outputKg = weighedKg ?? estimateOutput(guess.kg, newLeftover ?? 0, usedLeftover);
+  const hasResult = packed.length > 0 || !!newLeftover || weighedKg !== null;
   // Editing gives back what the run already took before taking it again.
   const giveBack = useMemo(() => new Map((editing?.used ?? []).map((u) => [u.materialId, u.qty])), [editing]);
   const usage = recipe && n > 0 ? batchUsage(recipe.items, n, materialMap, giveBack) : null;
   const short = usage ? shortages(usage.rows) : [];
   const otherCost = recipe ? Math.round(recipe.otherCost * n) : 0;
   const totalCost = (usage?.materialCost ?? 0) + otherCost;
-  const canSave = !!recipe && recipe.items.length > 0 && n > 0 && !usage?.problems.length && short.length === 0;
+  const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length && short.length === 0;
 
   function reset() {
     setEditing(null);
     setBatches("1");
-    setOutput("");
-    setOutputTouched(false);
+    setPacks({});
+    setLeftover("");
+    setUseOld(true);
+    setWeighed(null);
     setNote("");
     setError(null);
   }
@@ -93,8 +115,11 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
     setDate(r.date);
     if (r.flavorId) setFlavorId(r.flavorId);
     setBatches(String(r.batches));
-    setOutput(String(r.outputKg));
-    setOutputTouched(true);
+    setPacks(fromPacked(r.packed));
+    setLeftover(r.leftoverKg ? String(r.leftoverKg).replace(".", ",") : "");
+    setUseOld(r.leftoverUsedKg > 0);
+    const estimate = estimateOutput(packedKg(r.packed, sizes).kg, r.leftoverKg, r.leftoverUsedKg);
+    setWeighed(r.outputKg === estimate ? null : String(r.outputKg).replace(".", ","));
     setNote(r.note);
     setError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -106,7 +131,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
     setError(null);
     start(async () => {
       try {
-        const res = await saveProduction({ id: editing?.id, date, flavorId, batches: n, outputKg, note });
+        const res = await saveProduction({ id: editing?.id, date, flavorId, batches: n, packed, leftoverKg: newLeftover ?? 0, leftoverUsedKg: usedLeftover, outputKg: weighedKg, note });
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
         reset();
         router.refresh();
@@ -117,7 +142,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
   }
 
   function remove(r: ProductionRow) {
-    if (!window.confirm(`Hapus produksi ${r.flavorName} ${formatBatches(r.batches)}× resep (${formatDay(r.date)})? Bahannya dikembalikan ke stok.`)) return;
+    if (!window.confirm(`Hapus produksi ${r.flavorName} ${formatBatches(r.batches)}× resep (${formatDay(r.date)})? Bahannya dikembalikan ke stok, dan hasil kemasan serta sisanya dikeluarkan lagi.`)) return;
     setBusyId(r.id);
     start(async () => {
       try {
@@ -143,7 +168,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
     <div className="space-y-6">
       <StatGrid className="md:grid-cols-4">
         <StatCard label="Produksi" value={`${totals.runs} kali`} sub={`${formatBatches(totals.batches)}× resep`} />
-        <StatCard label="Hasil" value={`${formatQty(totals.kg)} kg`} />
+        <StatCard label="Hasil (kira-kira)" value={`${formatQty(totals.kg)} kg`} sub={totals.batches > 0 ? `rata-rata ${formatQty(Math.round((totals.kg / totals.batches) * 10) / 10)} kg per resep` : undefined} />
         <StatCard
           label="Biaya produksi"
           value={formatRupiah(totals.cost)}
@@ -162,17 +187,11 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
           )}
         </div>
 
-        {withRecipe.length === 0 ? (
-          <p className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-brown">
-            Belum ada resep. Isi resep tiap rasa dulu di{" "}
-            <Link href="/admin/recipes" className="font-medium underline">
-              Resep &amp; HPP
-            </Link>
-            .
-          </p>
+        {recipes.length === 0 ? (
+          <p className="text-sm text-ink/60">Belum ada rasa. Tambahkan dulu di menu Produk.</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[11rem_1fr_12rem_9rem]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[11rem_1fr_16rem]">
               <label className="block min-w-0">
                 <span className={labelClass}>Tanggal</span>
                 <DatePicker label="Tanggal produksi" value={date} onChange={setDate} max={today} minYear={Number(today.slice(0, 4)) - 5} maxYear={Number(today.slice(0, 4))} />
@@ -184,12 +203,12 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                   value={flavorId}
                   onChange={(v) => {
                     setFlavorId(v);
-                    setOutputTouched(false);
+                    setUseOld(true);
                   }}
                   options={recipes.map((r) => ({
                     value: r.flavorId,
                     label: r.name,
-                    hint: r.items.length ? `${formatQty(r.yieldKg)} kg/resep` : "belum ada resep",
+                    hint: r.items.length ? undefined : "belum ada resep",
                   }))}
                 />
               </div>
@@ -203,10 +222,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                     min={0.001}
                     step="any"
                     value={batches}
-                    onChange={(e) => {
-                      setBatches(e.target.value);
-                      if (!editing) setOutputTouched(false);
-                    }}
+                    onChange={(e) => setBatches(e.target.value)}
                     className={`${inputClass} w-20! shrink-0`}
                     aria-label="Jumlah resep"
                   />
@@ -214,10 +230,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                     <button
                       key={q}
                       type="button"
-                      onClick={() => {
-                        setBatches(String(q));
-                        setOutputTouched(false);
-                      }}
+                      onClick={() => setBatches(String(q))}
                       className={`min-h-11 min-w-9 flex-1 rounded-lg border text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base transition ${
                         n === q ? "border-terracotta bg-terracotta/10 font-semibold text-terracotta" : "border-brown/20 text-ink/70 hover:bg-cream-soft"
                       }`}
@@ -227,23 +240,64 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                   ))}
                 </span>
               </label>
-              <label className="block min-w-0">
-                <span className={labelClass}>Hasil (kg)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="any"
-                  value={outputTouched ? output : String(expectedKg)}
-                  onChange={(e) => {
-                    setOutputTouched(true);
-                    setOutput(e.target.value);
-                  }}
-                  className={inputClass}
-                  title="Hasil sebenarnya; terisi otomatis dari resep"
-                />
-              </label>
             </div>
+
+            {/* What came out: typed by the owner, never filled in from the recipe */}
+            <div className="mt-5">
+              <PackInputs legend="Jadi berapa kemasan?" sizes={sizes} values={packs} onChange={setPacks} />
+            </div>
+            <div className="mt-5 space-y-3">
+              <p className="text-base font-semibold text-ink md:text-sm">Sisa yang belum bisa dikemas</p>
+              {oldLeftover > 0 && (
+                <div>
+                  <p className="mb-2 text-base text-ink/70 md:text-sm">
+                    Ada sisa lama <b className="text-ink">{formatQty(oldLeftover)} kg</b>. Dipakai di produksi ini?
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" aria-pressed={useOld} onClick={() => setUseOld(true)} className={pillClass(useOld)}>
+                      Ya, ikut dikemas
+                    </button>
+                    <button type="button" aria-pressed={!useOld} onClick={() => setUseOld(false)} className={pillClass(!useOld)}>
+                      Belum, masih disimpan
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="sm:max-w-xs">
+                <KgInput
+                  label={oldLeftover > 0 && !useOld ? "Sisa baru (kg)" : "Sisa sekarang (kg)"}
+                  value={leftover}
+                  onChange={setLeftover}
+                  hint={oldLeftover > 0 && !useOld ? `Total sisa disimpan jadi ${formatQty(totalLeftover)} kg` : "Kosongkan kalau habis dikemas semua"}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl bg-cream-soft px-3 py-2 text-base text-ink/70 md:text-sm">
+              {weighed === null ? (
+                <>
+                  {hasResult ? (
+                    <>
+                      Berat hasil kira-kira <b className="text-ink tabular-nums">{formatQty(outputKg)} kg</b>
+                      {guess.unknown && " (ada ukuran tanpa berat)"}.
+                    </>
+                  ) : (
+                    "Berat hasil dikira-kira dari isian di atas."
+                  )}{" "}
+                  <button type="button" onClick={() => setWeighed("")} className="min-h-11 font-medium text-terracotta underline md:min-h-0">
+                    Isi berat sendiri
+                  </button>
+                </>
+              ) : (
+                <div className="space-y-1 py-1 sm:max-w-xs">
+                  <KgInput label="Berat hasil (kg)" value={weighed} onChange={setWeighed} />
+                  <button type="button" onClick={() => setWeighed(null)} className="min-h-11 font-medium text-terracotta underline md:min-h-0">
+                    Pakai perkiraan saja
+                  </button>
+                </div>
+              )}
+            </div>
+
             <label className="mt-3 block">
               <span className={labelClass}>Catatan</span>
               <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Opsional, mis. adonan agak basah" className={inputClass} />
@@ -251,11 +305,10 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
 
             {recipe && recipe.items.length === 0 && (
               <p className="mt-4 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-brown">
-                Rasa {recipe.name} belum punya resep.{" "}
+                Rasa {recipe.name} belum punya resep. Produksi tetap bisa disimpan, tapi bahannya tidak dipotong dari stok.{" "}
                 <Link href="/admin/recipes" className="font-medium underline">
                   Isi resepnya
-                </Link>{" "}
-                supaya bahannya bisa dipotong otomatis.
+                </Link>
               </p>
             )}
 
@@ -311,7 +364,7 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
               {short.length > 0 && <p className="mr-auto text-sm text-red-700">Stok {short.map((s) => s.name).join(", ")} tidak cukup.</p>}
               <button type="submit" disabled={pending || !canSave} className={buttonClass()}>
                 {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />}
-                {editing ? "Simpan perubahan" : "Simpan & potong stok"}
+                {editing ? "Simpan perubahan" : "Simpan produksi"}
               </button>
             </div>
             {error && <p className="mt-3 text-sm text-terracotta">{error}</p>}
@@ -336,8 +389,14 @@ export default function ProductionLog({ month, today, recipes, materials, runs }
                       {r.flavorName} <span className="font-normal text-ink/60">· {formatBatches(r.batches)}× resep</span>
                     </p>
                     <p className="text-xs text-ink/60">
-                      {formatDay(r.date)} · hasil {formatQty(r.outputKg)} kg
+                      {formatDay(r.date)} · kira-kira {formatQty(r.outputKg)} kg
                     </p>
+                    {(r.packed.length > 0 || r.leftoverKg > 0) && (
+                      <p className="mt-1 text-base text-ink md:text-sm">
+                        {packedText(labelled(r.packed))}
+                        {r.leftoverKg > 0 && `${r.packed.length ? " · " : ""}sisa ${formatQty(r.leftoverKg)} kg`}
+                      </p>
+                    )}
                     {r.note && <p className="mt-1 text-xs text-ink/70 [overflow-wrap:anywhere]">{r.note}</p>}
                   </div>
                   <div className="shrink-0 text-right">
