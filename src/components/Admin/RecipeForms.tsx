@@ -218,7 +218,7 @@ export function RecipeModal({
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Hasil 1 adonan (kg)" hint="Berat sempe jadi">
+            <Field label="Perkiraan hasil 1 adonan (kg)" hint="Hanya untuk hitung HPP. Hasil sebenarnya diisi di Catat Produksi">
               <input
                 type="number"
                 required

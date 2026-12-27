@@ -4,24 +4,50 @@ import { loadHppData } from "@/lib/hpp-data";
 import { hppTable } from "@/lib/hpp";
 import { periodStock } from "@/lib/product-stock";
 import { loadStockLedger } from "@/lib/product-stock-data";
+import { leftoverNow } from "@/lib/packing-data";
+import { formatQty } from "@/lib/materials";
+import { packedText } from "@/lib/packing";
 import StockBoard, { type StockLine, type StockHistory } from "@/components/Admin/StockBoard";
 import MonthNav, { parseMonthParam, ymParam } from "@/components/Admin/MonthNav";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
+const PACKED = { select: { type: true, qty: true, size: { select: { label: true } } }, orderBy: { id: "asc" } } as const;
+const ENTRY_LABEL = { MASUK: "barang masuk", RUSAK: "rusak / dipakai", OPNAME: "stok opname", KEMAS_KELUAR: "dibuka", KEMAS_MASUK: "dikemas" };
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+// "11 × 3kg, sisa 1,5 kg". `side`: which leftover rows belong to it, + kept or − used.
+function contents(packed: { qty: number; size: { label: string } }[], leftovers: { qtyKg: unknown }[], side: 1 | -1): string {
+  const kg = leftovers.reduce((s, l) => s + Math.max(0, side * Number(l.qtyKg)), 0);
+  const packs = packedText(packed.map((p) => ({ label: p.size.label, qty: p.qty })));
+  return [packs, kg > 0 ? `sisa ${formatQty(kg)} kg` : ""].filter(Boolean).join(", ") || "sisa lama dikemas";
+}
+
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const ym = parseMonthParam((await searchParams).m, currentYearMonth());
   const first = monthRange(ym).first;
   const next = monthRange(shiftMonth(ym, 1)).first;
 
-  const [hppData, ledger, history] = await Promise.all([
+  const inMonth = { gte: new Date(`${first}T00:00:00Z`), lt: new Date(`${next}T00:00:00Z`) };
+  const [hppData, ledger, leftover, entries, runs, repacks] = await Promise.all([
     loadHppData(),
     loadStockLedger(next),
+    leftoverNow(),
     prisma.productMovement.findMany({
-      where: { date: { gte: new Date(`${first}T00:00:00Z`), lt: new Date(`${next}T00:00:00Z`) } },
+      where: { date: inMonth, productionId: null, repackId: null },
       select: { id: true, date: true, type: true, qty: true, note: true, flavor: { select: { name: true } }, size: { select: { label: true } } },
       orderBy: [{ date: "desc" }, { id: "desc" }],
+    }),
+    prisma.production.findMany({
+      where: { date: inMonth, OR: [{ packed: { some: {} } }, { leftovers: { some: {} } }] },
+      select: { id: true, date: true, flavorName: true, note: true, packed: PACKED, leftovers: { select: { qtyKg: true } } },
+      orderBy: { id: "desc" },
+    }),
+    prisma.repack.findMany({
+      where: { date: inMonth },
+      select: { id: true, date: true, note: true, flavor: { select: { name: true } }, packed: PACKED, leftovers: { select: { qtyKg: true } } },
+      orderBy: { id: "desc" },
     }),
   ]);
 
@@ -39,19 +65,30 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     }),
   );
 
-  const historyRows: StockHistory[] = history.map((h) => ({
-    id: h.id,
-    date: h.date.toISOString().slice(0, 10),
-    type: h.type,
-    qty: h.qty,
-    note: h.note,
-    name: `${h.flavor.name} ${h.size.label}`,
-  }));
+  const history: StockHistory[] = [
+    ...entries.map((h) => ({
+      kind: "entry" as const,
+      id: h.id,
+      date: iso(h.date),
+      name: `${h.flavor.name} ${h.size.label}`,
+      text: `${ENTRY_LABEL[h.type]} ${h.qty.toLocaleString("id-ID")}`,
+      note: h.note,
+    })),
+    ...runs.map((r) => ({ kind: "production" as const, id: r.id, date: iso(r.date), name: r.flavorName, text: `produksi ${contents(r.packed, r.leftovers, 1)}`, note: r.note })),
+    ...repacks.map((r) => ({
+      kind: "repack" as const,
+      id: r.id,
+      date: iso(r.date),
+      name: r.flavor.name,
+      text: `${contents(r.packed.filter((p) => p.type === "KEMAS_KELUAR"), r.leftovers, -1)} jadi ${contents(r.packed.filter((p) => p.type === "KEMAS_MASUK"), r.leftovers, 1)}`,
+      note: r.note,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <AdminPage
       title="Stok Barang Jadi"
-      description={<>Stok = opname + barang masuk − rusak − terjual. Penjualan diambil otomatis dari nota.</>}
+      description={<>Stok = hitungan opname + hasil produksi − rusak − terjual. Hasil produksi masuk dari Catat Produksi, penjualan dari nota.</>}
       short="Sisa sempe yang siap dijual."
       nav={<MonthNav basePath="/admin/stock" ym={ym} />}
     >
@@ -60,7 +97,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         flavors={hppData.flavors}
         sizes={hppData.sizes}
         lines={lines}
-        history={historyRows}
+        history={history}
+        leftover={Object.fromEntries(leftover)}
         defaultDate={defaultEntryDate(ym)}
         maxDate={maxEntryDate()}
         year={ym.year}

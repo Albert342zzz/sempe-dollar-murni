@@ -36,19 +36,20 @@ pnpm db:deploy:prod                                                      # appli
 node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
 ```
 
-Pending since the last release (17):
+Pending since the last release (18):
 `sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
 `production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
 `price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
 `archive_months_rls`, `reminder_skips_rls`, `season_plan`, `archive_costs`,
-`ai_call`.
+`ai_call`, `production_output`.
 
 Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
 `main` with 4,800 made-up sales rows, then the first 16 migrations. They took a few
 seconds, changed no existing row, and the result matches `schema.prisma`. The
 opening import, the archive import and the cost history import ran on it too.
-The 17th (`ai_call`) came later: it only adds one new, empty table, and has run on
-the demo database.
+The last two came later and have run on the demo database. They only add:
+`ai_call` one empty table, `production_output` two empty tables, two empty
+columns on `ProductMovement` and two values to its type.
 
 - [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
       and re-run
@@ -114,6 +115,7 @@ balances are wrong, so these come before the first real entry.
 - [ ] Record one receipt on a phone; send its invoice to WhatsApp
 - [ ] Record a debt payment; check Piutang
 - [ ] One Buku Kas entry; check Kas
+- [ ] One production with its packages and leftover; check Stok Barang Jadi
 - [ ] Attendance for today; the red dot on Absensi goes away
 - [ ] Google Sheets updates after an entry
 - [ ] (If AI is on) ask the assistant one question; check the Claude Console usage

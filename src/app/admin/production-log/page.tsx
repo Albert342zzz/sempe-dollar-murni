@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { packOf, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import ProductionLog, { type ProductionRow, type RecipeOption } from "@/components/Admin/ProductionLog";
 import type { StockMaterial } from "@/lib/production";
+import { loadLeftovers } from "@/lib/packing-data";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 import MonthNav from "@/components/Admin/MonthNav";
 
@@ -17,13 +18,19 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
   const from = new Date(Date.UTC(y, m - 1, 1));
   const to = new Date(Date.UTC(y, m, 1));
 
-  const [flavors, recipes, materials, runs] = await Promise.all([
+  const [flavors, recipes, materials, sizes, leftovers, runs] = await Promise.all([
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.recipe.findMany({ include: { items: { orderBy: { id: "asc" } } } }),
     prisma.material.findMany({ include: { movements: true }, orderBy: { name: "asc" } }),
+    prisma.size.findMany({ select: { id: true, label: true, netGrams: true }, orderBy: { price: "asc" } }),
+    loadLeftovers(today),
     prisma.production.findMany({
       where: { date: { gte: from, lt: to } },
-      include: { movements: { select: { materialId: true, qty: true } } },
+      include: {
+        movements: { select: { materialId: true, qty: true } },
+        packed: { select: { sizeId: true, qty: true }, orderBy: { id: "asc" } },
+        leftovers: { select: { qtyKg: true } },
+      },
       orderBy: [{ date: "desc" }, { id: "desc" }],
     }),
   ]);
@@ -46,7 +53,6 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
     return {
       flavorId: f.id,
       name: f.name,
-      yieldKg: r ? Number(r.yieldKg) : 0,
       otherCost: r?.otherCost ?? 0,
       items: r ? r.items.map((i) => ({ materialId: i.materialId, qty: Number(i.qty), unit: i.unit })) : [],
     };
@@ -63,17 +69,20 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
     costComplete: p.costComplete,
     otherCost: p.otherCost,
     note: p.note,
+    packed: p.packed,
+    leftoverKg: p.leftovers.reduce((s, l) => s + Math.max(0, Number(l.qtyKg)), 0),
+    leftoverUsedKg: p.leftovers.reduce((s, l) => s + Math.max(0, -Number(l.qtyKg)), 0),
     used: p.movements.map((mv) => ({ materialId: mv.materialId, qty: Number(mv.qty) })),
   }));
 
   return (
     <AdminPage
       title="Catat Produksi"
-      description={<>Catat berapa kali resep diproduksi. Bahan baku otomatis dipotong dari stok sesuai resep.</>}
-      short="Bahan otomatis dipotong dari stok."
+      description={<>Catat berapa resep yang dibuat, jadi berapa kemasan, dan berapa sisanya. Kemasan langsung masuk Stok Barang Jadi; bahan dipotong sesuai resep.</>}
+      short="Isi hasilnya sesuai yang dihitung."
       nav={<MonthNav basePath="/admin/production-log" ym={{ year: y, month: m }} allowFuture={false} />}
     >
-      <ProductionLog key={month} month={month} today={today} recipes={options} materials={stock} runs={rows} />
+      <ProductionLog key={month} month={month} today={today} recipes={options} materials={stock} sizes={sizes} leftovers={leftovers} runs={rows} />
     </AdminPage>
   );
 }

@@ -23,6 +23,8 @@ export async function wipeDemo(db: PrismaClient) {
   await db.employee.deleteMany();
   await db.cashTransaction.deleteMany();
   await db.productMovement.deleteMany();
+  await db.leftoverMovement.deleteMany();
+  await db.repack.deleteMany();
   await db.customerPrice.deleteMany();
   await db.recipeItem.deleteMany();
   await db.recipe.deleteMany();
@@ -223,7 +225,8 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
 
 // A Lebaran target partly reached, and the last weeks of production behind it.
 // The runs don't take from the material stock: the demo's stock levels are
-// chosen to show every status. Made-up numbers.
+// chosen to show every status. Each run is packed in two sizes; what is left
+// over is packed with the next run of that flavor. Made-up numbers.
 export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<typeof buildDemoData>) {
   const today = now.toISOString().slice(0, 10);
   const year = seasonYear(today);
@@ -248,7 +251,11 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
     }),
   );
   const unit = new Map(data.materials.map((m) => [m.name, m.unit]));
-  const runs = [];
+  const sizeRows = await db.size.findMany();
+  const carton = sizeRows.find((s) => s.label.startsWith("3kg"));
+  const bag = sizeRows.find((s) => s.label === "250gr");
+  const kept = new Map<string, number>(); // flavor -> leftover kg
+  const kg = (n: number) => Math.round(n * 10) / 10;
   for (let back = 27; back >= 1; back--) {
     const date = new Date(asDate(today).getTime() - back * 86_400_000);
     if (date.getUTCDay() === 0) continue; // closed on Sundays
@@ -257,17 +264,51 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
     if (!recipe) continue;
     const batches = 1 + (back % 3);
     const cost = recipe.items.reduce((s, it) => s + (convertQty(it.qty, it.unit, unit.get(it.material) ?? it.unit) ?? 0) * (price.get(it.material) ?? 0), 0);
-    runs.push({
-      date,
-      flavorId: f.id,
-      flavorName: f.name,
-      batches,
-      outputKg: Math.round(recipe.yieldKg * batches * (0.97 + (back % 4) / 100) * 100) / 100,
-      materialCost: Math.round(cost * batches),
-      otherCost: recipe.otherCost * batches,
+    const outputKg = kg(recipe.yieldKg * batches * (0.95 + (back % 4) / 50));
+    const old = kept.get(f.id) ?? 0;
+    const cartons = carton ? Math.floor(((outputKg + old) * 0.6) / 3) : 0;
+    const bags = bag ? Math.floor((outputKg + old - cartons * 3 - 0.3) / 0.25) : 0;
+    const left = kg(outputKg + old - cartons * 3 - bags * 0.25);
+    kept.set(f.id, left);
+    await db.production.create({
+      data: {
+        date,
+        flavorId: f.id,
+        flavorName: f.name,
+        batches,
+        outputKg,
+        materialCost: Math.round(cost * batches),
+        otherCost: recipe.otherCost * batches,
+        packed: {
+          create: [
+            ...(carton && cartons ? [{ date, flavorId: f.id, sizeId: carton.id, type: "MASUK" as const, qty: cartons, note: "Hasil produksi" }] : []),
+            ...(bag && bags ? [{ date, flavorId: f.id, sizeId: bag.id, type: "MASUK" as const, qty: bags, note: "Hasil produksi" }] : []),
+          ],
+        },
+        leftovers: { create: [-old, left].filter((q) => q !== 0).map((qtyKg) => ({ date, flavorId: f.id, qtyKg })) },
+      },
     });
   }
-  await db.production.createMany({ data: runs });
+
+  // One change of package: cartons opened because small bags were asked for.
+  if (carton && bag) {
+    const date = new Date(asDate(today).getTime() - 3 * 86_400_000);
+    const flavorId = picked[0].id;
+    await db.repack.create({
+      data: {
+        date,
+        flavorId,
+        note: "Permintaan kemasan kecil",
+        packed: {
+          create: [
+            { date, flavorId, sizeId: carton.id, type: "KEMAS_KELUAR", qty: 5 },
+            { date, flavorId, sizeId: bag.id, type: "KEMAS_MASUK", qty: 58 },
+          ],
+        },
+        leftovers: { create: [{ date, flavorId, qtyKg: 0.4 }] },
+      },
+    });
+  }
 }
 
 // Archive ("arsip pembukuan lama"): made-up monthly totals for the years before
