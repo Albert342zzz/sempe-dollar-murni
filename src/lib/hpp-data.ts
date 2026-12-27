@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { packOf, replayMovements, toMovement } from "@/lib/materials";
-import type { HppData, Ingredient, ProductionCost } from "@/lib/hpp";
+import type { HppData, Ingredient } from "@/lib/hpp";
+import type { ProductionRun } from "@/lib/batch-profit";
 
 export type { HppData };
 
@@ -76,8 +77,8 @@ export async function loadHppData(): Promise<HppData> {
   };
 }
 
-// Locked-in cost of each production run since `since` (YYYY-MM-DD).
-export async function loadProductionCosts(since: string): Promise<ProductionCost[]> {
+// Locked-in cost and packages of each production run since `since` (YYYY-MM-DD).
+export async function loadProductionCosts(since: string): Promise<ProductionRun[]> {
   const runs = await prisma.production.findMany({
     where: { date: { gte: new Date(`${since}T00:00:00Z`) } },
     orderBy: [{ date: "asc" }, { id: "asc" }],
@@ -89,6 +90,8 @@ export async function loadProductionCosts(since: string): Promise<ProductionCost
       materialCost: true,
       otherCost: true,
       costComplete: true,
+      batches: true,
+      packed: { select: { sizeId: true, qty: true } },
     },
   });
   return runs.map((r) => ({
@@ -98,5 +101,7 @@ export async function loadProductionCosts(since: string): Promise<ProductionCost
     outputKg: Number(r.outputKg),
     cost: r.materialCost + r.otherCost,
     complete: r.costComplete,
+    batches: Number(r.batches),
+    packed: r.packed,
   }));
 }

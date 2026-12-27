@@ -2,12 +2,15 @@ import { prisma } from "@/lib/prisma";
 import PriceMatrix from "@/components/Admin/PriceMatrix";
 import PriceBook, { type TierInfo } from "@/components/Admin/PriceTiers";
 import FlavorManager from "@/components/Admin/FlavorManager";
+import PriceHistory from "@/components/Admin/PriceHistory";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
+const HISTORY_LIMIT = 1000;
+
 export default async function AdminProductsPage() {
-  const [flavorRows, sizeRows, flavorPriceRows, tierRows] = await Promise.all([
+  const [flavorRows, sizeRows, flavorPriceRows, tierRows, history] = await Promise.all([
     prisma.flavor.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.size.findMany({ orderBy: { price: "asc" } }),
     prisma.flavorPrice.findMany(),
@@ -15,6 +18,7 @@ export default async function AdminProductsPage() {
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       include: { prices: true, _count: { select: { customers: true } } },
     }),
+    prisma.priceLog.findMany({ orderBy: [{ changedAt: "desc" }, { id: "asc" }], take: HISTORY_LIMIT }),
   ]);
 
   const flavors = flavorRows.map((f) => ({
@@ -52,6 +56,7 @@ export default async function AdminProductsPage() {
         tiers={tiers}
         general={<PriceMatrix flavors={flavors} sizes={sizes} matrix={matrix} />}
       />
+      <PriceHistory rows={history.map((h) => ({ ...h, changedAt: h.changedAt.toISOString() }))} flavors={flavors} limit={HISTORY_LIMIT} />
       <FlavorManager flavors={flavors} />
     </AdminPage>
   );
