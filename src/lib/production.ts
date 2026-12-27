@@ -3,6 +3,7 @@
 
 import { convertQty, type Ingredient } from "@/lib/hpp";
 import type { Pack } from "@/lib/materials";
+import type { Packed } from "@/lib/packing";
 
 export type StockMaterial = {
   id: number;
@@ -11,6 +12,7 @@ export type StockMaterial = {
   stock: number;
   avgPrice: number | null; // per unit
   pack: Pack | null;
+  countedSince?: string | null; // see replayMovements
 };
 
 export type UsageRow = {
@@ -58,6 +60,35 @@ export function batchUsage(
     rows.push({ materialId: m.id, name: m.name, unit: m.unit, pack: m.pack, qty, available, after: round3(available - qty), cost });
   }
   return { rows, problems, materialCost: Math.round(materialCost), costComplete };
+}
+
+// Packaging that filling `packed` takes out of stock, from "Kemasan per Ukuran".
+// Unlike ingredients, a shortage never stops saving: the packages are already
+// filled, so the stock goes below zero until the purchase or a count is entered.
+// Packaging that was never counted has no stock to take from and is left out.
+export function packagingUse(
+  packed: Packed[],
+  packaging: Map<number, Ingredient[]>, // size id -> items for one package
+  materials: Map<number, StockMaterial>,
+  date: string,
+  giveBack: Map<number, number> = new Map()
+): { rows: UsageRow[]; uncounted: string[]; unsetSizes: number[] } {
+  const needs = new Map<number, number>();
+  const uncounted = new Set<string>();
+  const unsetSizes: number[] = [];
+  for (const p of packed) {
+    const items = packaging.get(p.sizeId) ?? [];
+    if (!items.length) unsetSizes.push(p.sizeId);
+    for (const item of items) {
+      const m = materials.get(item.materialId);
+      const each = m ? convertQty(item.qty, item.unit, m.unit) : null;
+      if (!m || each === null) continue;
+      if (!m.countedSince || m.countedSince > date) uncounted.add(m.name);
+      else needs.set(m.id, (needs.get(m.id) ?? 0) + each * p.qty);
+    }
+  }
+  const items = [...needs].map(([materialId, qty]) => ({ materialId, qty, unit: materials.get(materialId)!.unit }));
+  return { rows: batchUsage(items, 1, materials, giveBack).rows, uncounted: [...uncounted], unsetSizes };
 }
 
 export const shortages = (rows: UsageRow[]) => rows.filter((r) => r.after < 0);

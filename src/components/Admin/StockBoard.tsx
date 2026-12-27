@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronDown, FiChevronRight, FiPlus, FiRepeat, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import type { SizeInfo } from "@/lib/hpp";
+import type { Ingredient, SizeInfo } from "@/lib/hpp";
 import type { StockEntryType, StockRow } from "@/lib/product-stock";
 import { deleteRepack, deleteStockMovement, saveStockEntry } from "@/app/admin/stock/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import LeftoverCard from "@/components/Admin/LeftoverCard";
 import RepackForm from "@/components/Admin/RepackForm";
+import type { StockMaterial } from "@/lib/production";
 import { buttonClass } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -51,6 +52,8 @@ export default function StockBoard({
   lines,
   history,
   leftover,
+  packaging,
+  materials,
   defaultDate,
   maxDate,
   year,
@@ -60,6 +63,8 @@ export default function StockBoard({
   lines: StockLine[];
   history: StockHistory[];
   leftover: Record<string, number>; // flavorId -> kg kept now
+  packaging: { sizeId: number; items: Ingredient[] }[]; // for one package
+  materials: StockMaterial[]; // the packaging materials
   defaultDate: string;
   maxDate: string | null;
   year: number;
@@ -139,6 +144,8 @@ export default function StockBoard({
           sizes={sizes}
           stock={new Map(lines.map((l) => [l.key, l.row?.closing ?? 0]))}
           leftover={leftover}
+          packaging={packaging}
+          materials={materials}
           firstFlavor={packFlavor}
           defaultDate={defaultDate}
           maxDate={maxDate}
