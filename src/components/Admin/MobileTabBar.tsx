@@ -1,6 +1,6 @@
 "use client";
 
-// The phone's bottom bar, like a phone app: Beranda, Pesanan, "Nota" as the
+// The phone's bottom bar, like a phone app: Beranda, Stok, "Nota" as the
 // big round button in the middle (opens a new nota), Laporan and Akun. Every
 // other menu is on the home (round shortcuts and "Semua Menu"). Big icons with
 // their names always shown, for older users. Hidden while a nota is being
@@ -9,12 +9,13 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { FiFileText, FiHome, FiPlus, FiShoppingBag, FiUser } from "react-icons/fi";
+import { FiArchive, FiFileText, FiHome, FiPlus, FiShoppingBag, FiUser } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import LinkSpinner from "@/components/LinkSpinner";
 import Spinner from "@/components/Spinner";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
 import { matchesNav } from "@/components/Admin/admin-nav";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { hasReminder } from "@/lib/reminders";
 
 type Tab = { icon: IconType; label: string; href: string };
@@ -23,7 +24,10 @@ const HOME_HREF = "/admin";
 const NOTA_HREF = "/admin/sales";
 const LEFT: Tab[] = [
   { icon: FiHome, label: "Beranda", href: HOME_HREF },
-  { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" },
+  // "Pesanan" takes this place back once there are orders to follow up.
+  ONLINE_ORDERS
+    ? { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" }
+    : { icon: FiArchive, label: "Stok", href: "/admin/stock" },
 ];
 const RIGHT: Tab[] = [
   { icon: FiFileText, label: "Laporan", href: "/admin/reports" },

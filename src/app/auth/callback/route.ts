@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { NEXT_COOKIE, safePath } from "@/lib/safe-path";
 
 // OAuth callback: exchange `code` for a session, then redirect back.
@@ -27,6 +28,17 @@ export async function GET(request: Request) {
         const profile = await prisma.userProfile.findUnique({
           where: { userId },
         });
+
+        // Customers have no account while online ordering is off: only admins
+        // and invited admins get in.
+        if (!ONLINE_ORDERS && profile?.role !== "ADMIN") {
+          const invite =
+            !profile && email ? await prisma.userInvite.findUnique({ where: { email: email.toLowerCase() } }) : null;
+          if (invite?.role !== "ADMIN") {
+            await supabase.auth.signOut({ scope: "local" });
+            return NextResponse.redirect(`${origin}/login?error=admin-only`);
+          }
+        }
 
         if (!profile) {
           // New user — collect nickname + phone first.
