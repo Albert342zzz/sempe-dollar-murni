@@ -35,6 +35,7 @@ import {
   FiCpu,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
+import { ONLINE_ORDERS } from "@/lib/features";
 
 export type NavItem = { icon: IconType; label: string; href: string };
 export type NavGroup = { icon: IconType; label: string; items: NavItem[] };
@@ -46,7 +47,7 @@ export const NAV: (NavItem | NavGroup)[] = [
     icon: FiDollarSign,
     label: "Penjualan",
     items: [
-      { icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" },
+      ...(ONLINE_ORDERS ? [{ icon: FiShoppingBag, label: "Pesanan", href: "/admin/orders" }] : []),
       { icon: FiEdit3, label: "Nota", href: "/admin/sales" },
       { icon: FiCreditCard, label: "Piutang", href: "/admin/sales/piutang" },
       { icon: FiHome, label: "Toko", href: "/admin/sales/toko" },

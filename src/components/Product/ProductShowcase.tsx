@@ -17,6 +17,7 @@ import { priceFor, type PriceMap } from "@/lib/prices";
 import { waLink } from "@/lib/contact";
 import { useCart } from "@/context/CartContext";
 import { createClient } from "@/lib/supabase/client";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { track } from "@/lib/track";
 
 export default function ProductShowcase({ prices }: { prices: PriceMap }) {
@@ -30,6 +31,7 @@ export default function ProductShowcase({ prices }: { prices: PriceMap }) {
   const price = priceFor(prices, flavor.id, size);
 
   useEffect(() => {
+    if (!ONLINE_ORDERS) return; // no cart, so no need to know
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       setIsLoggedIn(!!data.user);
@@ -171,13 +173,15 @@ export default function ProductShowcase({ prices }: { prices: PriceMap }) {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              onClick={handleAdd}
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-sm text-cream transition-all duration-200 hover:-translate-y-0.5 hover:bg-brown"
-            >
-              <FiShoppingBag className="text-base" />
-              Tambah ke Keranjang
-            </button>
+            {ONLINE_ORDERS && (
+              <button
+                onClick={handleAdd}
+                className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-sm text-cream transition-all duration-200 hover:-translate-y-0.5 hover:bg-brown"
+              >
+                <FiShoppingBag className="text-base" />
+                Tambah ke Keranjang
+              </button>
+            )}
 
             <a
               href={waLink(waMessage)}
@@ -204,7 +208,14 @@ export default function ProductShowcase({ prices }: { prices: PriceMap }) {
             )}
           </div>
 
-          {isLoggedIn === false && (
+          {!ONLINE_ORDERS && (
+            <p className="mt-3 text-sm text-ink/60">
+              Pesanan dilayani lewat WhatsApp, untuk Temanggung dan sekitarnya.
+              Dari luar kota? Tanya dulu lewat WhatsApp ya.
+            </p>
+          )}
+
+          {ONLINE_ORDERS && isLoggedIn === false && (
             <p className="mt-3 text-sm text-ink/50">
               Bisa langsung pesan via WhatsApp tanpa login. Mau pilih banyak
               rasa sekaligus?{" "}

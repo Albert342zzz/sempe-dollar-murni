@@ -62,7 +62,7 @@ const timeline = [
   {
     year: "Kini",
     label: "Halal & Digital",
-    desc: "Bersertifikasi halal MUI, melayani pesanan online & offline.",
+    desc: "Bersertifikasi halal MUI, bisa pesan lewat WhatsApp atau beli di toko.",
     active: true,
   },
 ];

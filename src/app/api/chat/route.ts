@@ -52,9 +52,8 @@ DAFTAR RASA & HARGA (sumber resmi; jumlahnya tepat ${flavors.length} rasa, janga
 ${menuLines}
 
 CARA PESAN:
-- Tanpa login: pelanggan bisa langsung pesan via WhatsApp ke ${contact.whatsappDisplay}.
-- Dengan login (akun Google): bisa pakai keranjang untuk memesan banyak rasa sekaligus dan melihat riwayat pesanan.
-- Jika pelanggan mau memesan, arahkan untuk klik tombol "Pesan via WhatsApp" di halaman Produk, atau hubungi WhatsApp ${contact.whatsappDisplay}.
+- Pesanan hanya lewat WhatsApp ${contact.whatsappDisplay}, atau tombol "Pesan via WhatsApp" di halaman Produk. Tidak ada keranjang, akun pelanggan, atau pesanan lewat website maupun lewat chat ini.
+- Pesanan dilayani untuk Temanggung dan sekitarnya. Kalau pelanggan dari luar kota, jangan bilang bisa atau tidak bisa dikirim: minta tanya dulu lewat WhatsApp.
 
 INFO TOKO:
 - Alamat: ${contact.address}

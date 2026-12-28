@@ -139,7 +139,9 @@ ordered for longer than usual, and turn its answer into an order.
   the owner approves; the model reads the reply into structured data (what is
   left, flavors, sizes, quantities, wanted date), saved per shop
 - [ ] An order in a reply becomes a **draft** order and a notification; the
-  owner confirms it before the shop gets a "yes"
+  owner confirms it before the shop gets a "yes". These orders go into the
+  admin's "Pesanan" menu, which is on hold until then: ordering on the website
+  was switched off in December 2026 (`src/lib/features.ts`)
 - [ ] Step C: automatic sending within limits (only shops that agreed, daytime,
   a maximum per shop per month, a way to stop, handover to a person)
 - [ ] Eval set of made-up replies: slang, typos, several flavors in one

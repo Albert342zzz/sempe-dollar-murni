@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { prisma } from "@/lib/prisma";
 import { validateName, validatePhone } from "@/lib/validation";
+import { ADMIN_ONLY_MESSAGE, ONLINE_ORDERS } from "@/lib/features";
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 
 export async function GET() {
@@ -53,6 +54,11 @@ export async function POST(req: Request) {
   const invite = email
     ? await prisma.userInvite.findUnique({ where: { email: email.toLowerCase() } })
     : null;
+
+  // Customers have no account while online ordering is off: only invited admins.
+  if (!ONLINE_ORDERS && invite?.role !== "ADMIN") {
+    return NextResponse.json({ error: ADMIN_ONLY_MESSAGE }, { status: 403 });
+  }
 
   const profile = await prisma.userProfile.create({
     data: {

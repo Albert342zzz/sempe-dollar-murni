@@ -5,7 +5,7 @@
 
 A full‑stack web app for **Sempe Dollar Murni**, a real Indonesian UMKM (small business) making traditional crunchy *Sempe* snacks in Temanggung since 1986. It combines a public storefront, a full admin panel (receipts, cash book, stock, recipe costs, attendance), and **AI features whose answers are measured, not assumed**.
 
-> **🔗 Live demo:** **<https://sempe-dollar-murni-demo.vercel.app/>** (made‑up data; on the login page, choose **"Masuk sebagai Admin Demo"** to open the admin panel)
+> **🔗 Live demo:** **<https://sempe-dollar-murni-demo.vercel.app/>** (made‑up data; on the [login page](https://sempe-dollar-murni-demo.vercel.app/login), choose **"Masuk sebagai Admin Demo"** to open the admin panel)
 > **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind v4 · Prisma 7 · Supabase · Claude · Google Gemini
 
 <p align="center">
@@ -79,14 +79,14 @@ Evals cover the questions we thought of; monitoring shows the rest. Every AI cal
 ### Storefront (public)
 - Product catalog with **per‑flavor × per‑size pricing** (10 flavors, 8 sizes)
 - Interactive flavor showcase (each flavor themed by its own accent color)
-- Cart & WhatsApp checkout — **guests order via WhatsApp**, logged‑in users get a multi‑flavor cart + order history
+- Ordering via WhatsApp, with the chosen flavor and size already in the message. A multi‑flavor cart, customer accounts and order history are built too, but **switched off** (`src/lib/features.ts`): the business only takes orders it can handle by hand for now
 - Gallery with an admin‑managed image manager
 - Google OAuth login, responsive design, skeleton loading states, a11y (keyboard focus, skip‑link), SEO + dynamic OpenGraph image
 
 ### Admin panel
 - **Dashboard** — KPIs, monthly sales, top flavors, a colorblind‑safe **pie chart** (palette validated, not eyeballed)
 - **Products** — flavor × size price matrix editor
-- **Orders** — status workflow (Baru → Diproses → Selesai → Dibatalkan)
+- **Orders** (switched off together with the cart) — status workflow (Baru → Diproses → Selesai → Dibatalkan)
 - **Reports** — upload the owner's messy monthly **Excel** → parsed, analyzed, visualized
 - **Analytics** — cross‑report trends, anomaly detection & forecasting
 - **Gallery** — drag‑and‑drop reorder, upload with real progress bar, images auto‑resized
@@ -176,7 +176,7 @@ pnpm dev            # http://localhost:3000
 See [`.env.example`](./.env.example) — `DATABASE_URL` / `DIRECT_URL` (Supabase), `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, and `NEXT_PUBLIC_SITE_URL`.
 
 ### First admin
-New sign‑ups default to `USER`. Promote your account to `ADMIN` once via Prisma Studio (`pnpm prisma studio`) or SQL; afterwards roles are managed in **Admin → Pengguna**, where you can also **add a user by email before they have ever signed up** — the invite is consumed on their first Google login and the role applied automatically.
+While online ordering is off, only admins can sign in. Add the first one by hand via Prisma Studio (`pnpm prisma studio`) or SQL: a `UserInvite` row with your email in lowercase and the role `ADMIN`, then sign in with Google; afterwards roles are managed in **Admin → Pengguna**, where you can also **add a user by email before they have ever signed up** — the invite is consumed on their first Google login and the role applied automatically.
 
 ---
 

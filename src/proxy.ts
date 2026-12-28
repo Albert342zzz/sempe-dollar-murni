@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { heldRedirect } from "@/lib/features";
 import { checkSession } from "@/lib/session-check";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -10,6 +11,10 @@ export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const api = under(pathname, "/api/admin");
   if (pathname === "/api/admin/logout") return NextResponse.next();
+
+  // Pages of a feature that is switched off (lib/features.ts).
+  const held = heldRedirect(pathname);
+  if (held) return NextResponse.redirect(new URL(held, req.url));
 
   // Everything of the admin is behind the separate admin cookie. It doesn't
   // use the customer's Supabase session, so it skips its (network) refresh.
