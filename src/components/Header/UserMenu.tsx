@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { BiLogIn } from "react-icons/bi";
 import { FiLogOut, FiShoppingBag, FiGrid } from "react-icons/fi";
 import { createClient } from "@/lib/supabase/client";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { useAccount } from "@/lib/use-account";
 
 function getGreeting(): string {
@@ -39,6 +40,12 @@ export default function UserMenu() {
     await fetch("/api/admin/logout").catch(() => {});
     setOpen(false);
     router.refresh();
+  }
+
+  // Without online orders only the admin signs in, from the footer: visitors
+  // get the same margin as on the left instead of a login box.
+  if (!ONLINE_ORDERS && account.status !== "user") {
+    return <span aria-hidden className="w-4 lg:w-[72px]" />;
   }
 
   // Account not known yet: hold the space so nothing flashes or shifts
@@ -108,7 +115,7 @@ export default function UserMenu() {
             </Link>
           )}
 
-          {!isAdmin && (
+          {ONLINE_ORDERS && !isAdmin && (
             <Link
               href="/my-orders"
               onClick={() => setOpen(false)}

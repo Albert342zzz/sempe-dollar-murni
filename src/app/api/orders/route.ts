@@ -1,21 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { getCurrentUser } from "@/lib/supabase/user";
-
-// GET /api/orders — list all orders (used by the admin dashboard).
-export async function GET() {
-  const orders = await prisma.order.findMany({
-    include: { items: true },
-    orderBy: { createdAt: "desc" },
-  });
-
-  return NextResponse.json(orders);
-}
 
 type OrderItemInput = { flavorId: string; sizeLabel: string; qty: number };
 
 // POST /api/orders — create a new order from the cart checkout.
 export async function POST(req: Request) {
+  if (!ONLINE_ORDERS) {
+    return NextResponse.json(
+      { error: "Pesanan lewat website sedang ditutup. Silakan pesan lewat WhatsApp." },
+      { status: 403 }
+    );
+  }
+
   let body: {
     customerName?: string;
     phone?: string;

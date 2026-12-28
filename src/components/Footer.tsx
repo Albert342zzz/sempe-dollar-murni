@@ -6,6 +6,7 @@ import { FiChevronRight } from "react-icons/fi";
 import WhatsAppLink from "@/components/WhatsAppLink";
 import { contact, waLink } from "@/lib/contact";
 import { eloquia } from "@/lib/fonts";
+import { ONLINE_ORDERS } from "@/lib/features";
 
 const menuLinks = [
   { label: "Tentang", href: "/about" },
@@ -140,6 +141,12 @@ export default function Footer() {
       <div className="border-t border-cream/10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-6 text-xs text-cream/50 md:flex-row">
           <p>&copy; {year} Sempe Dollar Murni. Seluruh hak cipta dilindungi.</p>
+          {/* The header has no login while only the admin signs in. */}
+          {!ONLINE_ORDERS && (
+            <Link href="/login" className="py-2 transition-colors hover:text-gold">
+              Masuk Admin
+            </Link>
+          )}
           <p className="flex items-center gap-1.5">
             Dibuat dengan
             <span className="text-terracotta">&hearts;</span>

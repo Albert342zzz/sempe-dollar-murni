@@ -441,7 +441,7 @@ function buildEvents(rng: Rng, today: string): DemoData["events"] {
 const FAQS = [
   { question: "Apakah ini data asli?", answer: "Bukan. Ini situs demo dengan data contoh yang direset setiap malam." },
   { question: "Berapa lama sempe tahan disimpan?", answer: "Sekitar 3 bulan dalam kemasan tertutup, jauh dari sinar matahari langsung." },
-  { question: "Apakah bisa kirim ke luar kota?", answer: "Bisa. Pesan lewat WhatsApp, ongkir dihitung sesuai alamat tujuan." },
+  { question: "Apakah bisa kirim ke luar kota?", answer: "Saat ini pesanan diutamakan untuk Temanggung dan sekitarnya. Dari luar kota, tanyakan dulu lewat WhatsApp." },
   { question: "Apakah tersedia ukuran besar untuk reseller?", answer: "Ada kemasan 3 kg dalam karton maupun kaleng." },
 ];
 

@@ -4,7 +4,7 @@ import { activeTab, isTabRoot } from "@/components/Admin/MobileTabBar";
 
 describe("phone bottom bar", () => {
   it("lights up its own tab, Nota, else Beranda", () => {
-    expect(activeTab("/admin/orders")).toBe("/admin/orders");
+    expect(activeTab("/admin/stock")).toBe("/admin/stock");
     expect(activeTab("/admin/reports/5")).toBe("/admin/reports");
     expect(activeTab("/admin/sales")).toBe("/admin/sales");
     expect(activeTab("/admin/cashbook")).toBe("/admin");
@@ -14,7 +14,7 @@ describe("phone bottom bar", () => {
 
 describe("phone back arrow", () => {
   it("shows only outside the bottom bar's own pages", () => {
-    for (const p of ["/admin", "/admin/orders", "/admin/sales", "/admin/reports", "/admin/account"]) expect(isTabRoot(p)).toBe(true);
+    for (const p of ["/admin", "/admin/stock", "/admin/sales", "/admin/reports", "/admin/account"]) expect(isTabRoot(p)).toBe(true);
     for (const p of ["/admin/menu", "/admin/dashboard", "/admin/sales/toko", "/admin/cashbook", "/admin/materials/3"]) expect(isTabRoot(p)).toBe(false);
   });
 
