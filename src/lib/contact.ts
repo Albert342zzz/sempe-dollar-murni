@@ -1,8 +1,8 @@
 // Pusat data kontak Sempe Dollar Murni.
 // Ganti seluruh nilai placeholder di bawah dengan data resmi perusahaan.
 export const contact = {
-  whatsapp: "6285156924502", // format internasional, tanpa tanda "+"
-  whatsappDisplay: "0851-5692-4502",
+  whatsapp: "628129299710", // format internasional, tanpa tanda "+"
+  whatsappDisplay: "0812-9299-710",
   email: "info@sempedollarmurni.com",
   address:
     "Jl. Kartini No.42, Margosari, Kertosari, Kec. Temanggung, Kabupaten Temanggung, Jawa Tengah 56216",
