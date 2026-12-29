@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import AdminShell from "@/components/Admin/AdminShell";
 import { isDemoMode } from "@/lib/demo/guard";
 import { currentAccount, sessionAccount } from "@/lib/admin-account";
+import { appVersion } from "@/lib/version";
 import { assistantProvider } from "@/lib/assistant/agent";
 import { ASSISTANT_SUGGESTIONS, PROVIDER_NAME } from "@/lib/assistant/suggestions";
 
@@ -34,6 +35,7 @@ export default async function AdminLayout({
   return (
     <AdminShell
       demo={isDemoMode()}
+      version={appVersion()}
       account={account}
       profile={currentAccount().catch(() => account)}
       assistant={{

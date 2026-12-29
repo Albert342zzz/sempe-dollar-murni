@@ -12,6 +12,10 @@ check it worked.
       no `crons`: the nightly demo reset has no place there (it also refuses
       to run without the demo marker). This file is the only difference in
       code: future dates follow `DEMO_MODE`
+- [ ] Version: on `demo`, `1.0.0-rc.1` becomes `1.0.0` in `package.json`, and
+      `CHANGELOG.md` gets the go-live date; then merge `demo` into the release
+      branch ([releases.md](./releases.md)). Until then the check "Version is
+      ready" on the pull request fails on purpose
 - [ ] Checks pass: `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, `pnpm build`
 - [ ] Code review of `main...release/2027`
 - [ ] Pull request `release/2027` → `main` (don't merge yet)
@@ -70,6 +74,7 @@ columns on `ProductMovement` and two values to its type.
 | `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production (`DEMO_MODE` would also allow future dates) |
 
 - [ ] Variables set, then merge the pull request → Vercel deploys `main`
+- [ ] GitHub shows the release `v1.0.0`, and the Akun page says "Versi 1.0.0"
 - [ ] The site opens, admin login works, no errors in Vercel → Logs
 - [ ] `curl -sI https://<domain>/admin | grep -i x-vercel-id` names `sin1`
       (Singapore, next to the production database)
