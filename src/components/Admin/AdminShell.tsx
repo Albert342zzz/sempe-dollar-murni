@@ -54,12 +54,14 @@ function ProfileMenu({ profile }: { profile: Promise<AccountInfo> }) {
 export default function AdminShell({
   children,
   demo = false,
+  version,
   account,
   profile,
   assistant,
 }: {
   children: React.ReactNode;
   demo?: boolean;
+  version: string;
   account: AccountInfo; // from the session, at once
   profile: Promise<AccountInfo>; // with the nickname, once it is read
   assistant: AssistantConfig;
@@ -117,7 +119,7 @@ export default function AdminShell({
           <LogoutButton variant="icon" />
         </div>
 
-        <AdminSidebar />
+        <AdminSidebar version={version} />
 
         {/* Page content: pt-14 clears the phone top bar; at the bottom, room for
             the phone's bottom bar, or the floating assistant button on desktop. */}

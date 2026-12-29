@@ -7,6 +7,7 @@ import InstallHint from "@/components/Admin/InstallHint";
 import LogoutButton from "@/components/Admin/LogoutButton";
 import { currentAccount } from "@/lib/admin-account";
 import { isDemoMode } from "@/lib/demo/guard";
+import { appVersion } from "@/lib/version";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,8 @@ export default async function AccountPage() {
         </Link>
         <LogoutButton />
       </div>
+
+      <p className="text-center text-base text-ink/60">Versi {appVersion()}</p>
       </div>
     </AdminPage>
   );

@@ -1,0 +1,44 @@
+# Changelog
+
+What changed in each version that went to production. How versions work:
+[docs/releases.md](./docs/releases.md).
+
+## 1.0.0 — in progress
+
+The first version the business runs on: the web becomes the master book for
+2027, with Google Sheets as a protected copy.
+
+### Selling
+- Receipts (Nota) on phone and desktop, with an A4 invoice image for WhatsApp;
+  an unfinished receipt is kept on the phone
+- Shops with price groups and special prices, and what each shop still owes (Piutang)
+- Selling price history
+
+### Money
+- Daily cash book, one cash balance (Kas), profit and loss, and a yearly recap
+- Yearly books in Google Sheets, and the monthly history of the old workbooks
+
+### Production
+- Raw materials and packaging with stock counts and price alerts
+- Recipes with cost per product (HPP) and the profit of each batch
+- Production recorded as it was counted: packages, leftovers and repacking
+- Finished goods stock, attendance, production plan, shopping list and the
+  target for the Lebaran season
+
+### AI
+- Admin assistant that answers from the books, measured with evals
+- Photo of a handwritten receipt → draft
+- "Mbak Sempe" chat for visitors, and a page that monitors AI use and cost
+
+### Admin
+- Phone layout like a banking app, installable, with reminders
+- Full backup download, with a tested restore
+- Version number in the Akun page and the desktop sidebar
+
+### Website
+- Orders go through WhatsApp only; the cart and customer accounts are switched off
+- New WhatsApp number
+
+### Security
+- Next.js security update and security headers
+- Admin sessions check the role again every hour

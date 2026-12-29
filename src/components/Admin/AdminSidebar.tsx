@@ -44,7 +44,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
 }
 
 // Desktop and tablet only; phones use the bottom bar and the Menu page.
-export default function AdminSidebar() {
+export default function AdminSidebar({ version }: { version: string }) {
   const pathname = usePathname();
   const { reminders } = useReminders();
   const activeGroup =
@@ -170,6 +170,7 @@ export default function AdminSidebar() {
           <FiLogOut className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
           Keluar
         </a>
+        <p className="px-4 pt-1 text-xs text-cream/50">Versi {version}</p>
       </div>
     </aside>
   );
