@@ -32,6 +32,7 @@ export default async function ReportDetailPage({
     include: { records: true },
   });
   if (!report) notFound();
+  const skippedRowNums = report.skippedRowNums as number[]; // JSON on MySQL
 
   // Re-compute aggregates from stored records (source of truth for all figures).
   const a = aggregate(
@@ -110,11 +111,11 @@ export default async function ReportDetailPage({
         {report.skippedRows > 0 && (
           <p className="mt-3 text-xs text-ink/40">
             {report.skippedRows} baris total/rekap
-            {report.skippedRowNums.length > 0 && (
+            {skippedRowNums.length > 0 && (
               <>
                 {" "}(baris Excel ke{" "}
                 <span className="font-medium text-ink/60">
-                  {report.skippedRowNums.join(", ")}
+                  {skippedRowNums.join(", ")}
                 </span>
                 ){" "}
               </>

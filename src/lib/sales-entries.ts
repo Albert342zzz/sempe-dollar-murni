@@ -161,20 +161,19 @@ export async function replaceMonth(
           aiSummary: input.aiSummary,
         },
       });
-      const created = input.receipts.length
-        ? await tx.salesReceipt.createManyAndReturn({
-            data: input.receipts.map((r, i) => ({
-              reportId: report.id,
-              date: r.date ? asDate(r.date) : null,
-              code: plan[i].code,
-              customer: cleanCustomerName(r.customer),
-              customerId: customerIds.get(customerKey(r.customer)) ?? null,
-              note: (r.note ?? "").slice(0, 200),
-              debt: plan[i].debt,
-            })),
-            select: { id: true },
-          })
-        : [];
+      await tx.salesReceipt.createMany({
+        data: input.receipts.map((r, i) => ({
+          reportId: report.id,
+          date: r.date ? asDate(r.date) : null,
+          code: plan[i].code,
+          customer: cleanCustomerName(r.customer),
+          customerId: customerIds.get(customerKey(r.customer)) ?? null,
+          note: (r.note ?? "").slice(0, 200),
+          debt: plan[i].debt,
+        })),
+      });
+      // The ids follow the order of the list (MySQL can't return them).
+      const created = await tx.salesReceipt.findMany({ where: { reportId: report.id }, select: { id: true }, orderBy: { id: "asc" } });
       // Re-attach payments to the receipt with the same ID from the file.
       const targets = carryPayments(
         oldPayments.map((p) => ({ code: p.receipt?.code ?? "", amount: p.amount })),

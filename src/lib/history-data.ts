@@ -1,5 +1,6 @@
 // Loads the month-by-month tables of "Rekap Tahunan" (server only).
 import { prisma } from "@/lib/prisma";
+import { type SqlNumber } from "@/lib/database-provider";
 import { toMovement, type Movement } from "@/lib/materials";
 import { kasViews } from "@/lib/kas-views";
 import { loadFlows, loadKasOpening } from "@/lib/kas-data";
@@ -34,20 +35,20 @@ const sum = (s: Series) => s.reduce<number>((t, v) => t + (v ?? 0), 0);
 
 export async function salesViews(year: number, months: number[]): Promise<YearView[]> {
   const [byShop, byProduct] = await Promise.all([
-    prisma.$queryRaw<{ month: number; shop: string; amount: bigint; qty: bigint }[]>`
+    prisma.$queryRaw<{ month: number; shop: string; amount: SqlNumber; qty: SqlNumber }[]>`
       SELECT r."periodMonth" AS "month",
              CASE WHEN s."receiptId" IS NULL THEN ${LOOSE}
                   ELSE COALESCE(c."name", NULLIF(rc."customer", ''), ${NO_NAME}) END AS "shop",
-             SUM(s."amount")::bigint AS "amount", SUM(s."qty")::bigint AS "qty"
+             SUM(s."amount") AS "amount", SUM(s."qty") AS "qty"
       FROM "SalesRecord" s
       JOIN "SalesReport" r ON r."id" = s."reportId"
       LEFT JOIN "SalesReceipt" rc ON rc."id" = s."receiptId"
       LEFT JOIN "SalesCustomer" c ON c."id" = rc."customerId"
       WHERE r."periodYear" = ${year}
       GROUP BY 1, 2`,
-    prisma.$queryRaw<{ month: number; flavor: string; size: string; amount: bigint; qty: bigint }[]>`
+    prisma.$queryRaw<{ month: number; flavor: string; size: string; amount: SqlNumber; qty: SqlNumber }[]>`
       SELECT r."periodMonth" AS "month", s."flavor", s."size",
-             SUM(s."amount")::bigint AS "amount", SUM(s."qty")::bigint AS "qty"
+             SUM(s."amount") AS "amount", SUM(s."qty") AS "qty"
       FROM "SalesRecord" s
       JOIN "SalesReport" r ON r."id" = s."reportId"
       WHERE r."periodYear" = ${year}

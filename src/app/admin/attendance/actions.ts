@@ -4,6 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { maxEntryDate } from "@/lib/sales-month";
 import { isIsoDate, NOTE_MAX, OPENING_MAX, STATUSES, type AttendanceStatus } from "@/lib/attendance";
@@ -59,7 +60,7 @@ export async function saveEmployee(input: EmployeeInput): Promise<AttendanceResu
   const id = input.id ? Number(input.id) : undefined;
   try {
     const same = await prisma.employee.findFirst({
-      where: { active: true, name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+      where: { active: true, name: anyCase(name), ...(id ? { NOT: { id } } : {}) },
       select: { id: true },
     });
     if (same) return { ok: false, error: `"${name}" sudah ada di daftar.` };

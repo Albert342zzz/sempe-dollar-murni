@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import type { SqlNumber } from "@/lib/database-provider";
+import { dayNumber, dayOrMonthStart } from "@/lib/sales-month";
 import type { StockMove, StockSale } from "@/lib/product-stock";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -15,14 +17,15 @@ export async function loadStockLedger(until: string): Promise<{ moves: StockMove
       where: { date: { lt: end } },
       select: { date: true, flavorId: true, sizeId: true, type: true, qty: true },
     }),
-    prisma.$queryRaw<{ date: Date; flavor: string; size: string; qty: bigint }[]>`
-      SELECT COALESCE(rc."date", make_date(r."periodYear", r."periodMonth", 1)) AS "date",
-             s."flavor", s."size", SUM(s."qty")::bigint AS "qty"
+    prisma.$queryRaw<{ date: Date | null; year: number; month: number; flavor: string; size: string; qty: SqlNumber }[]>`
+      SELECT rc."date", r."periodYear" AS "year", r."periodMonth" AS "month",
+             s."flavor", s."size", SUM(s."qty") AS "qty"
       FROM "SalesRecord" s
       JOIN "SalesReport" r ON r."id" = s."reportId"
       LEFT JOIN "SalesReceipt" rc ON rc."id" = s."receiptId"
-      WHERE COALESCE(rc."date", make_date(r."periodYear", r."periodMonth", 1)) < ${end}
-      GROUP BY 1, 2, 3`,
+      WHERE rc."date" < ${end}
+         OR (rc."date" IS NULL AND r."periodYear" * 10000 + r."periodMonth" * 100 + 1 < ${dayNumber(until)})
+      GROUP BY 1, 2, 3, 4, 5`,
   ]);
   const flavorId = new Map(flavors.map((f) => [f.name, f.id]));
   const sizeId = new Map(sizes.map((s) => [s.label, s.id]));
@@ -30,7 +33,7 @@ export async function loadStockLedger(until: string): Promise<{ moves: StockMove
   for (const r of sold) {
     const f = flavorId.get(r.flavor);
     const s = sizeId.get(r.size);
-    if (f && s) sales.push({ date: iso(r.date), key: `${f}|${s}`, qty: Number(r.qty) });
+    if (f && s) sales.push({ date: dayOrMonthStart(r), key: `${f}|${s}`, qty: Number(r.qty) });
   }
   return {
     moves: movements.map((m) => ({ date: iso(m.date), key: `${m.flavorId}|${m.sizeId}`, type: m.type, qty: m.qty })),

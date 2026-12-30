@@ -10,6 +10,7 @@ import "./load-env.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseBackup } from "../src/lib/backup/format";
+import type { SqlNumber } from "../src/lib/database-provider";
 
 const flag = (name: string) => process.argv.includes(`--${name}`);
 const at = process.argv.indexOf("--file");
@@ -41,8 +42,8 @@ try {
     async (tx) => {
       await restore(tx, backup);
       for (const [t, rows] of backup.rows) {
-        const [{ n }] = await tx.$queryRawUnsafe<{ n: number }[]>(`SELECT COUNT(*)::int AS n FROM "${t}"`);
-        if (n !== rows.length) throw new Error(`${t}: ${n} rows restored instead of ${rows.length}`);
+        const [{ n }] = await tx.$queryRawUnsafe<{ n: SqlNumber }[]>(`SELECT COUNT(*) AS n FROM "${t}"`);
+        if (Number(n) !== rows.length) throw new Error(`${t}: ${n} rows restored instead of ${rows.length}`);
       }
       if (!write) throw new Undo();
       await resetSequences(tx);

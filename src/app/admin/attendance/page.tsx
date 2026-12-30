@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { type SqlNumber } from "@/lib/database-provider";
 import { todayWib } from "@/lib/materials";
 import { maxEntryDate } from "@/lib/sales-month";
 import { isIsoDate, type AttendanceStatus, type Tally } from "@/lib/attendance";
@@ -25,9 +26,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       select: { id: true, name: true, active: true, openingDays: true, openingDate: true },
     }),
-    prisma.attendance.findMany({ where: { date: day }, select: { employeeId: true, status: true, note: true } }),
-    prisma.$queryRaw<{ employeeId: number; status: AttendanceStatus; n: number }[]>`
-      SELECT a."employeeId", a."status", count(*)::int AS n
+    prisma.attendance.findMany({ where: { date: day }, select: { employeeId: true, status: true, note: true }, orderBy: { id: "asc" } }),
+    prisma.$queryRaw<{ employeeId: number; status: AttendanceStatus; n: SqlNumber }[]>`
+      SELECT a."employeeId", a."status", COUNT(*) AS n
       FROM "Attendance" a JOIN "Employee" e ON e."id" = a."employeeId"
       WHERE a."date" < ${day} AND (e."openingDate" IS NULL OR a."date" > e."openingDate")
       GROUP BY a."employeeId", a."status"`,
@@ -35,14 +36,14 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       SELECT a."employeeId", a."date", a."note"
       FROM "Attendance" a JOIN "Employee" e ON e."id" = a."employeeId"
       WHERE a."status" = 'IJIN' AND a."date" < ${day} AND (e."openingDate" IS NULL OR a."date" > e."openingDate")
-      ORDER BY a."date"`,
+      ORDER BY a."date", a."id"`,
   ]);
 
   const before: Record<number, Tally> = {};
   for (const c of counted) {
     const t = (before[c.employeeId] ??= { masuk: 0, ijin: 0 });
-    if (c.status === "MASUK") t.masuk = c.n;
-    else t.ijin = c.n;
+    if (c.status === "MASUK") t.masuk = Number(c.n);
+    else t.ijin = Number(c.n);
   }
 
   return (

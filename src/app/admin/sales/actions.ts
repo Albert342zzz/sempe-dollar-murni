@@ -53,8 +53,6 @@ export type ReceiptInput = {
 };
 
 const MAX_LINES = 50;
-// Advisory lock key (first half) for numbering new receipts; the second half is the month.
-const RECEIPT_LOCK = 7_310_001;
 
 function revalidate() {
   revalidatePath("/admin/sales", "layout");
@@ -138,11 +136,12 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
     // Nameless sales (walk-in buyers) often repeat on purpose, so only named
     // shops are checked.
     const reportId = await ensureMonthReport(ym);
-    // One new receipt at a time per month (a lock held until the transaction
-    // ends), so two phones saving at once can't both pass the twin check or
+    // One new receipt at a time per month (the month's report stays locked until
+    // the transaction ends), so two phones saving at once can't both pass the twin check or
     // take the same next number.
     const saved = await prisma.$transaction(async (tx): Promise<{ twin: string } | { id: number }> => {
-      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(${RECEIPT_LOCK}::integer, ${ym.year * 100 + ym.month}::integer)`;
+      await tx.$queryRaw`
+        SELECT id FROM "SalesReport" WHERE "periodYear" = ${ym.year} AND "periodMonth" = ${ym.month} ORDER BY id FOR UPDATE`;
       if (!input.allowDuplicate && customer) {
         const sameDay = await tx.salesReceipt.findMany({
           where: { date, ...(customerId ? { customerId } : { customer }) },

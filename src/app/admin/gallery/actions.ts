@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { isAdmin } from "@/lib/require-admin";
 import { DEMO_LOCKED_MESSAGE, isDemoMode } from "@/lib/demo/guard";
 import { readImageFile } from "@/lib/gallery-upload";
@@ -68,19 +69,9 @@ export async function reorderGalleryImages(
   const clean = ids.filter((id) => Number.isInteger(id));
   if (clean.length === 0) return { ok: true };
 
-  // Build: UPDATE ... FROM (VALUES ($1,$2),($3,$4),...) v(id, ord) WHERE g.id = v.id
-  const valuesSql = clean
-    .map((_, i) => `($${i * 2 + 1}::int, $${i * 2 + 2}::int)`)
-    .join(", ");
-  const params = clean.flatMap((id, i) => [id, i]);
-
-  await prisma.$executeRawUnsafe(
-    `UPDATE "GalleryImage" AS g
-     SET "sortOrder" = v.ord
-     FROM (VALUES ${valuesSql}) AS v(id, ord)
-     WHERE g.id = v.id`,
-    ...params
-  );
+  const position = Prisma.join(clean.map((id, i) => Prisma.sql`WHEN ${id} THEN CAST(${i} AS DECIMAL(10, 0))`), " ");
+  await prisma.$executeRaw`
+    UPDATE "GalleryImage" SET "sortOrder" = CASE "id" ${position} END WHERE "id" IN (${Prisma.join(clean)})`;
 
   revalidate();
   return { ok: true };

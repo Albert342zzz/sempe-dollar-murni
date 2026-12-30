@@ -3,17 +3,22 @@
 // Local env: .env.dev (demo database); values already set win (with-env.mjs).
 import "./scripts/load-env.mjs";
 import { defineConfig } from "prisma/config";
+import { databaseProvider } from "./src/lib/database-provider";
+
+// PostgreSQL unless DATABASE_URL is a MySQL address. prisma/schema.prisma is
+// the one to edit; the MySQL one is made from it (docs/databases.md).
+const mysql = databaseProvider() === "mysql";
 
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: mysql ? "prisma/mysql/schema.prisma" : "prisma/schema.prisma",
   migrations: {
-    path: "prisma/migrations",
+    path: mysql ? "prisma/mysql/migrations" : "prisma/migrations",
     seed: "pnpm tsx prisma/seed.ts",
   },
   datasource: {
     // Migrations and CLI tools use a direct Supabase connection (port 5432).
     // The runtime app uses a pooled connection (DATABASE_URL) via the adapter
-    // in src/lib/prisma.ts.
-    url: process.env["DIRECT_URL"],
+    // in src/lib/database-adapter.ts. MySQL has one address for both.
+    url: mysql ? process.env["DATABASE_URL"] : process.env["DIRECT_URL"],
   },
 });

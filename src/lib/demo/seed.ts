@@ -61,7 +61,8 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
 
   // Catalog: the real flavor list and default prices (public info anyway).
   await db.flavor.createMany({
-    data: flavors.map((f) => ({ id: f.id, name: f.name, description: f.description, accent: f.accent, image: f.image })),
+    // The lists show flavors in the order they were made: a millisecond apart.
+    data: flavors.map((f, i) => ({ id: f.id, name: f.name, description: f.description, accent: f.accent, image: f.image, createdAt: new Date(now.getTime() + i) })),
   });
   await db.size.createMany({ data: sizes.map((label) => ({ label, price: priceBySize[label] ?? 0 })) });
   const sizeRows = await db.size.findMany();
@@ -72,10 +73,8 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
 
   // Shop list from the names on the demo receipts.
   const shopNames = [...new Set(data.salesReports.flatMap((r) => r.receipts.map((rc) => rc.customer)).filter(Boolean))];
-  const shops = await db.salesCustomer.createManyAndReturn({
-    data: shopNames.map((name) => ({ name, key: name.toLowerCase() })),
-    select: { id: true, name: true },
-  });
+  await db.salesCustomer.createMany({ data: shopNames.map((name) => ({ name, key: name.toLowerCase() })) });
+  const shops = await db.salesCustomer.findMany({ select: { id: true, name: true }, orderBy: { id: "asc" } });
   const shopId = new Map(shops.map((s) => [s.name, s.id]));
   const today = now.toISOString().slice(0, 10);
   let receiptNo = 0;
@@ -99,20 +98,22 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     const totals = r.receipts.map((_, i) => r.records.filter((x) => x.receipt === i).reduce((s, x) => s + x.amount, 0));
     const debts = r.receipts.map((_, i) => (++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
     const prefix = `${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}-`;
-    const receipts = r.receipts.length
-      ? await db.salesReceipt.createManyAndReturn({
-          data: r.receipts.map((rc, i) => ({
-            reportId: report.id,
-            code: prefix + String(i + 1).padStart(3, "0"),
-            date: rc.date ? asDate(rc.date) : null,
-            customer: rc.customer,
-            customerId: shopId.get(rc.customer) ?? null,
-            debt: debts[i],
-            note: debts[i] ? "Bayar tempo" : "",
-          })),
-          select: { id: true, date: true, debt: true },
-        })
-      : [];
+    await db.salesReceipt.createMany({
+      data: r.receipts.map((rc, i) => ({
+        reportId: report.id,
+        code: prefix + String(i + 1).padStart(3, "0"),
+        date: rc.date ? asDate(rc.date) : null,
+        customer: rc.customer,
+        customerId: shopId.get(rc.customer) ?? null,
+        debt: debts[i],
+        note: debts[i] ? "Bayar tempo" : "",
+      })),
+    });
+    const receipts = await db.salesReceipt.findMany({
+      where: { reportId: report.id },
+      select: { id: true, date: true, debt: true },
+      orderBy: { id: "asc" },
+    });
     // Older unpaid receipts got paid since: in full, or half as an installment.
     const payments = receipts
       .filter((rc) => rc.debt > 0 && rc.date && rc.date.getTime() < now.getTime() - 14 * 86_400_000)
@@ -447,15 +448,15 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   });
 
   // Employees and attendance
-  const people = await db.employee.createManyAndReturn({
+  await db.employee.createMany({
     // A–C were already working before (days carried over); D and E are new.
     data: ["Karyawan A", "Karyawan B", "Karyawan C", "Karyawan D", "Karyawan E"].map((name, i) => ({
       name,
       sortOrder: (i + 1) * 10,
       ...(i < 3 ? { openingDays: [240, 185, 96][i], openingDate: new Date(start.getTime() - 86_400_000) } : {}),
     })),
-    select: { id: true },
   });
+  const people = await db.employee.findMany({ select: { id: true }, orderBy: { id: "asc" } });
   const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
   const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
   const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
