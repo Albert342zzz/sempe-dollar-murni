@@ -144,7 +144,7 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
 | Framework | Next.js 16 (App Router, Server Actions, Turbopack) · React 19 |
 | Language | TypeScript |
 | Styling | Tailwind CSS v4 |
-| Database | Supabase PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) |
+| Database | Supabase PostgreSQL + Prisma 7 (`@prisma/adapter-pg`); also runs on MySQL / MariaDB ([how](./docs/databases.md)) |
 | Auth | Supabase Auth (Google OAuth) + `jose` JWT for admin |
 | AI | Claude via `@anthropic-ai/sdk` and Google Gemini via `@google/genai` (agent with tools, streaming chat, narration) |
 | Charts | Recharts (validated colorblind‑safe palette) |
@@ -187,10 +187,11 @@ The deterministic core — the Excel **sales parser** and the **cross‑report a
 ```bash
 pnpm test          # run once
 pnpm test:watch    # watch mode
+pnpm test:db <server> <server>   # the same saves and calculations on real databases, compared
 pnpm eval          # AI evals; calls a paid API, so never part of CI
 ```
 
-Every push and PR to `main` and `demo` runs **lint → unit tests → production build** via [GitHub Actions](./.github/workflows/ci.yml). The build doubles as the type check (it resolves the Next.js generated types and native modules that a standalone `tsc` does not).
+Every push and PR to `main` and `demo` runs **lint → unit tests → production build** via [GitHub Actions](./.github/workflows/ci.yml), and next to it the **database tests**: every save action and calculation on PostgreSQL, MySQL and MariaDB, whose results must be equal ([details](./docs/databases.md)). The build doubles as the type check (it resolves the Next.js generated types and native modules that a standalone `tsc` does not).
 
 ---
 

@@ -4,6 +4,7 @@
 // sales that were typed into a sheet, not for day-to-day editing.
 
 import { prisma } from "@/lib/prisma";
+import { undatedLast } from "@/lib/database-provider";
 import { batchUpdate, getSheets, getTabValues, isSheetsConfigured, SheetsError } from "@/lib/google-sheets";
 import { parseSalesRows, type ParseResult } from "@/lib/sales-parser";
 import { isBook, parseBookRows } from "@/lib/sales-book-reader";
@@ -41,7 +42,7 @@ const stampFormat = new Intl.DateTimeFormat("id-ID", {
 // Everything the book shows for a year, read from the database.
 export async function buildYearBook(year: number): Promise<YearBook> {
   const today = todayWib();
-  const [receipts, loose, payments, openings, owing, flavors] = await Promise.all([
+  const [receiptRows, loose, payments, openings, owing, flavors] = await Promise.all([
     prisma.salesReceipt.findMany({
       where: { report: { periodYear: year } },
       include: {
@@ -50,7 +51,7 @@ export async function buildYearBook(year: number): Promise<YearBook> {
         report: { select: { periodMonth: true } },
         customerRef: { select: { id: true, name: true } },
       },
-      orderBy: [{ report: { periodMonth: "asc" } }, { date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+      orderBy: [{ date: "asc" }, { id: "asc" }],
     }),
     prisma.salesRecord.findMany({
       where: { report: { periodYear: year }, receiptId: null },
@@ -78,6 +79,9 @@ export async function buildYearBook(year: number): Promise<YearBook> {
     }),
     prisma.flavor.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
   ]);
+
+  // Per month by date, receipts without a date last.
+  const receipts = undatedLast(receiptRows).sort((a, b) => a.report.periodMonth - b.report.periodMonth);
 
   const debts: (BookDebt & { key: string })[] = [
     ...owing

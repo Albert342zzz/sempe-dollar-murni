@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { MAX_AMOUNT, MAX_QTY, type ExpenseGroup } from "@/lib/cashbook";
 import { maxEntryDate } from "@/lib/sales-month";
@@ -127,7 +128,7 @@ export async function saveCategory(input: CategoryInput): Promise<CashResult> {
   try {
     const clash = await prisma.expenseCategory.findFirst({
       where: {
-        name: { equals: name, mode: "insensitive" },
+        name: anyCase(name),
         ...(input.id ? { id: { not: Number(input.id) } } : {}),
       },
       select: { id: true },

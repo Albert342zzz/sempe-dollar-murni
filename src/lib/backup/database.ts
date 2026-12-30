@@ -3,6 +3,8 @@
 // without anyone having to remember it.
 
 import type { Prisma } from "@/generated/prisma/client";
+import { isMysql } from "@/lib/database-provider";
+import { mysqlInsert, mysqlRows, mysqlTables } from "./mysql";
 import { type Backup, type Reference, endLine, headerLine, parentsFirst, rowLine } from "./format";
 
 type Tx = Prisma.TransactionClient;
@@ -11,6 +13,7 @@ const BATCH = 500;
 const quoted = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 export async function backupTables(tx: Tx): Promise<string[]> {
+  if (isMysql()) return mysqlTables(tx);
   const tables = await tx.$queryRaw<{ name: string }[]>`
     SELECT c.relname AS name FROM pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname <> '_prisma_migrations'`;
@@ -29,6 +32,13 @@ export async function lastMigration(tx: Tx): Promise<string> {
   return rows[0]?.name ?? "";
 }
 
+// Each row as JSON text, in the same form from both databases.
+async function rowsOf(tx: Tx, table: string): Promise<string[]> {
+  if (isMysql()) return mysqlRows(tx, table);
+  const rows = await tx.$queryRawUnsafe<{ r: string }[]>(`SELECT to_jsonb(x)::text AS r FROM ${quoted(table)} x`);
+  return rows.map((x) => x.r);
+}
+
 // Run in a RepeatableRead transaction: every table is then read as it was at
 // the same moment, also while someone is saving a receipt.
 export async function* dump(tx: Tx): AsyncGenerator<string> {
@@ -36,10 +46,10 @@ export async function* dump(tx: Tx): AsyncGenerator<string> {
   yield headerLine({ createdAt: new Date().toISOString(), migration: await lastMigration(tx), tables });
   let count = 0;
   for (const t of tables) {
-    const rows = await tx.$queryRawUnsafe<{ r: string }[]>(`SELECT to_jsonb(x)::text AS r FROM ${quoted(t)} x`);
+    const rows = await rowsOf(tx, t);
     count += rows.length;
     let chunk = "";
-    for (const { r } of rows) {
+    for (const r of rows) {
       chunk += rowLine(t, r);
       if (chunk.length > 256_000) {
         yield chunk;
@@ -61,6 +71,10 @@ export async function restore(tx: Tx, backup: Backup): Promise<void> {
   for (const t of [...tables].reverse()) await tx.$executeRawUnsafe(`DELETE FROM ${quoted(t)}`);
   for (const t of tables) {
     const rows = backup.rows.get(t) ?? [];
+    if (isMysql()) {
+      await mysqlInsert(tx, t, rows);
+      continue;
+    }
     for (let i = 0; i < rows.length; i += BATCH) {
       const batch = `[${rows.slice(i, i + BATCH).join(",")}]`;
       await tx.$executeRawUnsafe(`INSERT INTO ${quoted(t)} SELECT * FROM jsonb_populate_recordset(NULL::${quoted(t)}, $1::jsonb)`, batch);
@@ -71,6 +85,7 @@ export async function restore(tx: Tx, backup: Backup): Promise<void> {
 // The next automatic id of every table continues after the restored ones.
 // Not undone by a rollback, so only call it for a restore that is kept.
 export async function resetSequences(tx: Tx): Promise<void> {
+  if (isMysql()) return; // AUTO_INCREMENT already moved along with the inserted ids
   const columns = await tx.$queryRaw<{ table: string; column: string; sequence: string }[]>`
     SELECT c.relname AS "table", a.attname AS "column", pg_get_serial_sequence(quote_ident(c.relname), a.attname) AS sequence
     FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped

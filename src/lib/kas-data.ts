@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { SqlNumber } from "@/lib/database-provider";
+import { dayNumber, dayOrMonthStart } from "@/lib/sales-month";
 import type { Flow, KasOpening } from "@/lib/kas";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -25,20 +27,23 @@ export async function loadKasOpening(): Promise<KasOpening | null> {
 export async function loadFlows(since: string): Promise<Flow[]> {
   const from = new Date(`${since}T00:00:00Z`);
   const [sales, uploads, payments, expenses, purchases, txs] = await Promise.all([
-    prisma.$queryRaw<{ date: Date; customer: string; paid: bigint }[]>`
-      SELECT COALESCE(rc."date", make_date(r."periodYear", r."periodMonth", 1)) AS "date",
-             rc."customer", (SUM(s."amount") - rc."debt")::bigint AS "paid"
+    prisma.$queryRaw<{ date: Date | null; year: number; month: number; customer: string; paid: SqlNumber }[]>`
+      SELECT rc."date", r."periodYear" AS "year", r."periodMonth" AS "month",
+             rc."customer", SUM(s."amount") - rc."debt" AS "paid"
       FROM "SalesReceipt" rc
       JOIN "SalesReport" r ON r."id" = rc."reportId"
       JOIN "SalesRecord" s ON s."receiptId" = rc."id"
-      WHERE COALESCE(rc."date", make_date(r."periodYear", r."periodMonth", 1)) >= ${from}
-      GROUP BY rc."id", r."periodYear", r."periodMonth"`,
-    prisma.$queryRaw<{ date: Date; paid: bigint }[]>`
-      SELECT make_date(r."periodYear", r."periodMonth", 1) AS "date", SUM(s."amount")::bigint AS "paid"
+      WHERE rc."date" >= ${from}
+         OR (rc."date" IS NULL AND r."periodYear" * 10000 + r."periodMonth" * 100 + 1 >= ${dayNumber(since)})
+      GROUP BY rc."id", r."periodYear", r."periodMonth"
+      ORDER BY rc."id"`,
+    prisma.$queryRaw<{ year: number; month: number; paid: SqlNumber }[]>`
+      SELECT r."periodYear" AS "year", r."periodMonth" AS "month", SUM(s."amount") AS "paid"
       FROM "SalesRecord" s
       JOIN "SalesReport" r ON r."id" = s."reportId"
-      WHERE s."receiptId" IS NULL AND make_date(r."periodYear", r."periodMonth", 1) >= ${from}
-      GROUP BY r."periodYear", r."periodMonth"`,
+      WHERE s."receiptId" IS NULL AND r."periodYear" * 10000 + r."periodMonth" * 100 + 1 >= ${dayNumber(since)}
+      GROUP BY r."periodYear", r."periodMonth"
+      ORDER BY 1, 2`,
     prisma.salesPayment.findMany({
       where: { date: { gte: from } },
       select: {
@@ -47,27 +52,31 @@ export async function loadFlows(since: string): Promise<Flow[]> {
         receipt: { select: { customer: true } },
         openingDebt: { select: { customer: { select: { name: true } } } },
       },
+      orderBy: { id: "asc" },
     }),
     prisma.expense.findMany({
       where: { date: { gte: from } },
       select: { date: true, amount: true, name: true },
+      orderBy: { id: "asc" },
     }),
     prisma.materialMovement.findMany({
       where: { type: "BELI", totalPrice: { not: null }, date: { gte: from } },
       select: { date: true, totalPrice: true, material: { select: { name: true } } },
+      orderBy: { id: "asc" },
     }),
     prisma.cashTransaction.findMany({
       where: { type: { in: ["MASUK", "KELUAR"] }, date: { gte: from } },
       select: { id: true, date: true, type: true, amount: true, label: true },
+      orderBy: { id: "asc" },
     }),
   ]);
 
   const flows: Flow[] = [];
   for (const s of sales) {
     const paid = Number(s.paid);
-    if (paid > 0) flows.push({ date: iso(s.date), amount: paid, source: "sale", label: s.customer || "Penjualan" });
+    if (paid > 0) flows.push({ date: dayOrMonthStart(s), amount: paid, source: "sale", label: s.customer || "Penjualan" });
   }
-  for (const u of uploads) flows.push({ date: iso(u.date), amount: Number(u.paid), source: "sale", label: "Penjualan sebulan (tanpa nota)" });
+  for (const u of uploads) flows.push({ date: dayOrMonthStart(u), amount: Number(u.paid), source: "sale", label: "Penjualan sebulan (tanpa nota)" });
   for (const p of payments) {
     const who = p.receipt?.customer || p.openingDebt?.customer.name || "";
     flows.push({ date: iso(p.date), amount: p.amount, source: "payment", label: who ? `Pelunasan ${who}` : "Pelunasan piutang" });

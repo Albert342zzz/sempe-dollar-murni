@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { type SqlNumber } from "@/lib/database-provider";
 import { todayWib } from "@/lib/materials";
 import {
   ALLOW_FUTURE_ENTRY,
@@ -67,17 +68,17 @@ export default async function CashBookPage({
         orderBy: { name: "asc" },
         select: { id: true, name: true, unit: true },
       }),
-      prisma.$queryRaw<{ month: number; categoryId: number; amount: bigint }[]>`
-        SELECT EXTRACT(MONTH FROM "date")::int AS month, "categoryId", SUM("amount")::bigint AS amount
+      prisma.$queryRaw<{ month: SqlNumber; categoryId: number; amount: SqlNumber }[]>`
+        SELECT EXTRACT(MONTH FROM "date") AS month, "categoryId", SUM("amount") AS amount
         FROM "Expense"
         WHERE "date" >= ${yearFrom} AND "date" < ${yearTo}
-        GROUP BY 1, 2`,
-      prisma.$queryRaw<{ month: number; amount: bigint }[]>`
-        SELECT EXTRACT(MONTH FROM "date")::int AS month, SUM("totalPrice")::bigint AS amount
+        GROUP BY 1, 2 ORDER BY 1, 2`,
+      prisma.$queryRaw<{ month: SqlNumber; amount: SqlNumber }[]>`
+        SELECT EXTRACT(MONTH FROM "date") AS month, SUM("totalPrice") AS amount
         FROM "MaterialMovement"
         WHERE "type" = 'BELI' AND "totalPrice" IS NOT NULL
           AND "date" >= ${yearFrom} AND "date" < ${yearTo}
-        GROUP BY 1`,
+        GROUP BY 1 ORDER BY 1`,
       prisma.salesReport.findMany({
         where: { periodYear: ym.year },
         select: { periodMonth: true, totalAmount: true },
@@ -122,9 +123,9 @@ export default async function CashBookPage({
   ];
 
   const recap: RecapCell[] = [
-    ...cells.map((c) => ({ month: c.month, categoryId: c.categoryId, amount: Number(c.amount) })),
+    ...cells.map((c) => ({ month: Number(c.month), categoryId: c.categoryId, amount: Number(c.amount) })),
     ...(materialCategory
-      ? stockCells.map((c) => ({ month: c.month, categoryId: materialCategory.id, amount: Number(c.amount) }))
+      ? stockCells.map((c) => ({ month: Number(c.month), categoryId: materialCategory.id, amount: Number(c.amount) }))
       : []),
   ];
 

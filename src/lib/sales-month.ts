@@ -24,6 +24,13 @@ export function monthRange(ym: YearMonth): { first: string; last: string } {
   return { first: `${p}-01`, last: `${p}-${String(daysInMonth(ym)).padStart(2, "0")}` };
 }
 
+// A day as a number, 2027-01-31 → 20270131: the databases can compare that with
+// year * 10000 + month * 100 + 1 without a date function of their own.
+export const dayNumber = (iso: string) => Number(iso.replaceAll("-", ""));
+
+// A receipt without a date counts on the 1st of its month.
+export const dayOrMonthStart = (r: { date?: Date | null } & YearMonth) => (r.date ? r.date.toISOString().slice(0, 10) : monthRange(r).first);
+
 export function isDateInMonth(iso: string, ym: YearMonth): boolean {
   const { first, last } = monthRange(ym);
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= first && iso <= last;

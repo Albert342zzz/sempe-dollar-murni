@@ -59,3 +59,53 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
           AUTH_SECRET: dummy-ci-secret-0123456789abcdef0123456789ab
           NEXT_PUBLIC_SITE_URL: https://sempedollarmurni.com
+
+  # The same saves and calculations on every database the app can run on, with
+  # made-up data. The results must be equal (docs/databases.md).
+  databases:
+    name: PostgreSQL = MySQL = MariaDB
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: test }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -ptest" --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: mariadb:11.4
+        env: { MARIADB_ROOT_PASSWORD: test }
+        ports: ["3307:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Save, calculate and compare
+        run: >-
+          pnpm test:db
+          postgresql://postgres:test@127.0.0.1:5432
+          mysql://root:test@127.0.0.1:3306
+          mysql://root:test@127.0.0.1:3307
+
+      # The client is now the MySQL one: the code must compile with it too.
+      - name: Types with the MySQL client
+        run: pnpm exec tsc --noEmit

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { loadHppData } from "@/lib/hpp-data";
 import { PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
@@ -164,7 +165,7 @@ function checkMovement(input: MovementInput): string | null {
 async function nameTaken(name: string, exceptId?: number) {
   return prisma.material.findFirst({
     where: {
-      name: { equals: name, mode: "insensitive" },
+      name: anyCase(name),
       ...(exceptId ? { id: { not: exceptId } } : {}),
     },
     select: { id: true },
