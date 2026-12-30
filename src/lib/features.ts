@@ -5,7 +5,8 @@
 // WhatsApp, from regular customers and around Temanggung, because orders from
 // everywhere would be more than the business can handle. The code and the
 // Order tables stay; the WhatsApp agent (docs/ai/roadmap.md, phase 9) will
-// bring "Pesanan" back.
+// bring "Pesanan" back. Customer accounts need Supabase Auth, which production
+// doesn't have (lib/login-provider.ts).
 export const ONLINE_ORDERS: boolean = false;
 
 // For someone who signs in without being an admin while it is off.

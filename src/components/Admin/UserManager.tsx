@@ -144,7 +144,7 @@ function UserRow({ user }: { user: UserProfile }) {
           <>
             <p className="truncate text-sm font-medium text-ink max-md:text-base max-md:font-semibold">{user.nickname}</p>
             <p className="truncate text-xs text-ink/50">
-              {user.email} · {user.phone}
+              {[user.email, user.phone].filter(Boolean).join(" · ")}
             </p>
           </>
         )}

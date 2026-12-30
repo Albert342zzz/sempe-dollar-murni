@@ -1,8 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { prisma } from "@/lib/prisma";
 
 // Returns the currently signed-in Supabase user on the server, or null.
 export async function getCurrentUser() {
+  if (!SUPABASE_LOGIN) return null; // no customer accounts
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return data.user;

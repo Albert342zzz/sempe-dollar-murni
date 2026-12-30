@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
 import { eloquia } from "@/lib/fonts";
 import {
@@ -30,6 +31,7 @@ function CompleteProfileContent() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (!SUPABASE_LOGIN) return router.replace("/login");
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) router.replace("/login");

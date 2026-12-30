@@ -4,10 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { ONLINE_ORDERS } from "@/lib/features";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { NEXT_COOKIE, safePath } from "@/lib/safe-path";
 
-// OAuth callback: exchange `code` for a session, then redirect back.
+// OAuth callback of Supabase Auth: exchange `code` for a session, then
+// redirect back. Without Supabase, app/auth/google does this.
 export async function GET(request: Request) {
+  if (!SUPABASE_LOGIN) return new NextResponse(null, { status: 404 });
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   // Asked for before signing in (?next=), only ever a path on this site.

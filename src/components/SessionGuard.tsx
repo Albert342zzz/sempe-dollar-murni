@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
 
 // Auto-logout of customers once a session is 1 hour old. The admin session is
@@ -15,6 +16,7 @@ export default function SessionGuard() {
   const router = useRouter();
 
   useEffect(() => {
+    if (!SUPABASE_LOGIN) return; // no customer sessions to end
     const supabase = createClient();
 
     async function logout() {

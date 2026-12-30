@@ -18,6 +18,7 @@ import { addPayment, deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPr
 import { saveSeasonPlan } from "@/app/admin/season/actions";
 import { adjustLeftover, deleteRepack, saveRepack, saveStockEntry } from "@/app/admin/stock/actions";
 import { inviteUser } from "@/app/admin/users/actions";
+import { adminEmail } from "@/lib/admin-access";
 import { savePhotoOutcome, saveRating } from "@/lib/ai/feedback";
 import { backupTables, dump, resetSequences, restore } from "@/lib/backup/database";
 import { parseBackup } from "@/lib/backup/format";
@@ -223,6 +224,31 @@ describe("prices, cash and people", () => {
     const plan = { year: 2027, lebaran: "2027-03-10", start: "2026-11-01", targets: [{ flavorId: "wijen", target: 120, before: 4 }] };
     for (const p of [plan, { ...plan, targets: [{ flavorId: "keju", target: 90, before: 0 }] }]) expect(await saveSeasonPlan(p)).toMatchObject(ok);
     expect((await prisma.seasonPlan.findUniqueOrThrow({ where: { year: 2027 } })).targets).toEqual([{ flavorId: "keju", target: 90, before: 0 }]);
+  });
+
+  it("lets admins, invited admins and the first admin in with Google, nobody else", async () => {
+    const google = (id: string, email: string, name = "Budi 2") => ({ id, email, name });
+    expect(await adminEmail(google("1", "uji@example.com"))).toBe("Uji@Example.com");
+    expect(await adminEmail(google("2", "asing@example.com"), "")).toBeNull();
+    // There is an admin already, so the setting no longer opens the door.
+    expect(await adminEmail(google("2", "asing@example.com"), "asing@example.com")).toBeNull();
+
+    await prisma.userInvite.create({ data: { email: "pelanggan@example.com", role: "USER" } });
+    expect(await adminEmail(google("3", "pelanggan@example.com"))).toBeNull();
+    expect(await inviteUser("Baru@example.com", "ADMIN")).toMatchObject(ok);
+    expect(await adminEmail(google("4", "baru@example.com"))).toBe("baru@example.com");
+    expect(await prisma.userProfile.findUnique({ where: { userId: "google:4" } })).toMatchObject({ email: "baru@example.com", nickname: "Budi", phone: "", role: "ADMIN" });
+    expect(await prisma.userInvite.count({ where: { email: "baru@example.com" } })).toBe(0);
+    expect(await adminEmail(google("4", "baru@example.com"))).toBe("baru@example.com");
+
+    // An empty production database: only the address in the setting gets in.
+    const admins = await prisma.userProfile.findMany({ where: { role: "ADMIN" }, select: { id: true } });
+    await prisma.userProfile.updateMany({ data: { role: "USER" } });
+    expect(await adminEmail(google("4", "baru@example.com"), "")).toBeNull();
+    expect(await adminEmail(google("5", "asing@example.com"), "pemilik@example.com")).toBeNull();
+    expect(await adminEmail(google("6", "pemilik@example.com", ""), " Pemilik@Example.com ")).toBe("pemilik@example.com");
+    expect(await prisma.userProfile.count({ where: { role: "ADMIN" } })).toBe(1);
+    await prisma.userProfile.updateMany({ where: { id: { in: admins.map((a) => a.id) } }, data: { role: "ADMIN" } });
   });
 
   it("keeps photos byte for byte and in the chosen order", async () => {
