@@ -12,10 +12,11 @@ export const metadata: Metadata = {
   description: "Masuk ke akun Sempe Dollar Murni Anda.",
 };
 
-// Set by the sign-in callback (app/auth/callback).
+// Set by the sign-in routes (app/auth).
 const ERRORS: Record<string, string> = {
   auth: "Gagal masuk. Silakan coba lagi.",
   "admin-only": ADMIN_ONLY_MESSAGE,
+  "not-set": "Login Google belum diatur di server ini.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
 
 // Shared account state for the header menus: one auth listener and one profile
@@ -23,7 +24,9 @@ type Profile = { nickname: string | null; isAdmin: boolean };
 const CACHE_KEY = "account-profile";
 const LOADING: Account = { status: "loading" };
 
-let account: Account = LOADING;
+// Without Supabase there are no customer accounts, and the admin's own session
+// can't be read by the browser: everyone is a guest on the public pages.
+let account: Account = SUPABASE_LOGIN ? LOADING : { status: "guest" };
 let currentUser: User | null = null;
 let started = false;
 let requestId = 0; // ignores responses from an earlier user/request
@@ -90,6 +93,7 @@ async function loadProfile(user: User) {
 
 function start() {
   started = true;
+  if (!SUPABASE_LOGIN) return;
   // Fires right away with the stored session, then on every auth change.
   createClient().auth.onAuthStateChange((_event, session) => {
     const user = session?.user ?? null;

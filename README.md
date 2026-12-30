@@ -145,7 +145,7 @@ Excel upload ─► SheetJS parse ─► deterministic math (totals, anomalies, 
 | Language | TypeScript |
 | Styling | Tailwind CSS v4 |
 | Database | Supabase PostgreSQL + Prisma 7 (`@prisma/adapter-pg`); also runs on MySQL / MariaDB ([how](./docs/databases.md)) |
-| Auth | Supabase Auth (Google OAuth) + `jose` JWT for admin |
+| Auth | Google sign-in through Supabase Auth, or straight with Google (OpenID Connect, PKCE) where there is no Supabase; `jose` JWT for admin |
 | AI | Claude via `@anthropic-ai/sdk` and Google Gemini via `@google/genai` (agent with tools, streaming chat, narration) |
 | Charts | Recharts (validated colorblind‑safe palette) |
 | Excel | SheetJS (`xlsx`) |
@@ -231,7 +231,7 @@ src/
 │  ├─ admin/               # dashboard, products, orders, reports, analytics, gallery, users, insights
 │  ├─ api/                 # chat (AI stream), assistant, gallery image serving/upload, orders, products
 │  ├─ opengraph-image.tsx  # dynamic OG card · robots.ts · sitemap.ts
-│  └─ auth/callback         # OAuth callback (issues admin JWT when role = ADMIN)
+│  └─ auth/                 # Google sign-in: callback (via Supabase) · google (straight, no Supabase)
 ├─ components/             # UI (Header, Chat widget, admin managers, Recharts wrappers…)
 ├─ lib/                    # sales-parser, sales-analytics, assistant (agent), auth, prisma…
 └─ generated/prisma/       # generated Prisma client

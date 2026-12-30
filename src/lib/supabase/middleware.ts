@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 
 // Refresh the Supabase session on every request so Server Components and
 // Route Handlers can reliably read the currently signed-in user.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  if (!SUPABASE_LOGIN) return response;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
