@@ -18,6 +18,9 @@ export function mysqlOptions(connectionString: string) {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.slice(1)),
+    // ?ssl=true: encrypted, and only to a server with a valid certificate. For
+    // scripts that reach the production database over the internet.
+    ssl: url.searchParams.get("ssl") === "true",
     // Shared hosting allows few connections per user.
     connectionLimit: Number(url.searchParams.get("connection_limit")) || 5,
     sessionVariables: {

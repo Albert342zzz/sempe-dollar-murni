@@ -173,10 +173,10 @@ pnpm dev            # http://localhost:3000
 ```
 
 ### Environment variables
-See [`.env.example`](./.env.example) — `DATABASE_URL` / `DIRECT_URL` (Supabase), `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, and `NEXT_PUBLIC_SITE_URL`.
+See [`.env.example`](./.env.example) — `DATABASE_URL` / `DIRECT_URL` (Supabase), `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY` (or `GOOGLE_CLIENT_ID` / `_SECRET` to sign in without Supabase), `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, and `NEXT_PUBLIC_SITE_URL`.
 
 ### First admin
-While online ordering is off, only admins can sign in. Add the first one by hand via Prisma Studio (`pnpm prisma studio`) or SQL: a `UserInvite` row with your email in lowercase and the role `ADMIN`, then sign in with Google; afterwards roles are managed in **Admin → Pengguna**, where you can also **add a user by email before they have ever signed up** — the invite is consumed on their first Google login and the role applied automatically.
+While online ordering is off, only admins can sign in. Without Supabase, set `FIRST_ADMIN_EMAIL` and sign in with that Google account; it works while there is no admin yet. With Supabase, add the first one by hand via Prisma Studio (`pnpm prisma studio`) or SQL: a `UserInvite` row with your email in lowercase and the role `ADMIN`, then sign in with Google. Afterwards roles are managed in **Admin → Pengguna**, where you can also **add a user by email before they have ever signed up** — the invite is consumed on their first Google login and the role applied automatically.
 
 ---
 
@@ -195,7 +195,9 @@ Every push and PR to `main` and `demo` runs **lint → unit tests → production
 
 ---
 
-## ☁️ Deploy (Vercel)
+## ☁️ Deploy
+
+The demo runs on Vercel, production on ordinary Node.js hosting with MariaDB ([go-live guide](./docs/go-live-2027.md)). On Vercel:
 
 1. Push to GitHub and import the repo in Vercel.
 2. Add all env vars from `.env.example` (set `NEXT_PUBLIC_SITE_URL` to the Vercel URL).
@@ -208,17 +210,14 @@ The same repo runs a second deployment for showcasing the admin panel with **fak
 | | Production | Demo |
 |---|---|---|
 | Deployed from | branch `main` | branch `demo` |
-| Database | real Supabase project | separate Supabase project, seeded by `pnpm db:seed-demo` |
+| Runs on | Hostinger (one Node.js server) | Vercel |
+| Database | MariaDB, starts empty | Supabase PostgreSQL, seeded by `pnpm db:seed-demo` |
+| Sign-in | straight with Google | Google through Supabase Auth |
 | Extras | — | `DEMO_MODE=true`: one‑click **"Masuk sebagai Admin Demo"**, banner, nightly reset (Vercel Cron → `/api/demo/reset`) |
 
 Demo‑only features need **both** `DEMO_MODE=true` and a marker that only the demo seed writes to the database, so they can never run against production data.
 
-**Workflow:** new features land on `demo` first, then get merged into `main` as a numbered version ([how releases work](./docs/releases.md), [changelog](./CHANGELOG.md)). Locally, `.env.dev` points at the demo database (safe to break; `pnpm dev`, Prisma and the scripts read it); production credentials stay in a gitignored `.env.prod`. Schema changes must be applied to both databases:
-
-```bash
-pnpm db:deploy        # demo database (.env.dev)
-pnpm db:deploy:prod   # production database (.env.prod)
-```
+**Workflow:** new features land on `demo` first, then get merged into `main` as a numbered version ([how releases work](./docs/releases.md), [changelog](./CHANGELOG.md)). Locally, `.env.dev` points at the demo database (safe to break; `pnpm dev`, Prisma and the scripts read it); production credentials stay in a gitignored `.env.prod`. Schema changes need a migration for each kind of database ([how](./docs/databases.md)): `pnpm db:deploy` applies them to the demo, and the production build (`pnpm build:hosting`) applies them to production.
 
 ---
 

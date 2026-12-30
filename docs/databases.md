@@ -60,4 +60,5 @@ MySQL 8.4 and MariaDB 11.4.
   foreign key may change). The forms check the same things.
 - A backup can only be restored into the same kind of database.
 - Demo mode (`DEMO_MODE`) works on PostgreSQL only.
-- Google login still goes through Supabase Auth on both.
+- Not tied to the database, but it goes with it: the demo signs in through
+  Supabase Auth, production straight with Google (`src/lib/login-provider.ts`).

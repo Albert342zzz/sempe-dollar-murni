@@ -81,6 +81,7 @@ const sizeNames = [...new Set(rows.flatMap((r) => [...Object.keys(r.sizeQty ?? {
 console.log(`\nSize labels: ${sizeNames.join(", ")}`);
 console.log(`Cost keys used: ${COST_KEYS.filter((k) => rows.some((r) => r.costs?.[k])).join(", ")}`);
 
+if (!rows.length) fail("\nNo months found: is this the right workbook, and does the mapping fit it? Nothing written.");
 if (!write) {
   console.log(`\nDry run: nothing written. Add --write to save ${rows.length} months.`);
   process.exit(0);
