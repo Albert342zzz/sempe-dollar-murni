@@ -1,87 +1,138 @@
 # Go-live checklist: 2027 books
 
-Moving everything that is on `demo` to production (`main`) before the 2027
-books start on 1 January 2027. Do the steps in order; each one has a way to
-check it worked.
+Putting what is on `demo` into production. The demo stays where it is.
 
-## 1. Release branch (code)
+| | Demo | Production |
+| --- | --- | --- |
+| Branch | `demo` | `main` |
+| Runs on | Vercel | Hostinger, Node.js web app |
+| Database | Supabase (PostgreSQL), made-up data | Hostinger (MariaDB), **starts empty** |
+| Sign-in | Google through Supabase | straight with Google |
 
-- [ ] Branch `release/2027` from `demo`
-- [ ] `vercel.json` on the release branch says `"regions": ["sin1"]` (Singapore,
-      next to the production database; the demo's is in Tokyo, `hnd1`) and has
-      no `crons`: the nightly demo reset has no place there (it also refuses
-      to run without the demo marker). This file is the only difference in
-      code: future dates follow `DEMO_MODE`
-- [ ] Version: on `demo`, `1.0.0-rc.1` becomes `1.0.0` in `package.json`, and
-      `CHANGELOG.md` gets the go-live date; then merge `demo` into the release
-      branch ([releases.md](./releases.md)). Until then the check "Version is
-      ready" on the pull request fails on purpose
-- [ ] Checks pass: `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, `pnpm build`
-- [ ] Code review of `main...release/2027`
-- [ ] Pull request `release/2027` → `main` (don't merge yet)
+Nothing is copied from the demo's database. Production is filled with the real
+data from scratch, including the workbooks of earlier years. The books start on
+1 January 2027; go-live can be later (step 7).
 
-## 2. Back up the production database
+Do the steps in order; each one has a way to check it worked. What it says about
+Hostinger comes from their help pages of December 2026; the names of buttons
+may differ a little.
 
-Several pending migrations change the sales tables, which already hold the
-2026 data in production. Back up first, so a failed migration can be undone.
+## 1. The hosting
 
-- [ ] Supabase dashboard (production project) → Database → Backups: confirm a
-      recent backup exists, or take a manual one
-- [ ] After go-live: **Akun → Unduh cadangan** (or Keuangan → Google Sheets)
-      saves every table as one file; do it monthly. Prove it can be restored
-      with `pnpm backup:restore --file … --check` (see `scripts/restore-backup.mts`)
-- [ ] Note the time of the backup here: ____________
+What the app needs, and what the plans offer:
 
-## 3. Migrate the production database
+| | Needed | Web Single | Web Premium |
+| --- | --- | --- | --- |
+| Next.js app from GitHub | 1 | 1 website | 3 websites |
+| Memory | about 200–350 MB | 1 GB | 2 GB |
+| Database | small, the gallery photos are most of it | 3 GB, 2 databases | 3 GB, 10 databases |
+| Database connections | 5 | 25 | 50 |
+| SSH | not needed | no | yes |
 
-```bash
-node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # lists what's pending
-pnpm db:deploy:prod                                                      # applies it
-node scripts/with-env.mjs .env.prod "pnpm exec prisma migrate status"   # must say "up to date"
-```
+- [ ] Server location **Indonesia** (Asia). App and database are then on the same
+      server, close to the users
+- [ ] Look up in hPanel whether backups are weekly or daily; they include the
+      database, and it can be restored on its own
+- [ ] The domain: register it or connect it. Until then Hostinger gives a
+      temporary address, which is fine for trying out
 
-Pending since the last release (20):
-`sales_receipts`, `sales_spreadsheet`, `receipt_note_debt`, `sales_ledger`,
-`production_batches`, `cash_book`, `finance_2027`, `size_net_weight`,
-`price_tiers`, `book_spreadsheets`, `archive_months`, `reminder_skips`,
-`archive_months_rls`, `reminder_skips_rls`, `season_plan`, `archive_costs`,
-`ai_call`, `production_output`, `packaging_stock`, `price_log`.
+Good to know: Hostinger stops the app when nobody has used it for a while and
+starts it at the next visit. That first page takes a few seconds longer
+(3 seconds from stopped to home page on a laptop, 0.3 after that). If it bothers
+people, a cron job (hPanel → Cron Jobs → Custom) that opens the login page every
+few minutes may keep it awake; Hostinger doesn't promise that.
 
-Rehearsed on 26 December 2026 on a throwaway local Postgres: the schema of
-`main` with 4,800 made-up sales rows, then the first 16 migrations. They took a few
-seconds, changed no existing row, and the result matches `schema.prisma`. The
-opening import, the archive import and the cost history import ran on it too.
-The last two came later and have run on the demo database. They only add:
-`ai_call` one empty table, `production_output` two empty tables, two empty
-columns on `ProductMovement` and two values to its type.
+## 2. Google sign-in
 
-- [ ] If a migration fails: stop, don't merge the code; restore the backup or fix
-      and re-run
+Google Cloud Console, the same project as the Google Sheets service account:
 
-## 4. Production environment variables (Vercel → production project)
+- [ ] OAuth consent screen: External, app name, support email; then **publish**
+      it. The app only asks for name and email address
+- [ ] Credentials → Create credentials → OAuth client ID → Web application, with
+      the redirect address `https://<domain>/auth/google/callback`. For the
+      temporary address add a second one
+- [ ] Keep the client ID and secret for step 4; never in the repo or a chat
+
+## 3. The database
+
+- [ ] hPanel → Databases: create a database and a user with a long random
+      password. The address for the app is
+      `mysql://USER:PASSWORD@127.0.0.1:3306/DATABASE` (`127.0.0.1`, not
+      `localhost`). Characters like `@ : / #` in the password must be written
+      as `%40 %3A %2F %23`
+- [ ] phpMyAdmin shows the MariaDB version: 11 is tested; with 10.x run
+      `pnpm test:db` against that version first ([databases.md](./databases.md))
+
+The tables are made by the first build (step 4).
+
+## 4. The app
+
+hPanel → Websites → Add website → Web app → import from GitHub.
+
+| Setting | Value |
+| --- | --- |
+| Branch | `main` |
+| Node.js | 22 or newer |
+| Package manager | pnpm (found by its lockfile) |
+| Build command | `build:hosting` (makes or updates the tables, then builds) |
+
+Environment variables. Hostinger may fill in names from `.env.example`: remove
+the ones not in this table, the Supabase ones above all, because
+`NEXT_PUBLIC_SUPABASE_URL` switches the sign-in back to Supabase.
 
 | Variable | Needed | Notes |
 | --- | --- | --- |
-| `DATABASE_URL`, `DIRECT_URL` | ✅ | production Supabase |
-| `AUTH_SECRET` | ✅ | keep the existing value (changing it logs everyone out) |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Google login |
-| `NEXT_PUBLIC_SITE_URL` | ✅ | the real address. `sempedollarmurni.com` (the fallback in code, and the contact email's domain) wasn't registered on 26 December 2026: register it, or use the `vercel.app` address here and another email in `src/lib/contact.ts` |
+| `DATABASE_URL` | ✅ | step 3 |
+| `AUTH_SECRET` | ✅ | a new long random string, not the demo's |
+| `NEXT_PUBLIC_SITE_URL` | ✅ | `https://<domain>`, exactly what people open; the sign-in uses it. Changing it needs a new build |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ✅ | step 2 |
+| `FIRST_ADMIN_EMAIL` | ✅ | the first admin; does nothing once there is an admin |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | ✅ | Google Sheets books |
-| `GEMINI_API_KEY` | optional | only if `AI_PROVIDER` is not set |
-| `ANTHROPIC_API_KEY` | for AI | production key (Sensitive), with a spend limit in the Claude Console |
-| `AI_PROVIDER=anthropic` | for AI | chat, recommender, narratives on Claude Haiku |
-| `ASSISTANT_PROVIDER=anthropic` | for AI | admin assistant; leave unset to hide it |
-| `DEMO_MODE`, `CRON_SECRET` | ❌ | demo only, never in production (`DEMO_MODE` would also allow future dates) |
+| `ANTHROPIC_API_KEY` | for AI | a production key, with a spend limit in the Claude Console |
+| `AI_PROVIDER=anthropic` | for AI | chat, recommender, narratives |
+| `ASSISTANT_PROVIDER=anthropic` | for AI | admin assistant; leave out to hide it |
+| `DEMO_MODE`, `CRON_SECRET`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_*` | ❌ | demo only |
 
-- [ ] Variables set, then merge the pull request → Vercel deploys `main`
-- [ ] GitHub shows the release `v1.0.0`, and the Akun page says "Versi 1.0.0"
-- [ ] The site opens, admin login works, no errors in Vercel → Logs
-- [ ] `curl -sI https://<domain>/admin | grep -i x-vercel-id` names `sin1`
-      (Singapore, next to the production database)
+Before the merge:
 
-## 5. Opening data for 1 January 2027
+- [ ] On `demo`: `1.0.0-rc.1` becomes `1.0.0` in `package.json`, and
+      `CHANGELOG.md` gets the date; then merge `demo` into `release/2027`
+      ([releases.md](./releases.md)). Until then "Version is ready" fails on purpose
+- [ ] The old Vercel project of production no longer deploys `main`: disconnect
+      it from GitHub, but don't delete it
+- [ ] Merge the pull request `release/2027` → `main`, and create the web app
 
-Entered in the admin (production) by the business, dated **1 January 2027**.
+Check:
+
+- [ ] The build log shows the migration and ends well. If it says
+      `prisma: not found`, the development packages weren't installed: remove a
+      `NODE_ENV` variable if there is one
+- [ ] The site opens with https; GitHub shows the release `v1.0.0`
+- [ ] Sign in with the address of `FIRST_ADMIN_EMAIL`; Akun says "Versi 1.0.0"
+- [ ] Another Google account is refused
+- [ ] Admin → Pengguna: invite the other admins
+
+## 5. Scripts from the laptop
+
+The catalogue and the old workbooks are imported from the laptop, over an
+encrypted connection to the database.
+
+- [ ] hPanel → Databases → External connections: allow **only the laptop's own
+      IP address**, never "Any IP address"
+- [ ] `.env.prod` on the laptop: replace what is in it by one line,
+      `DATABASE_URL="mysql://USER:PASSWORD@<hostname shown there>:3306/DATABASE?ssl=true"`
+- [ ] `node scripts/with-env.mjs .env.prod "pnpm db:generate"`: the scripts now
+      talk to MariaDB. A refused certificate means the connection isn't safe:
+      stop there, don't leave `ssl=true` out
+- [ ] `node scripts/with-env.mjs .env.prod "pnpm db:seed"`: flavors, sizes,
+      starting prices and the gallery photos
+- [ ] After step 6: remove the IP address again, and run `pnpm db:generate` to
+      go back to the demo's database
+
+## 6. Opening data for 1 January 2027
+
+Entered in the admin (production) by the business, dated **1 January 2027**,
+also when go-live is later.
 **Keuangan → Persiapan Buku** (`/admin/setup`) shows the list below with what
 is already filled in and links to each page; the reminder bell also shows it
 in December and January until the required steps are done.
@@ -96,6 +147,7 @@ in December and January until the required steps are done.
 - [ ] **Absensi:** employees, with days worked before 2027 (for THR)
 - [ ] **Google Sheets:** 2027 files created, shared with the service account,
       linked on Keuangan → Google Sheets
+- [ ] **2026:** each month's sales workbook uploaded on Laporan
 - [ ] **Archive:** import of the old workbooks' monthly history
       (`pnpm archive:import … --write` with `.env.prod`, see `scripts/import-archive.mts`)
 - [ ] **Cost history:** HPP and material prices of the old years, for the yearly
@@ -115,7 +167,16 @@ node scripts/with-env.mjs .env.prod "pnpm opening:import --file private/opening-
 Without the stock counts and opening balances, January's profit and the cash
 balances are wrong, so these come before the first real entry.
 
-## 6. Smoke test (production, first day)
+## 7. Catch up
+
+Between 1 January and go-live the business writes on paper or in Google Sheets.
+
+- [ ] Enter those days with their real dates: receipts, debt payments, cash
+      book, materials bought, production, attendance
+- [ ] Count the finished goods and materials once more and compare with the web
+- [ ] Compare Kas with the money that is really there
+
+## 8. Smoke test (production, first day)
 
 - [ ] Record one receipt on a phone; send its invoice to WhatsApp
 - [ ] Record a debt payment; check Piutang
@@ -125,7 +186,16 @@ balances are wrong, so these come before the first real entry.
 - [ ] Google Sheets updates after an entry
 - [ ] (If AI is on) ask the assistant one question; check the Claude Console usage
 
+## 9. Backups
+
+- [ ] Akun → Unduh cadangan: all tables in one file. Do it before every release
+      and every month, and keep the files off the hosting
+- [ ] Prove once that one can be put back:
+      `pnpm backup:restore --file … --check` (`scripts/restore-backup.mts`)
+
 ## Rollback
 
-- **Code:** Vercel → Deployments → previous deployment → Promote (instant).
-- **Database:** restore the backup from step 2 (loses entries made after it).
+- **Code:** hPanel → the website → Deployments → an earlier one → roll back (it
+  keeps the last two).
+- **Database:** hPanel → Backups → restore the database, or put back the file of
+  step 9. Both lose what was entered after it.

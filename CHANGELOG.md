@@ -35,6 +35,7 @@ The first version the business runs on: the web becomes the master book for
 - Full backup download, with a tested restore
 - Version number in the Akun page and the desktop sidebar
 - Admins can sign in straight with Google, without Supabase
+- Production can run on ordinary Node.js hosting; its build updates the database first
 - Runs on MySQL and MariaDB as well as PostgreSQL, tested to give the same results
 - Fixed: two phones adding the same new shop at the same moment no longer gives an error
 
