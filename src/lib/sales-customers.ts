@@ -14,13 +14,17 @@ type Db = Pick<typeof prisma, "salesCustomer">;
 export async function customerIdFor(name: string, db: Db = prisma): Promise<number | null> {
   const clean = cleanCustomerName(name);
   if (!clean) return null;
-  const c = await db.salesCustomer.upsert({
-    where: { key: customerKey(clean) },
-    create: { name: clean, key: customerKey(clean) },
-    update: {},
-    select: { id: true },
-  });
-  return c.id;
+  const where = { key: customerKey(clean) };
+  try {
+    const c = await db.salesCustomer.upsert({ where, create: { name: clean, ...where }, update: {}, select: { id: true } });
+    return c.id;
+  } catch (e) {
+    // Two phones adding the same new shop at the same moment can both miss it
+    // and both insert it: the second one finds it here.
+    const c = await db.salesCustomer.findUnique({ where, select: { id: true } }).catch(() => null);
+    if (!c) throw e;
+    return c.id;
+  }
 }
 
 // Ids for many names at once (Excel upload, Sheets import).

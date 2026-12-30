@@ -203,8 +203,11 @@ export async function mergeCustomer(sourceId: number, targetId: number): Promise
     // Special prices move along, unless the target already has its own.
     prisma.$executeRaw`
       INSERT INTO "CustomerPrice" ("customerId", "flavorId", "sizeId", "price")
-      SELECT ${target.id}, "flavorId", "sizeId", "price" FROM "CustomerPrice" WHERE "customerId" = ${source.id}
-      ON CONFLICT ("customerId", "flavorId", "sizeId") DO NOTHING`,
+      SELECT t."id", s."flavorId", s."sizeId", s."price"
+      FROM "CustomerPrice" s JOIN "SalesCustomer" t ON t."id" = ${target.id}
+      WHERE s."customerId" = ${source.id} AND NOT EXISTS (
+        SELECT 1 FROM "CustomerPrice" o
+        WHERE o."customerId" = t."id" AND o."flavorId" = s."flavorId" AND o."sizeId" = s."sizeId")`,
     prisma.salesCustomer.delete({ where: { id: source.id } }),
   ]);
   return done(...years);

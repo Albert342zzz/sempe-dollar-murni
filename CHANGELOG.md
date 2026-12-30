@@ -34,6 +34,8 @@ The first version the business runs on: the web becomes the master book for
 - Phone layout like a banking app, installable, with reminders
 - Full backup download, with a tested restore
 - Version number in the Akun page and the desktop sidebar
+- Runs on MySQL and MariaDB as well as PostgreSQL, tested to give the same results
+- Fixed: two phones adding the same new shop at the same moment no longer gives an error
 
 ### Website
 - Orders go through WhatsApp only; the cart and customer accounts are switched off

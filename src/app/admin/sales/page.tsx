@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { undatedLast } from "@/lib/database-provider";
 import { SIZE_CODES } from "@/lib/sales-codes";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth, isDateInMonth, isFutureMonth, isValidYearMonth } from "@/lib/sales-month";
 import { monthReports } from "@/lib/sales-entries";
@@ -64,7 +65,7 @@ export default async function SalesEntryPage({
             records: { orderBy: { id: "asc" } },
             payments: { orderBy: [{ date: "asc" }, { id: "asc" }] },
           },
-          orderBy: [{ date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+          orderBy: [{ date: "asc" }, { id: "asc" }],
         }),
         prisma.salesRecord.findMany({
           where: { reportId: { in: reportIds }, receiptId: null },
@@ -85,7 +86,7 @@ export default async function SalesEntryPage({
   });
 
   // Numbered 1..n by date, like the "No." column in the owner's sheet.
-  const receipts: Receipt[] = receiptRows.map((r, i) => ({
+  const receipts: Receipt[] = undatedLast(receiptRows).map((r, i) => ({
     id: r.id,
     no: i + 1,
     code: r.code,

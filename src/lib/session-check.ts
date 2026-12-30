@@ -3,6 +3,7 @@
 // an admin. A session that passes that look is renewed for another 30 days.
 
 import { RECHECK_SECONDS, createSession, sessionAge, verifySession } from "@/lib/auth";
+import { anyCase } from "@/lib/database-provider";
 
 export type SessionCheck = { ok: false } | { ok: true; renewed?: string };
 
@@ -10,7 +11,7 @@ export async function stillAdmin(email: string): Promise<boolean> {
   // Loaded only when needed: most requests never touch the database here.
   const { prisma } = await import("@/lib/prisma");
   const admin = await prisma.userProfile.findFirst({
-    where: { email: { equals: email, mode: "insensitive" }, role: "ADMIN" },
+    where: { email: anyCase(email), role: "ADMIN" },
     select: { id: true },
   });
   return admin !== null;

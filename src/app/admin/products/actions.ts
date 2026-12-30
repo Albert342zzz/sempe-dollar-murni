@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { logPrices } from "@/lib/price-log";
 import { cleanTierName, GENERAL_TIER_LABEL } from "@/lib/price-tiers";
@@ -151,7 +152,7 @@ async function tierNameError(name: string, exceptId?: number): Promise<string | 
     return `"${name}" sudah dipakai untuk harga umum.`;
   }
   const clash = await prisma.priceTier.findFirst({
-    where: { name: { equals: name, mode: "insensitive" }, NOT: exceptId ? { id: exceptId } : undefined },
+    where: { name: anyCase(name), NOT: exceptId ? { id: exceptId } : undefined },
     select: { id: true },
   });
   return clash ? `Golongan "${name}" sudah ada.` : null;
