@@ -37,10 +37,11 @@ Which part goes up ([semantic versioning](https://semver.org)):
 2. Merge `demo` into the release branch and open the pull request to `main`.
    "Version is ready" fails while the version is still a candidate, has no
    dated notes, or was released before.
-3. Back up the production database (Akun → Unduh cadangan) and apply pending
-   migrations (`pnpm db:deploy:prod`).
-4. Merge. Vercel deploys `main`, and the Release workflow makes the tag
-   (`v1.1.0`) and the GitHub Release from the changelog.
+3. Back up the production database (Akun → Unduh cadangan).
+4. Merge. Hostinger builds `main`; `pnpm build:hosting` applies the pending
+   migrations first, and when one fails the old version stays online. The
+   Release workflow makes the tag (`v1.1.0`) and the GitHub Release from the
+   changelog.
 5. Check that the admin shows the new number.
 
 An urgent fix while the demo already has newer work: branch from `main`, raise
@@ -48,6 +49,7 @@ the last number (1.0.1), pull request to `main`, then merge `main` into `demo`.
 
 ## Going back
 
-Vercel → Deployments → the previous one → Promote. That brings back the code,
+Hostinger → the website → Deployments → an earlier one → roll back (it keeps the
+last two). On the demo: Vercel → Deployments → Promote. That brings back the code,
 not the data: the database keeps its newer tables and entries. Restore a backup
 only if the data itself is wrong; it loses everything entered after it.

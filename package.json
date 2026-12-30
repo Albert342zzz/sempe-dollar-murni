@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/next.mjs dev",
     "build": "prisma generate && node scripts/next.mjs build",
+    "build:hosting": "prisma generate && prisma migrate deploy && node scripts/next.mjs build",
     "start": "node scripts/next.mjs start",
     "lint": "eslint",
     "test": "vitest run",

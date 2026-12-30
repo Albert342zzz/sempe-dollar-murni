@@ -15,8 +15,9 @@ describe("which database", () => {
 
   it("reads the MySQL address, also with special characters in the password", () => {
     expect(mysqlOptions("mysql://u1_app:p%40ss%2Fw@db.example.com/u1_sempe?connection_limit=3")).toMatchObject({
-      host: "db.example.com", port: 3306, user: "u1_app", password: "p@ss/w", database: "u1_sempe", connectionLimit: 3,
+      host: "db.example.com", port: 3306, user: "u1_app", password: "p@ss/w", database: "u1_sempe", connectionLimit: 3, ssl: false,
     });
+    expect(mysqlOptions("mysql://u:p@db.example.com/db?ssl=true").ssl).toBe(true);
   });
 
   it("ignores case in the way of each database", () => {
