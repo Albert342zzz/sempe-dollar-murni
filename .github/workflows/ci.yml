@@ -70,7 +70,7 @@ jobs:
         image: postgres:17
         env: { POSTGRES_PASSWORD: test }
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
       mysql:
         image: mysql:8.4
         env: { MYSQL_ROOT_PASSWORD: test }
@@ -108,4 +108,4 @@ jobs:
 
       # The client is now the MySQL one: the code must compile with it too.
       - name: Types with the MySQL client
-        run: pnpm exec tsc --noEmit
+        run: pnpm exec next typegen && pnpm exec tsc --noEmit
