@@ -3,6 +3,10 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.2 — 2026-12-31
+
+- The app can be installed with pnpm 11, the version of the hosting
+
 ## 1.0.1 — 2026-12-31
 
 - The normal build command also updates the database on the hosting, which
