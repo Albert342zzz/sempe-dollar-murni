@@ -19,7 +19,7 @@ const USD_IDR = 16_500; // rough, only to give the dollars a feel
 
 const FEATURE_NAME: Record<Feature, string> = {
   assistant: "Asisten Admin",
-  "nota-photo": "Foto nota",
+  "nota-photo": "Scan Nota",
   chat: "Mbak Sempe (chat pelanggan)",
   recommend: "Rekomendasi rasa",
   insight: "Ringkasan laporan",

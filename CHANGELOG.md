@@ -3,6 +3,11 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.1.0 — in progress
+
+- A new nota on the phone starts tidier: date and shop on one card, the date
+  picked with wheels, and "Scan Nota" at the bottom, in reach of the thumb
+
 ## 1.0.7 — 2027-01-01
 
 - Security updates of the packages the app is built with, among them the
