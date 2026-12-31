@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { FiPackage, FiSave, FiSliders } from "react-icons/fi";
 import { adjustLeftover } from "@/app/admin/stock/actions";
 import { KgInput } from "@/components/Admin/PackInputs";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
@@ -29,6 +30,7 @@ export default function LeftoverCard({
   const [actual, setActual] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const request = useRequestKey();
   const kg = actual.trim() ? parseKg(actual) : null;
 
   function submit(e: React.FormEvent) {
@@ -37,8 +39,9 @@ export default function LeftoverCard({
     setError(null);
     start(async () => {
       try {
-        const res = await adjustLeftover(flavorId, kg);
+        const res = await adjustLeftover(flavorId, kg, request.key());
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
+        request.next();
         setOpen(false);
         setActual("");
         onDone();

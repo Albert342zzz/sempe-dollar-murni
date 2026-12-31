@@ -8,6 +8,7 @@ import { formatRupiah } from "@/lib/flavors";
 import { SOURCE_LABEL, type Flow, type FlowSource, type KasOpening, type KasPeriod } from "@/lib/kas";
 import { adjustKas, deleteTransaction, saveOpening, saveTransaction, type KasResult, type TransactionInput } from "@/app/admin/accounts/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -272,11 +273,12 @@ function AdjustForm({ defaultDate, maxDate, year, onCancel, onDone }: FormProps)
   const [date, setDate] = useState(maxDate ?? defaultDate);
   const [actual, setActual] = useState("");
   const { pending, error, run } = useAction();
+  const request = useRequestKey();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => adjustKas(date, Number(actual)), onDone);
+        run(() => adjustKas(date, Number(actual), request.key()), onDone);
       }}
       className="space-y-3"
     >
@@ -300,11 +302,12 @@ function TransactionForm({ defaultDate, maxDate, year, onCancel, onDone }: FormP
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
   const { pending, error, run } = useAction();
+  const request = useRequestKey();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveTransaction({ date, type, amount: Number(amount), label, note }), onDone);
+        run(() => saveTransaction({ date, type, amount: Number(amount), label, note, requestKey: request.key() }), onDone);
       }}
       className="space-y-3"
     >

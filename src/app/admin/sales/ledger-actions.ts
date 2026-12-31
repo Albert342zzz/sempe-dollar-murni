@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { logPrices } from "@/lib/price-log";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { Refused, saveOnce } from "@/lib/save-once";
 import { asDate } from "@/lib/sales-entries";
 import { cleanCustomerName, customerIdFor, customerKey } from "@/lib/sales-customers";
 import { checkPayment, paidSum, PAYMENT_METHODS } from "@/lib/sales-ledger";
@@ -35,6 +36,7 @@ export type PaymentInput = {
   amount: number;
   method: string;
   note?: string;
+  requestKey?: string; // the same for every try (lib/save-once.ts)
 };
 
 export async function addPayment(input: PaymentInput): Promise<LedgerState> {
@@ -44,39 +46,49 @@ export async function addPayment(input: PaymentInput): Promise<LedgerState> {
   const method = PAYMENT_METHODS.includes(input.method as (typeof PAYMENT_METHODS)[number]) ? input.method : "Lainnya";
   const note = String(input.note ?? "").trim().slice(0, 200);
 
-  let target: { receiptId?: number; openingDebtId?: number };
-  let debt: number, paid: number, earliest: string | null, ownYear: number;
-  if (input.receiptId) {
-    const r = await prisma.salesReceipt.findUnique({
-      where: { id: Number(input.receiptId) },
-      include: { payments: { select: { amount: true } }, report: { select: { periodYear: true } } },
-    });
-    if (!r) return { ok: false, error: "Nota sudah tidak ada. Muat ulang halaman." };
-    target = { receiptId: r.id };
-    debt = r.debt;
-    paid = paidSum(r.payments);
-    earliest = iso(r.date);
-    ownYear = r.report.periodYear;
-  } else if (input.openingDebtId) {
-    const o = await prisma.salesOpeningDebt.findUnique({
-      where: { id: Number(input.openingDebtId) },
-      include: { payments: { select: { amount: true } } },
-    });
-    if (!o) return { ok: false, error: "Saldo awal sudah tidak ada. Muat ulang halaman." };
-    target = { openingDebtId: o.id };
-    debt = o.amount;
-    paid = paidSum(o.payments);
-    earliest = iso(o.date);
-    ownYear = o.year;
-  } else {
-    return { ok: false, error: "Pilih nota yang dibayar." };
-  }
+  if (!input.receiptId && !input.openingDebtId) return { ok: false, error: "Pilih nota yang dibayar." };
 
-  const error = checkPayment({ amount, date }, Math.max(0, debt - paid), earliest, maxEntryDate());
-  if (error) return { ok: false, error };
+  let ownYear = 0;
+  const saved = await saveOnce(
+    { key: input.requestKey, action: "addPayment", content: [input.receiptId, input.openingDebtId, date, amount, method, note] },
+    async (tx) => {
+      // The debt stays locked until the payment is saved, so two phones paying
+      // it at the same moment can't both see the full amount still open.
+      let target: { receiptId?: number; openingDebtId?: number };
+      let debt: number, paid: number, earliest: string | null;
+      if (input.receiptId) {
+        const id = Number(input.receiptId);
+        await tx.$queryRaw`SELECT id FROM "SalesReceipt" WHERE id = ${id} FOR UPDATE`;
+        const r = await tx.salesReceipt.findUnique({
+          where: { id },
+          include: { payments: { select: { amount: true } }, report: { select: { periodYear: true } } },
+        });
+        if (!r) throw new Refused("Nota sudah tidak ada. Muat ulang halaman.");
+        target = { receiptId: r.id };
+        debt = r.debt;
+        paid = paidSum(r.payments);
+        earliest = iso(r.date);
+        ownYear = r.report.periodYear;
+      } else {
+        const id = Number(input.openingDebtId);
+        await tx.$queryRaw`SELECT id FROM "SalesOpeningDebt" WHERE id = ${id} FOR UPDATE`;
+        const o = await tx.salesOpeningDebt.findUnique({ where: { id }, include: { payments: { select: { amount: true } } } });
+        if (!o) throw new Refused("Saldo awal sudah tidak ada. Muat ulang halaman.");
+        target = { openingDebtId: o.id };
+        debt = o.amount;
+        paid = paidSum(o.payments);
+        earliest = iso(o.date);
+        ownYear = o.year;
+      }
 
-  await prisma.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note } });
-  return done(ownYear, Number(date.slice(0, 4)));
+      const error = checkPayment({ amount, date }, Math.max(0, debt - paid), earliest, maxEntryDate());
+      if (error) throw new Refused(error);
+      await tx.salesPayment.create({ data: { ...target, date: asDate(date), amount, method, note } });
+    },
+  );
+  if (!saved.ok) return saved;
+  const paidIn = Number(date.slice(0, 4));
+  return done(ownYear || paidIn, paidIn);
 }
 
 export async function deletePayment(id: number): Promise<LedgerState> {
@@ -99,6 +111,7 @@ export type OpeningDebtInput = {
   date?: string; // original receipt date, optional
   amount: number;
   note?: string;
+  requestKey?: string; // new ones: the same for every try (lib/save-once.ts)
 };
 
 export async function saveOpeningDebt(input: OpeningDebtInput): Promise<LedgerState> {
@@ -117,17 +130,23 @@ export async function saveOpeningDebt(input: OpeningDebtInput): Promise<LedgerSt
   const data = { year, customerId, amount, date: date ? asDate(date) : null, note };
 
   if (input.id) {
-    const existing = await prisma.salesOpeningDebt.findUnique({
-      where: { id: Number(input.id) },
-      include: { payments: { select: { amount: true } } },
+    const id = Number(input.id);
+    // Locked like in addPayment: no payment can come in between check and save.
+    const saved = await prisma.$transaction(async (tx): Promise<{ error: string } | { oldYear: number }> => {
+      await tx.$queryRaw`SELECT id FROM "SalesOpeningDebt" WHERE id = ${id} FOR UPDATE`;
+      const existing = await tx.salesOpeningDebt.findUnique({ where: { id }, include: { payments: { select: { amount: true } } } });
+      if (!existing) return { error: "Saldo awal sudah tidak ada." };
+      const paid = paidSum(existing.payments);
+      if (amount < paid) return { error: `Sudah dibayar ${paid.toLocaleString("id-ID")}; nominal tidak boleh kurang dari itu.` };
+      await tx.salesOpeningDebt.update({ where: { id }, data });
+      return { oldYear: existing.year };
     });
-    if (!existing) return { ok: false, error: "Saldo awal sudah tidak ada." };
-    const paid = paidSum(existing.payments);
-    if (amount < paid) return { ok: false, error: `Sudah dibayar ${paid.toLocaleString("id-ID")}; nominal tidak boleh kurang dari itu.` };
-    await prisma.salesOpeningDebt.update({ where: { id: existing.id }, data });
-    return done(year, existing.year);
+    return "error" in saved ? { ok: false, error: saved.error } : done(year, saved.oldYear);
   }
-  await prisma.salesOpeningDebt.create({ data });
+  const saved = await saveOnce({ key: input.requestKey, action: "saveOpeningDebt", content: data }, async (tx) => {
+    await tx.salesOpeningDebt.create({ data });
+  });
+  if (!saved.ok) return saved;
   return done(year);
 }
 

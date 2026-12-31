@@ -1,5 +1,6 @@
 // The save actions of the admin, on the data the reading tests left behind:
 // what is saved, what is refused, and two phones saving at the same moment.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -48,6 +49,82 @@ const nota = (over: Partial<ReceiptInput> = {}): ReceiptInput => ({
   ...over,
 });
 const receipt = (id?: number) => prisma.salesReceipt.findUniqueOrThrow({ where: { id }, include: { records: true, payments: true, customerRef: true } });
+
+describe("saving the same form twice", () => {
+  const key = () => randomUUID();
+  const count = async () => ({
+    receipts: await prisma.salesReceipt.count(), payments: await prisma.salesPayment.count(), debts: await prisma.salesOpeningDebt.count(),
+    expenses: await prisma.expense.count(), kas: await prisma.cashTransaction.count(), materials: await prisma.materialMovement.count(),
+    products: await prisma.productMovement.count(), leftovers: await prisma.leftoverMovement.count(),
+    runs: await prisma.production.count(), repacks: await prisma.repack.count(),
+  });
+
+  it("records it once, also when both tries arrive together", async () => {
+    const category = await prisma.expenseCategory.findFirstOrThrow({ where: { archived: false } });
+    const material = await prisma.material.findFirstOrThrow({ where: { archived: false } });
+    await saveOpening(1_000_000, "2026-01-01");
+    const owed = await saveReceipt(nota({ customer: "Toko Dua Kali", debt: 60_000 }));
+    const item = { flavorId: "wijen", sizeId: size["250gr"], qty: 3 };
+    const forms: [string, (requestKey: string) => Promise<{ ok: boolean; id?: number }>][] = [
+      ["receipts", (requestKey) => saveReceipt(nota({ customer: "Toko Tekan Dua Kali", requestKey }))],
+      ["payments", (requestKey) => addPayment({ receiptId: owed.id, date: TODAY, amount: 10_000, method: "Tunai", requestKey })],
+      ["debts", (requestKey) => saveOpeningDebt({ year: 2026, customer: "Toko Dua Kali", amount: 5_000, requestKey })],
+      ["expenses", (requestKey) => saveExpense({ date: TODAY, categoryId: category.id, name: "bensin", qty: null, unitPrice: null, amount: 20_000, note: "", requestKey })],
+      ["kas", (requestKey) => saveTransaction({ date: TODAY, type: "MASUK", amount: 7_000, label: "Modal", note: "", requestKey })],
+      ["kas", (requestKey) => adjustKas(TODAY, 123_456, requestKey)],
+      ["materials", (requestKey) => addMovement(material.id, { type: "BELI", date: TODAY, qty: 2, totalPrice: 10_000, brand: "", supplier: "", note: "", requestKey })],
+      ["products", (requestKey) => saveStockEntry({ date: TODAY, type: "MASUK", note: "", items: [item], requestKey })],
+      ["leftovers", (requestKey) => adjustLeftover("wijen", 77.5, requestKey)],
+      ["runs", (requestKey) => saveProduction({ date: TODAY, flavorId: "wijen", batches: 0.01, packed: [], leftoverKg: 0.1, leftoverUsedKg: 0, outputKg: null, requestKey })],
+      ["repacks", (requestKey) => saveRepack({ date: TODAY, flavorId: "wijen", from: [{ sizeId: item.sizeId, qty: 1 }], to: [], leftoverUsedKg: 0, leftoverKg: 0.2, note: "", requestKey })],
+    ];
+    for (const [table, save] of forms) {
+      const k = key();
+      const before = await count();
+      const [a, b] = await Promise.all([save(k), save(k)]);
+      const later = await save(k);
+      expect([a, b, later], `${table}: ${JSON.stringify([a, b, later])}`).toMatchObject([ok, ok, ok]);
+      expect([b.id, later.id]).toEqual([a.id, a.id]);
+      expect((await count())[table as keyof typeof before], table).toBe(before[table as keyof typeof before] + 1);
+    }
+  });
+
+  it("refuses a used key with something else in it, and frees the key of a refused save", async () => {
+    const owed = await saveReceipt(nota({ customer: "Toko Kunci", debt: 60_000 }));
+    const pay = (amount: number, requestKey: string) => addPayment({ receiptId: owed.id, date: TODAY, amount, method: "Tunai", requestKey });
+    const k = key();
+    expect((await pay(99_000, k)).ok).toBe(false); // more than is owed: nothing saved
+    expect(await pay(10_000, k)).toMatchObject(ok);
+    expect(await pay(20_000, k)).toMatchObject({ ok: false, error: expect.stringContaining("sebelumnya sudah tersimpan") });
+    expect((await pay(5_000, "bukan-kunci")).ok).toBe(false);
+    expect((await receipt(owed.id)).payments).toMatchObject([{ amount: 10_000 }]);
+
+    // The question about a twin saves nothing, so "yes" may use the same key.
+    const twin = key();
+    expect(await saveReceipt(nota({ customer: "Toko Kunci", requestKey: twin }))).toMatchObject({ ok: false, duplicate: true });
+    expect(await saveReceipt(nota({ customer: "Toko Kunci", requestKey: twin, allowDuplicate: true }))).toMatchObject(ok);
+  });
+
+  it("never takes more than is owed from two phones at the same moment", async () => {
+    await saveOpeningDebt({ year: 2026, customer: "Toko Saldo Awal", amount: 50_000 });
+    const opening = await prisma.salesOpeningDebt.findFirstOrThrow({ orderBy: { id: "desc" } });
+    for (let i = 0; i < 10; i++) {
+      const owed = await saveReceipt(nota({ customer: `Toko Rebutan ${i}`, debt: 60_000 }));
+      const both = await Promise.all([key(), key()].map((requestKey) => addPayment({ receiptId: owed.id, date: TODAY, amount: 60_000, method: "Tunai", requestKey })));
+      expect(both.filter((r) => r.ok)).toHaveLength(1);
+      // Nor may an edit lower the debt under a payment that comes in meanwhile.
+      const edited = await saveReceipt(nota({ customer: `Toko Rebutan Ubah ${i}`, debt: 60_000 }));
+      await Promise.all([
+        addPayment({ receiptId: edited.id, date: TODAY, amount: 60_000, method: "Tunai" }),
+        saveReceipt(nota({ id: edited.id, customer: `Toko Rebutan Ubah ${i}`, debt: 10_000 })),
+      ]);
+      const after = await receipt(edited.id);
+      expect(after.payments.reduce((s, p) => s + p.amount, 0)).toBeLessThanOrEqual(after.debt);
+    }
+    const both = await Promise.all([1, 2].map(() => addPayment({ openingDebtId: opening.id, date: TODAY, amount: 50_000, method: "Tunai" })));
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+  });
+});
 
 describe("receipts and piutang", () => {
   it("saves, edits, numbers, asks about a twin and deletes", async () => {

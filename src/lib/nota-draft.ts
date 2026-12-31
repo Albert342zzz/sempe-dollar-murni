@@ -3,8 +3,9 @@
 
 import type { DraftItems, PayMode } from "@/lib/nota";
 import type { PhotoNotes, PhotoWarning } from "@/lib/nota-photo/check";
+import { isRequestKey } from "@/lib/request-key";
 
-export type NotaDraft = { savedAt: number; date: string; customer: string; items: DraftItems; payMode: PayMode; paidText: string; note: string; photo?: PhotoNotes };
+export type NotaDraft = { savedAt: number; date: string; customer: string; items: DraftItems; payMode: PayMode; paidText: string; note: string; requestKey?: string; photo?: PhotoNotes };
 
 export const DRAFT_KEY = "sdm_nota_draft";
 const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000; // older than this it is forgotten, not unfinished
@@ -49,6 +50,7 @@ export function parseDraft(stored: string | null, now: number, flavorIds: string
       payMode: PAY_MODES.includes(d.payMode as PayMode) ? (d.payMode as PayMode) : "LUNAS",
       paidText: text(d.paidText),
       note: text(d.note),
+      ...(isRequestKey(d.requestKey) ? { requestKey: d.requestKey } : {}),
       ...(photo ? { photo } : {}),
     };
   } catch {

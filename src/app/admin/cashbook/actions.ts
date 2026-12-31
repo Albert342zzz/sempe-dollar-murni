@@ -8,6 +8,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
+import { saveOnce } from "@/lib/save-once";
 import { MAX_AMOUNT, MAX_QTY, type ExpenseGroup } from "@/lib/cashbook";
 import { maxEntryDate } from "@/lib/sales-month";
 
@@ -41,6 +42,7 @@ export type ExpenseInput = {
   unitPrice: number | null;
   amount: number;
   note: string;
+  requestKey?: string; // new ones: the same for every try (lib/save-once.ts)
 };
 
 function checkExpense(input: ExpenseInput): string | null {
@@ -89,7 +91,10 @@ export async function saveExpense(input: ExpenseInput): Promise<CashResult> {
       await prisma.expense.update({ where: { id: found.id }, data });
     } else {
       if (category.archived) return { ok: false, error: "Kategori ini sudah diarsipkan." };
-      await prisma.expense.create({ data });
+      const saved = await saveOnce({ key: input.requestKey, action: "saveExpense", content: data }, async (tx) => {
+        await tx.expense.create({ data });
+      });
+      if (!saved.ok) return saved;
     }
   } catch (e) {
     return fail(e);

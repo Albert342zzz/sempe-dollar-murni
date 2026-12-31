@@ -684,6 +684,15 @@ model PriceLog {
   @@index([changedAt])
 }
 
+// The keys of forms that were saved, so that sending the same form again (a
+// lost answer, a double tap) doesn't record it twice: src/lib/save-once.ts.
+model SavedRequest {
+  key         String   @id // made by the form
+  fingerprint String // sha256 of what was saved
+  resultId    Int? // the new row, when the form needs it
+  createdAt   DateTime @default(now())
+}
+
 // Monthly totals from the old bookkeeping workbooks (the years before the web
 // books), imported with scripts/import-archive.mts. Kept apart from the live
 // books on purpose: nothing here touches receipts, payments, cash, stock or

@@ -9,6 +9,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { Refused, saveOnce } from "@/lib/save-once";
 import { maxEntryDate } from "@/lib/sales-month";
 import { replayMovements, todayWib, toMovement } from "@/lib/materials";
 import { packagingUse, type StockMaterial } from "@/lib/production";
@@ -53,6 +54,7 @@ export type StockEntryInput = {
   type: StockEntryType;
   note: string;
   items: { flavorId: string; sizeId: number; qty: number }[];
+  requestKey?: string; // the same for every try (lib/save-once.ts)
 };
 
 // One movement per product. An opname replaces that day's earlier count of the
@@ -79,12 +81,13 @@ export async function saveStockEntry(input: StockEntryInput): Promise<StockResul
   try {
     const date = new Date(`${input.date}T00:00:00Z`);
     const data = items.map((i) => ({ date, flavorId: String(i.flavorId), sizeId: Number(i.sizeId), type: input.type, qty: Number(i.qty), note }));
-    await prisma.$transaction([
-      ...(input.type === "OPNAME"
-        ? [prisma.productMovement.deleteMany({ where: { date, type: "OPNAME", OR: data.map((d) => ({ flavorId: d.flavorId, sizeId: d.sizeId })) } })]
-        : []),
-      prisma.productMovement.createMany({ data }),
-    ]);
+    const saved = await saveOnce({ key: input.requestKey, action: "saveStockEntry", content: data }, async (tx) => {
+      if (input.type === "OPNAME") {
+        await tx.productMovement.deleteMany({ where: { date, type: "OPNAME", OR: data.map((d) => ({ flavorId: d.flavorId, sizeId: d.sizeId })) } });
+      }
+      await tx.productMovement.createMany({ data });
+    });
+    if (!saved.ok) return saved;
     revalidate();
     return { ok: true };
   } catch (e) {
@@ -117,6 +120,7 @@ export type RepackInput = {
   leftoverUsedKg: number;
   leftoverKg: number; // new, too little to pack
   note: string;
+  requestKey?: string; // the same for every try (lib/save-once.ts)
 };
 
 // Both sides are what the owner counted. Their weights are not compared: a
@@ -147,7 +151,8 @@ export async function saveRepack(input: RepackInput): Promise<StockResult> {
     const packaging = new Map(to.map((p) => [p.sizeId, items.filter((i) => i.sizeId === p.sizeId).map((i) => ({ materialId: i.materialId, qty: Number(i.qty), unit: i.unit }))]));
     const ids = [...new Set(items.map((i) => i.materialId))].sort((a, b) => a - b);
     const side = (rows: Packed[], type: "KEMAS_KELUAR" | "KEMAS_MASUK") => rows.map((p) => ({ date, flavorId, sizeId: p.sizeId, type, qty: p.qty }));
-    await prisma.$transaction(async (tx) => {
+    const content = [input.date, flavorId, from, to, leftoverUsedKg, leftoverKg, note];
+    const saved = await saveOnce({ key: input.requestKey, action: "saveRepack", content }, async (tx) => {
       const { id: repackId } = await tx.repack.create({ data: { date, flavorId, note } });
       await tx.productMovement.createMany({ data: [...side(from, "KEMAS_KELUAR"), ...side(to, "KEMAS_MASUK")].map((m) => ({ ...m, repackId })) });
       await tx.leftoverMovement.createMany({ data: leftoverRows(leftoverUsedKg, leftoverKg).map((qtyKg) => ({ date, flavorId, qtyKg, repackId })) });
@@ -165,6 +170,7 @@ export async function saveRepack(input: RepackInput): Promise<StockResult> {
         data: rows.filter((r) => r.qty > 0).map((r) => ({ materialId: r.materialId, type: "PAKAI" as const, date, qty: r.qty, note: `Ubah kemasan ${flavor.name}`, repackId })),
       });
     });
+    if (!saved.ok) return saved;
     revalidate();
     revalidateMaterials();
     return { ok: true };
@@ -188,14 +194,20 @@ export async function deleteRepack(id: number): Promise<StockResult> {
 }
 
 // "Cocokkan sisa": the owner weighed what is really there today.
-export async function adjustLeftover(flavorId: string, actualKg: number): Promise<StockResult> {
+export async function adjustLeftover(flavorId: string, actualKg: number, requestKey?: string): Promise<StockResult> {
   if (!(await isAdmin())) return DENIED;
   if (!validKg(actualKg)) return { ok: false, error: "Berat tidak valid." };
   try {
-    const now = await prisma.leftoverMovement.aggregate({ where: { flavorId: String(flavorId) }, _sum: { qtyKg: true } });
-    const qtyKg = round3(actualKg - Number(now._sum.qtyKg ?? 0));
-    if (qtyKg === 0) return { ok: false, error: "Sudah cocok, tidak ada yang perlu diubah." };
-    await prisma.leftoverMovement.create({ data: { flavorId: String(flavorId), date: new Date(`${todayWib()}T00:00:00Z`), qtyKg, note: "Dicocokkan" } });
+    const id = String(flavorId);
+    const saved = await saveOnce({ key: requestKey, action: "adjustLeftover", content: [id, actualKg] }, async (tx) => {
+      // One at a time: two counts at once would both record the same difference.
+      await tx.$queryRaw`SELECT id FROM "Flavor" WHERE id = ${id} FOR UPDATE`;
+      const now = await tx.leftoverMovement.aggregate({ where: { flavorId: id }, _sum: { qtyKg: true } });
+      const qtyKg = round3(actualKg - Number(now._sum.qtyKg ?? 0));
+      if (qtyKg === 0) throw new Refused("Sudah cocok, tidak ada yang perlu diubah.");
+      await tx.leftoverMovement.create({ data: { flavorId: id, date: new Date(`${todayWib()}T00:00:00Z`), qtyKg, note: "Dicocokkan" } });
+    });
+    if (!saved.ok) return saved;
     revalidate();
     return { ok: true };
   } catch (e) {
