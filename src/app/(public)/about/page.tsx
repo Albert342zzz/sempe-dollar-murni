@@ -102,7 +102,7 @@ export default function AboutPage() {
           <Reveal className="relative">
             <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem]">
               <Image
-                src="/images/slider/5.jpg"
+                src="/images/slider/box-marble.jpg"
                 alt="Kemasan Sempe Dollar Murni"
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
