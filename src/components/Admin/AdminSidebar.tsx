@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FiArrowLeft, FiLogOut, FiChevronDown } from "react-icons/fi";
+import Logo from "@/components/Logo";
 import { eloquia } from "@/lib/fonts";
 import { ReminderDot, useReminders } from "@/components/Admin/reminders/RemindersProvider";
 import { hasReminder } from "@/lib/reminders";
@@ -69,9 +70,9 @@ export default function AdminSidebar({ version }: { version: string }) {
     >
       {/* Brand header */}
       <div className="relative flex items-center gap-3 px-5 py-5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-terracotta text-sm font-bold text-white shadow-sm">
-          SD
-        </div>
+        <span aria-hidden className="shrink-0">
+          <Logo className="size-12 rounded-full bg-cream" priority />
+        </span>
         <div>
           <p className={`${eloquia.className} text-[15px] leading-tight text-cream`}>
             Sempe Dollar
