@@ -150,7 +150,7 @@ export default async function SalesEntryPage({
       <div className="lg:hidden">
         <h1 className="sr-only">Nota Penjualan</h1>
         <NotaMobile
-          // ?baru=<token> (the bottom bar's round button): a fresh screen with a new nota.
+          // ?baru=<token> ("Catat" → Penjualan): a fresh screen with a new nota.
           key={`${ym.year}-${ym.month}-${params.baru ?? ""}`}
           startNew={!!params.baru}
           year={ym.year}
