@@ -50,7 +50,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     <AdminPage
       title="Absensi Karyawan"
       description={<>Isi tiap hari: Masuk atau Ijin. Jumlah hari masuk dipakai untuk menghitung THR.</>}
-      short="Tandai siapa yang masuk hari ini."
+      short={date === today ? "Tandai siapa yang masuk hari ini." : "Tandai siapa yang masuk di tanggal ini."}
       nav={<div className="md:hidden"><DayNav date={date} today={today} maxDate={max} /></div>}
     >
       <AttendanceBoard

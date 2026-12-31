@@ -155,7 +155,20 @@ export default function AttendanceBoard({
         )}
       </section>
 
-      <StatGrid className="md:grid-cols-2 lg:grid-cols-4">
+      {/* Phones: one short row, so the list stays close to the date above it. */}
+      <dl className="grid grid-cols-3 divide-x divide-brown/10 rounded-2xl border border-brown/10 bg-white py-2.5 text-center shadow-sm md:hidden">
+        {[
+          { label: "Masuk", n: masukToday, color: masukToday ? "text-olive" : "text-ink" },
+          { label: "Ijin", n: ijinToday, color: "text-ink" },
+          { label: "Belum diisi", n: open.length, color: open.length ? "text-red-600" : "text-ink" },
+        ].map((s) => (
+          <div key={s.label} className="flex flex-col-reverse">
+            <dt className="text-base leading-tight text-ink/70">{s.label}</dt>
+            <dd className={`text-2xl leading-tight font-bold tabular-nums ${s.color}`}>{s.n}</dd>
+          </div>
+        ))}
+      </dl>
+      <StatGrid className="max-md:hidden md:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Karyawan" value={`${active.length} orang`} />
         <StatCard label="Masuk" value={`${masukToday} orang`} tone={masukToday ? "up" : undefined} />
         <StatCard label="Ijin" value={`${ijinToday} orang`} />
@@ -166,7 +179,7 @@ export default function AttendanceBoard({
       <section className="admin-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brown/10 p-4">
           <div>
-            <h2 className="font-semibold text-ink">Karyawan</h2>
+            <h2 className="font-semibold text-ink max-md:text-lg">Karyawan</h2>
             <p className="text-xs text-ink/60">Angka di kiri = jumlah hari masuk sampai {shortDate(date)}.</p>
           </div>
           <div className="flex flex-wrap gap-2">
