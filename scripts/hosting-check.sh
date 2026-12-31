@@ -5,7 +5,7 @@
 # AUTH_SECRET and NEXT_PUBLIC_SITE_URL.
 set -euo pipefail
 
-ldd --version | head -1
+ldd --version | sed -n 1p
 curl -fsSL "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt" -o /tmp/sums
 file=$(grep -o 'node-v22[0-9.]*-linux-x64.tar.gz' /tmp/sums)
 curl -fsSL "https://nodejs.org/dist/latest-v22.x/$file" -o "/tmp/$file"
