@@ -1,11 +1,10 @@
 {
   "name": "dollar-murni-web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "dev": "node scripts/next.mjs dev",
-    "build": "prisma generate && node scripts/next.mjs build",
-    "build:hosting": "prisma generate && prisma migrate deploy && node scripts/next.mjs build",
+    "build": "prisma generate && node scripts/migrate-on-build.mjs && node scripts/next.mjs build",
     "start": "node scripts/next.mjs start",
     "lint": "eslint",
     "test": "vitest run",

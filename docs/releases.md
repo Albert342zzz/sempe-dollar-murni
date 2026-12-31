@@ -38,7 +38,7 @@ Which part goes up ([semantic versioning](https://semver.org)):
    "Version is ready" fails while the version is still a candidate, has no
    dated notes, or was released before.
 3. Back up the production database (Akun → Unduh cadangan).
-4. Merge. Hostinger builds `main`; `pnpm build:hosting` applies the pending
+4. Merge. Hostinger builds `main`; `pnpm build` applies the pending
    migrations first, and when one fails the old version stays online. The
    Release workflow makes the tag (`v1.1.0`) and the GitHub Release from the
    changelog.
