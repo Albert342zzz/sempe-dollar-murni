@@ -15,3 +15,8 @@ overrides:
   effect@3: ^3.22.1 # prisma > @prisma/config
   minimatch@10: ^11.0.31 # eslint-config-next > typescript-eslint
   mysql2@3: ^3.27.0 # prisma
+
+# Only versions that are at least a day old (in minutes), so a hijacked release
+# has time to be noticed. The default of pnpm 11, which the hosting uses; here
+# for pnpm 10 too, or its lockfile is refused there.
+minimumReleaseAge: 1440
