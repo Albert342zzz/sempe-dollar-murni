@@ -10,7 +10,7 @@
 export const ONLINE_ORDERS: boolean = false;
 
 // For someone who signs in without being an admin while it is off.
-export const ADMIN_ONLY_MESSAGE = "Halaman masuk ini hanya untuk admin. Untuk memesan, silakan lewat WhatsApp.";
+export const ADMIN_ONLY_MESSAGE = "Akun Google ini tidak punya akses. Untuk memesan, silakan lewat WhatsApp.";
 
 const HELD_PATHS: Record<string, string> = {
   "/cart": "/product",

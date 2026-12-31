@@ -42,7 +42,7 @@ export default function UserMenu() {
     router.refresh();
   }
 
-  // Without online orders only the admin signs in, from the footer: visitors
+  // Without online orders only the admins sign in, at /login: visitors
   // get the same margin as on the left instead of a login box.
   if (!ONLINE_ORDERS && account.status !== "user") {
     return <span aria-hidden className="w-4 lg:w-[72px]" />;
