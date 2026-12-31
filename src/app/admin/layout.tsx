@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import AdminShell from "@/components/Admin/AdminShell";
 import { isDemoMode } from "@/lib/demo/guard";
 import { currentAccount, sessionAccount } from "@/lib/admin-account";
+import { splashImages } from "@/lib/pwa-splash";
 import { appVersion } from "@/lib/version";
 import { assistantProvider } from "@/lib/assistant/agent";
 import { ASSISTANT_SUGGESTIONS, PROVIDER_NAME } from "@/lib/assistant/suggestions";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description: "Panel admin Sempe Dollar Murni.",
   // Installable to the phone's home screen as "Sempe Admin" (public/app.webmanifest).
   manifest: "/app.webmanifest",
-  appleWebApp: { capable: true, title: "Sempe Admin", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Sempe Admin", statusBarStyle: "default", startupImage: splashImages },
   icons: { apple: "/pwa/apple-touch-icon.png" },
 };
 
