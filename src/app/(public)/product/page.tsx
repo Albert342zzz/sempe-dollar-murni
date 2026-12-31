@@ -13,6 +13,7 @@ import {
 import ProductShowcase from "@/components/Product/ProductShowcase";
 import FlavorRecommender from "@/components/Product/FlavorRecommender";
 import WhatsAppLink from "@/components/WhatsAppLink";
+import { publicAi } from "@/lib/ai/public-ai";
 import { waLink } from "@/lib/contact";
 import { eloquia } from "@/lib/fonts";
 import { prisma } from "@/lib/prisma";
@@ -158,9 +159,11 @@ export default async function ProductPage() {
             </p>
           </div>
 
-          <div className="mx-auto mb-10 max-w-3xl">
-            <FlavorRecommender />
-          </div>
+          {publicAi() && (
+            <div className="mx-auto mb-10 max-w-3xl">
+              <FlavorRecommender />
+            </div>
+          )}
 
           <ProductShowcase prices={prices} />
         </div>

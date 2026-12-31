@@ -34,12 +34,9 @@ const info = [
     value: contact.whatsappDisplay,
     href: waLink(),
   },
-  {
-    icon: MdEmail,
-    label: "Email",
-    value: contact.email,
-    href: `mailto:${contact.email}`,
-  },
+  ...(contact.email
+    ? [{ icon: MdEmail, label: "Email", value: contact.email, href: `mailto:${contact.email}` }]
+    : []),
   { icon: MdAccessTime, label: "Jam Operasional", value: contact.hours },
 ];
 

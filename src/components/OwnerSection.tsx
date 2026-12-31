@@ -42,11 +42,11 @@ export default function OwnerSection() {
         <Reveal delay={100} className="relative">
           <div className="group relative aspect-[4/3] overflow-hidden rounded-[2rem]">
             <Image
-              src="/images/owner.jpg"
-              alt="Pendiri Sempe Dollar Murni"
+              src="/images/slider/4.jpg"
+              alt="Kemasan Sempe Dollar Murni"
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              className="object-cover object-right transition-transform duration-700 ease-out group-hover:scale-105"
             />
           </div>
           <div className="absolute -bottom-4 left-4 rounded-2xl border border-brown/10 bg-cream px-5 py-3 shadow-md">

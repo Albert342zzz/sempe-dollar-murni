@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { contact } from "@/lib/contact";
 import { formatRupiah } from "@/lib/flavors";
 import { limitByIp } from "@/lib/rate-limit";
+import { publicAi } from "@/lib/ai/public-ai";
 import { streamText } from "@/lib/ai/text";
 
 // "Mbak Sempe" AI assistant for customer questions, streamed as plain text.
@@ -70,6 +71,7 @@ const CHAT_LIMIT = 15;
 const CHAT_WINDOW_MS = 5 * 60 * 1000;
 
 export async function POST(req: Request) {
+  if (!publicAi()) return new Response(null, { status: 404 });
   const limit = limitByIp(req, "chat", CHAT_LIMIT, CHAT_WINDOW_MS);
   if (!limit.ok) {
     return new Response(

@@ -3,6 +3,14 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.4 — 2026-12-31
+
+- The website shows its own product instead of stand-in portraits, and leaves out
+  the email address until the business has one
+- The name of the business instead of a stand-in logo, and no made-up reviews
+- "Mbak Sempe" (chat and flavor finder) is off on the real website; `PUBLIC_AI=on`
+  brings it back
+
 ## 1.0.3 — 2026-12-31
 
 - The app can be built on the older Linux of the hosting

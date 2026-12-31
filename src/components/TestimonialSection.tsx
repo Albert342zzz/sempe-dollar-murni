@@ -1,29 +1,14 @@
 import Reveal from "@/components/Reveal";
 import { FaStar, FaQuoteLeft } from "react-icons/fa";
 
-// Testimoni contoh — ganti dengan ulasan pelanggan asli.
-const testimonials = [
-  {
-    quote:
-      "Sempe-nya renyah dan rasanya autentik. Jadi favorit keluarga di rumah!",
-    name: "Rina Wijaya",
-    city: "Temanggung",
-  },
-  {
-    quote:
-      "Varian rasanya banyak dan semuanya enak. Cocok banget buat oleh-oleh.",
-    name: "Budi Santoso",
-    city: "Magelang",
-  },
-  {
-    quote:
-      "Pelayanannya ramah dan produknya berkualitas. Sangat direkomendasikan!",
-    name: "Sari Andini",
-    city: "Semarang",
-  },
-];
+type Testimonial = { quote: string; name: string; city: string };
+
+// Only real reviews, with the customer's permission. The section stays away
+// until there is one.
+const testimonials: Testimonial[] = [];
 
 export default function TestimonialSection() {
+  if (testimonials.length === 0) return null;
   return (
     <section className="bg-cream py-20">
       <div className="mx-auto max-w-6xl px-6">

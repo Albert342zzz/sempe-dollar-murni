@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import Wordmark from "@/components/Wordmark";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { BiShoppingBag } from "react-icons/bi";
@@ -50,9 +50,9 @@ export default function Header() {
     <>
       <header className="sticky top-0 z-30 h-20 w-full bg-cream text-sm tracking-widest text-ink shadow-md">
         {/* Nav area */}
-        <div className="flex h-full items-center justify-between px-4 md:pl-10 md:pr-0 lg:pl-24">
+        <div className="flex h-full items-center justify-between px-4 md:pl-6 md:pr-0 lg:pl-10 xl:pl-24">
           {/* Left nav: Tentang · Produk · Kontak */}
-          <nav className="hidden items-center gap-10 md:flex">
+          <nav className="hidden items-center gap-5 md:flex lg:gap-8 xl:gap-10">
             <NavLink href="/about">TENTANG</NavLink>
             <NavLink href="/product">PRODUK</NavLink>
             <NavLink href="/contact">KONTAK</NavLink>
@@ -61,14 +61,7 @@ export default function Header() {
           {/* Logo — always viewport-centered */}
           <div className="absolute left-1/2 -translate-x-1/2">
             <Link href="/">
-              <Image
-                src="/images/logo/logo.png"
-                alt="Logo"
-                width={275}
-                height={200}
-                priority
-                className="h-12 w-auto md:h-14 lg:h-16"
-              />
+              <Wordmark className="text-xl md:text-lg lg:text-2xl xl:text-3xl" />
             </Link>
           </div>
 

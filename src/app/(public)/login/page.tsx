@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
+import Wordmark from "@/components/Wordmark";
 import DemoLoginButton from "@/components/Auth/DemoLoginButton";
 import LoginForm from "@/components/Auth/LoginForm";
 import { eloquia } from "@/lib/fonts";
@@ -29,13 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="w-full max-w-md rounded-3xl border border-brown/15 bg-cream p-8 shadow-sm md:p-10">
           <div className="text-center">
             <Link href="/" className="inline-block">
-              <Image
-                src="/images/logo/logo.png"
-                alt="Sempe Dollar Murni"
-                width={140}
-                height={56}
-                className="mx-auto h-14 w-auto object-contain"
-              />
+              <Wordmark />
             </Link>
 
             <h1
