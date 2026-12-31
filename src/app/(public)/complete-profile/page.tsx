@@ -2,8 +2,8 @@
 
 import { refreshAccount } from "@/lib/use-account";
 import { Suspense, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import Wordmark from "@/components/Wordmark";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -82,13 +82,7 @@ function CompleteProfileContent() {
         <div className="w-full max-w-md rounded-3xl border border-brown/15 bg-cream p-8 shadow-sm md:p-10">
           <div className="text-center">
             <Link href="/" className="inline-block">
-              <Image
-                src="/images/logo/logo.png"
-                alt="Sempe Dollar Murni"
-                width={140}
-                height={56}
-                className="mx-auto h-14 w-auto object-contain"
-              />
+              <Wordmark />
             </Link>
             <h1
               className={`${eloquia.className} mt-5 text-3xl font-semibold md:text-4xl`}

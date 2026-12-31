@@ -7,6 +7,7 @@ What changed in each version that went to production. How versions work:
 
 - The website shows its own product instead of stand-in portraits, and leaves out
   the email address until the business has one
+- The name of the business instead of a stand-in logo, and no made-up reviews
 - "Mbak Sempe" (chat and flavor finder) is off on the real website; `PUBLIC_AI=on`
   brings it back
 

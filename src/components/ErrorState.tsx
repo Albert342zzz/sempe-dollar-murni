@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import Wordmark from "@/components/Wordmark";
 import { FiHome, FiRotateCw } from "react-icons/fi";
 import { eloquia } from "@/lib/fonts";
 
@@ -20,14 +20,7 @@ export default function ErrorState({
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-cream-soft px-6 py-16 text-center">
       <Link href="/" className="inline-block">
-        <Image
-          src="/images/logo/logo.png"
-          alt="Sempe Dollar Murni"
-          width={150}
-          height={60}
-          priority
-          className="h-16 w-auto object-contain"
-        />
+        <Wordmark className="text-3xl" />
       </Link>
 
       <p
