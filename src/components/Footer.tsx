@@ -117,17 +117,19 @@ export default function Footer() {
                 {contact.whatsappDisplay}
               </WhatsAppLink>
             </li>
-            <li className="flex items-center gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream/5 text-gold">
-                <MdEmail />
-              </span>
-              <a
-                href={`mailto:${contact.email}`}
-                className="transition-colors hover:text-gold"
-              >
-                {contact.email}
-              </a>
-            </li>
+            {contact.email && (
+              <li className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream/5 text-gold">
+                  <MdEmail />
+                </span>
+                <a
+                  href={`mailto:${contact.email}`}
+                  className="transition-colors hover:text-gold"
+                >
+                  {contact.email}
+                </a>
+              </li>
+            )}
             <li className="flex items-center gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream/5 text-gold">
                 <MdAccessTime />

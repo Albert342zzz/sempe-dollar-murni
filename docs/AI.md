@@ -49,6 +49,8 @@ raw data ─► [ your code: parse + calculate ] ─► numbers / aggregates
 
 ## 1. "Mbak Sempe" — the customer chat assistant
 
+On the demo; the real website only has it with `PUBLIC_AI=on` (`src/lib/ai/public-ai.ts`).
+
 **What it is:** a floating chat bubble on the public site that answers questions about flavors, prices, how to order, location, and opening hours.
 
 **How it works (a lightweight RAG):**
