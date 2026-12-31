@@ -3,6 +3,11 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.1 — 2026-12-31
+
+- The normal build command also updates the database on the hosting, which
+  doesn't offer another one
+
 ## 1.0.0 — 2026-12-31
 
 The first version the business runs on: the web becomes the master book for
