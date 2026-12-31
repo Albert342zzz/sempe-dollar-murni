@@ -18,10 +18,16 @@ export function daysInMonth({ year, month }: YearMonth): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-// First and last day of the month as YYYY-MM-DD (for <input type="date"> min/max).
+// First and last day of the month as YYYY-MM-DD (for a DatePicker's min/max).
 export function monthRange(ym: YearMonth): { first: string; last: string } {
   const p = `${ym.year}-${String(ym.month).padStart(2, "0")}`;
   return { first: `${p}-01`, last: `${p}-${String(daysInMonth(ym)).padStart(2, "0")}` };
+}
+
+// The years a DatePicker offers: five back, one ahead, and always the date's own.
+export function yearsAround(iso: string, today = todayWib()): { minYear: number; maxYear: number } {
+  const own = +iso.slice(0, 4), now = +today.slice(0, 4);
+  return { minYear: Math.min(own, now - 5), maxYear: Math.max(own, now + 1) };
 }
 
 // A day as a number, 2027-01-31 → 20270131: the databases can compare that with

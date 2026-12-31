@@ -1,14 +1,16 @@
 "use client";
 
 // "< Jum, 25 Des 2026 >" on the phone's brown band: arrows for the day before
-// and after, and tapping the date itself opens the phone's date picker.
+// and after, and tapping the date itself opens the day, month and year wheels.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { FiCalendar, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import DatePicker from "@/components/DatePicker";
 import LinkSpinner from "@/components/LinkSpinner";
 import Spinner from "@/components/Spinner";
+import { yearsAround } from "@/lib/sales-month";
 
 const DAY = 86_400_000;
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
@@ -29,22 +31,18 @@ export default function DayNav({ date, today, maxDate }: { date: string; today: 
             <FiChevronLeft />
           </LinkSpinner>
         </Link>
-        <label className="relative flex min-h-12 flex-1 items-center justify-center gap-2 text-lg font-semibold text-cream">
+        <DatePicker
+          label="Pilih tanggal"
+          value={date}
+          max={maxDate ?? undefined}
+          {...yearsAround(date, today)}
+          onChange={(iso) => start(() => router.push(href(iso)))}
+          className="flex-1"
+          buttonClassName="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-lg font-semibold text-cream active:bg-cream/20"
+        >
           {pending ? <Spinner className="h-5 w-5" /> : <FiCalendar aria-hidden />}
           {label(date)}
-          <input
-            type="date"
-            aria-label="Pilih tanggal"
-            value={date}
-            max={maxDate ?? undefined}
-            onChange={(e) => {
-              const picked = e.target.value;
-              if (picked) start(() => router.push(href(picked)));
-            }}
-            onClick={(e) => e.currentTarget.showPicker?.()}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
-        </label>
+        </DatePicker>
         {!maxDate || next <= maxDate ? (
           <Link href={href(next)} aria-label="Hari berikutnya" className={ARROW}>
             <LinkSpinner>

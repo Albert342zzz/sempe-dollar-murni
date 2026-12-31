@@ -12,7 +12,7 @@ import { FiAlertTriangle, FiCalendar, FiCamera, FiCheck, FiChevronDown, FiChevro
 import { FaWhatsapp } from "react-icons/fa";
 import { formatRupiah } from "@/lib/flavors";
 import { todayWib } from "@/lib/materials";
-import { defaultEntryDate, isDateInMonth, maxEntryDate, monthOf, monthRange } from "@/lib/sales-month";
+import { defaultEntryDate, isDateInMonth, maxEntryDate, monthOf, monthRange, yearsAround } from "@/lib/sales-month";
 import {
   debtFor,
   draftFromLines,
@@ -88,7 +88,6 @@ const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStri
 const rowDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const shiftDay = (iso: string, delta: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
-const yearsAround = (iso: string, today: string) => ({ minYear: Math.min(+iso.slice(0, 4), +today.slice(0, 4) - 5), maxYear: Math.max(+iso.slice(0, 4), +today.slice(0, 4) + 1) });
 const digits = (s: string, max = 9) => s.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, max);
 
 // A steady colour per shop for its initials badge.
