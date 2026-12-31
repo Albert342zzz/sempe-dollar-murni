@@ -10,6 +10,8 @@ import { ADMIN_ONLY_MESSAGE, ONLINE_ORDERS } from "@/lib/features";
 export const metadata: Metadata = {
   title: "Masuk",
   description: "Masuk ke akun Sempe Dollar Murni Anda.",
+  // No page links here on the real site, and search engines shouldn't either.
+  robots: { index: false, follow: false },
 };
 
 // Set by the sign-in routes (app/auth).
@@ -35,12 +37,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h1
               className={`${eloquia.className} mt-5 text-3xl font-semibold md:text-4xl`}
             >
-              {ONLINE_ORDERS ? "Masuk" : "Masuk Admin"}
+              Masuk
             </h1>
             <p className="mt-2 text-sm text-ink/60">
               {ONLINE_ORDERS
                 ? "Login agar memesan lebih mudah — pilih banyak rasa sekaligus, pakai keranjang, dan lihat riwayat pesananmu. Tanpa login pun tetap bisa pesan langsung via WhatsApp."
-                : "Khusus pengelola Sempe Dollar Murni. Untuk memesan tidak perlu masuk, cukup lewat WhatsApp."}
+                : "Untuk memesan tidak perlu masuk, cukup lewat WhatsApp."}
             </p>
           </div>
 

@@ -6,7 +6,7 @@ import { FiChevronRight } from "react-icons/fi";
 import WhatsAppLink from "@/components/WhatsAppLink";
 import { contact, waLink } from "@/lib/contact";
 import { eloquia } from "@/lib/fonts";
-import { ONLINE_ORDERS } from "@/lib/features";
+import { isDemoMode } from "@/lib/demo/guard";
 
 const menuLinks = [
   { label: "Tentang", href: "/about" },
@@ -143,8 +143,9 @@ export default function Footer() {
       <div className="border-t border-cream/10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-6 text-xs text-cream/50 md:flex-row">
           <p>&copy; {year} Sempe Dollar Murni. Seluruh hak cipta dilindungi.</p>
-          {/* The header has no login while only the admin signs in. */}
-          {!ONLINE_ORDERS && (
+          {/* Only the demo shows the way to the admin panel. On the real site
+              the two admins open /login themselves. */}
+          {isDemoMode() && (
             <Link href="/login" className="py-2 transition-colors hover:text-gold">
               Masuk Admin
             </Link>

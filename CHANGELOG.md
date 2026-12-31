@@ -3,6 +3,12 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.6 — 2026-12-31
+
+- The real website no longer shows a way to the admin: no link in the footer, a
+  neutral login page that search engines skip, and no mention in `robots.txt`.
+  The demo keeps its link
+
 ## 1.0.5 — 2026-12-31
 
 - The website's menu is balanced: two links on each side of the name
