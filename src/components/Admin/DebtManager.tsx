@@ -10,6 +10,7 @@ import { maxEntryDate } from "@/lib/sales-month";
 import { todayWib } from "@/lib/materials";
 import { deleteOpeningDebt, saveOpeningDebt } from "@/app/admin/sales/ledger-actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
@@ -206,8 +207,10 @@ function OpeningSection({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const request = useRequestKey();
 
   function reset() {
+    request.next();
     setEditingId(null);
     setCustomer("");
     setDate(lastDay);
@@ -231,7 +234,7 @@ function OpeningSection({
     setError(null);
     start(async () => {
       try {
-        const res = await saveOpeningDebt({ id: editingId ?? undefined, year, customer, date, amount: Number(amount), note });
+        const res = await saveOpeningDebt({ id: editingId ?? undefined, year, customer, date, amount: Number(amount), note, requestKey: request.key() });
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
         reset();
         onChanged();

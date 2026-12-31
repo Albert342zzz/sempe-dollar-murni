@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { saveOnce } from "@/lib/save-once";
 import { SIZE_CODES } from "@/lib/sales-codes";
 import {
   asDate,
@@ -49,10 +50,14 @@ export type ReceiptInput = {
   debt?: number; // "Piutang awal": left unpaid at the sale, 0..receipt total
   lines: ReceiptLineInput[];
   allowDuplicate?: boolean; // the admin confirmed it really is a second receipt
+  requestKey?: string; // new receipts: the same for every try (lib/save-once.ts)
   photo?: { callId: string; outcome: PhotoOutcome }; // filled in from a photo: what the admin changed
 };
 
 const MAX_LINES = 50;
+
+// Undoes the save, so the key is still free when the admin confirms.
+class TwinReceipt extends Error {}
 
 function revalidate() {
   revalidatePath("/admin/sales", "layout");
@@ -105,31 +110,33 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
   let savedId: number;
 
   if (input.id) {
-    const existing = await prisma.salesReceipt.findUnique({
-      where: { id: Number(input.id) },
-      include: { report: true, payments: { select: { amount: true } } },
+    const id = Number(input.id);
+    // The receipt stays locked until it is saved, like in addPayment: a payment
+    // from another phone can't come in between the check and the new amount.
+    const edited = await prisma.$transaction(async (tx): Promise<{ error: string } | { reportId: number }> => {
+      await tx.$queryRaw`SELECT id FROM "SalesReceipt" WHERE id = ${id} FOR UPDATE`;
+      const existing = await tx.salesReceipt.findUnique({
+        where: { id },
+        include: { report: true, payments: { select: { amount: true } } },
+      });
+      if (!existing || existing.report.periodYear !== ym.year || existing.report.periodMonth !== ym.month) {
+        return { error: "Nota tidak ditemukan. Muat ulang halaman." };
+      }
+      const paid = paidSum(existing.payments);
+      if (debt < paid) {
+        return {
+          error: `Sudah ada pembayaran piutang ${paid.toLocaleString("id-ID")} untuk nota ini. Piutang awal tidak boleh kurang dari itu; hapus pembayarannya dulu kalau salah catat.`,
+        };
+      }
+      const code = existing.code || (await nextReceiptCode(ym, tx));
+      await tx.salesReceipt.update({ where: { id }, data: { code, date, customer, customerId, note, debt } });
+      await tx.salesRecord.deleteMany({ where: { receiptId: id } });
+      await tx.salesRecord.createMany({ data: rows.map((r) => ({ ...r, reportId: existing.reportId, receiptId: id })) });
+      return { reportId: existing.reportId };
     });
-    if (!existing || existing.report.periodYear !== ym.year || existing.report.periodMonth !== ym.month) {
-      return { ok: false, error: "Nota tidak ditemukan. Muat ulang halaman." };
-    }
-    const paid = paidSum(existing.payments);
-    if (debt < paid) {
-      return {
-        ok: false,
-        error: `Sudah ada pembayaran piutang ${paid.toLocaleString("id-ID")} untuk nota ini. Piutang awal tidak boleh kurang dari itu; hapus pembayarannya dulu kalau salah catat.`,
-      };
-    }
-    const code = existing.code || (await nextReceiptCode(ym));
-    // Replace the receipt's lines in one go.
-    await prisma.$transaction([
-      prisma.salesReceipt.update({ where: { id: existing.id }, data: { code, date, customer, customerId, note, debt } }),
-      prisma.salesRecord.deleteMany({ where: { receiptId: existing.id } }),
-      prisma.salesRecord.createMany({
-        data: rows.map((r) => ({ ...r, reportId: existing.reportId, receiptId: existing.id })),
-      }),
-    ]);
-    await refreshReport(existing.reportId);
-    savedId = existing.id;
+    if ("error" in edited) return { ok: false, error: edited.error };
+    await refreshReport(edited.reportId);
+    savedId = id;
   } else {
     // The most common slip when moving from a spreadsheet: the same receipt
     // entered twice (saved twice, or typed again). Ask before saving it.
@@ -139,7 +146,8 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
     // One new receipt at a time per month (the month's report stays locked until
     // the transaction ends), so two phones saving at once can't both pass the twin check or
     // take the same next number.
-    const saved = await prisma.$transaction(async (tx): Promise<{ twin: string } | { id: number }> => {
+    const content = [ym, String(input.date), customer, note, debt, rows];
+    const saved = await saveOnce({ key: input.requestKey, action: "saveReceipt", content }, async (tx) => {
       await tx.$queryRaw`
         SELECT id FROM "SalesReport" WHERE "periodYear" = ${ym.year} AND "periodMonth" = ${ym.month} ORDER BY id FOR UPDATE`;
       if (!input.allowDuplicate && customer) {
@@ -148,20 +156,24 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
           select: { code: true, records: { select: { amount: true } } },
         });
         const twin = findTwinReceipt(sameDay, total);
-        if (twin) return { twin: twin.code };
+        if (twin) throw new TwinReceipt(twin.code);
       }
       const code = await nextReceiptCode(ym, tx);
       const created = await tx.salesReceipt.create({
         data: { reportId, code, date, customer, customerId, note, debt, records: { create: rows.map((r) => ({ ...r, reportId })) } },
         select: { id: true },
       });
-      return { id: created.id };
+      return created.id;
+    }).catch((e: unknown) => {
+      if (e instanceof TwinReceipt) return { twin: e.message };
+      throw e;
     });
     if ("twin" in saved) {
       return { ok: false, duplicate: true, error: duplicateQuestion(saved.twin, customer, total) };
     }
+    if (!saved.ok) return saved;
     await refreshReport(reportId);
-    savedId = saved.id;
+    savedId = saved.id!;
   }
 
   revalidate();

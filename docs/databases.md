@@ -6,7 +6,7 @@ MariaDB** (for hosting that only offers those). `DATABASE_URL` decides:
 | `DATABASE_URL` starts with | Database | Schema | Migrations |
 | --- | --- | --- | --- |
 | `postgresql://` | PostgreSQL | `prisma/schema.prisma` | `prisma/migrations` |
-| `mysql://` | MySQL 8 / MariaDB 11 | `prisma/mysql/schema.prisma` | `prisma/mysql/migrations` |
+| `mysql://` | MySQL 8 / MariaDB 12 | `prisma/mysql/schema.prisma` | `prisma/mysql/migrations` |
 
 The Prisma client is made for one of them, so after switching run
 `pnpm db:generate` (a build does that by itself). `pnpm db:deploy` applies the
@@ -52,7 +52,7 @@ data, runs every admin page, calculation and save action (also two phones saving
 at the same moment, an import and a backup that is put back), and compares what
 came out: the first server is the reference. It only accepts servers on your own
 computer. GitHub Actions runs it on every pull request with PostgreSQL 17,
-MySQL 8.4 and MariaDB 11.4.
+MySQL 8.4 and MariaDB 12.3 (what the hosting runs).
 
 ## Differences that remain
 

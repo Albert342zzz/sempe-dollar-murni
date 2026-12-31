@@ -77,7 +77,7 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -ptest" --health-interval 5s --health-timeout 5s --health-retries 20
       mariadb:
-        image: mariadb:11.4
+        image: mariadb:12.3
         env: { MARIADB_ROOT_PASSWORD: test }
         ports: ["3307:3306"]
         options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20

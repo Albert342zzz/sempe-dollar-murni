@@ -60,7 +60,7 @@ Google Cloud Console, the same project as the Google Sheets service account:
       `mysql://USER:PASSWORD@127.0.0.1:3306/DATABASE` (`127.0.0.1`, not
       `localhost`). Characters like `@ : / #` in the password must be written
       as `%40 %3A %2F %23`
-- [ ] phpMyAdmin shows the MariaDB version: 11 is tested; with 10.x run
+- [ ] phpMyAdmin shows the MariaDB version: 12.3 is tested; with another one run
       `pnpm test:db` against that version first ([databases.md](./databases.md))
 
 The tables are made by the first build (step 4).

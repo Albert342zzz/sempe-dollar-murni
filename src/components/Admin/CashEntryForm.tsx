@@ -18,6 +18,7 @@ import {
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 import { inputClass } from "./MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 
 export type StockMaterial = { id: number; name: string; unit: string };
@@ -106,7 +107,10 @@ export default function CashEntryForm({
     }
   }
 
+  const request = useRequestKey();
+
   function reset() {
+    request.next();
     setName("");
     setQty("");
     setUnitPrice("");
@@ -141,6 +145,7 @@ export default function CashEntryForm({
               brand: "",
               supplier: "",
               note: note.trim(),
+              requestKey: request.key(),
             })
           : await saveExpense({
               id: entry?.id,
@@ -151,6 +156,7 @@ export default function CashEntryForm({
               unitPrice: p === null ? null : Math.round(p),
               amount: Math.round(total),
               note,
+              requestKey: request.key(),
             });
         if (!res.ok) {
           setError(res.error ?? "Gagal menyimpan.");

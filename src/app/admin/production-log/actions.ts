@@ -6,6 +6,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { saveOnce } from "@/lib/save-once";
 import { formatDay, formatQty, isIsoDate, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import { batchUsage, checkBatches, formatBatches, packagingUse, type StockMaterial } from "@/lib/production";
 import { checkPacked, estimateOutput, leftoverRows, packedKg, validKg, type Packed } from "@/lib/packing";
@@ -23,6 +24,7 @@ export type ProductionInput = {
   leftoverUsedKg: number; // old "sisa" packed along with this run
   outputKg: number | null; // weighed; null = estimate it from the packages
   note?: string;
+  requestKey?: string; // new ones: the same for every try (lib/save-once.ts)
 };
 
 const DENIED: ProductionResult = { ok: false, error: "Tidak diizinkan." };
@@ -74,7 +76,10 @@ export async function saveProduction(input: ProductionInput): Promise<Production
   const editId = input.id ? Number(input.id) : null;
 
   try {
-    await prisma.$transaction(
+    const content = [date, flavor.id, batches, packed, leftoverKg, leftoverUsedKg, weighed, note];
+    // An edit replaces the whole run, so sending it twice changes nothing.
+    const saved = await saveOnce(
+      { key: editId ? undefined : input.requestKey, action: "saveProduction", content },
       async (tx) => {
         const old = editId
           ? await tx.production.findUnique({ where: { id: editId }, include: { movements: { select: { materialId: true } } } })
@@ -145,6 +150,7 @@ export async function saveProduction(input: ProductionInput): Promise<Production
       },
       { timeout: 20_000 }
     );
+    if (!saved.ok) return saved;
   } catch (e) {
     if (e instanceof UserError) return { ok: false, error: e.message };
     console.error("[production]", e);

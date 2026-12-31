@@ -8,6 +8,7 @@ import { maxEntryDate } from "@/lib/sales-month";
 import { todayWib } from "@/lib/materials";
 import { addPayment, deletePayment } from "@/app/admin/sales/ledger-actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
@@ -34,6 +35,7 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const request = useRequestKey();
   const year = Number(today.slice(0, 4));
   const value = Number(amount) || 0;
 
@@ -43,7 +45,7 @@ export default function PaymentForm({ target, remaining, minDate, onDone, onCanc
     setError(null);
     start(async () => {
       try {
-        const res = await addPayment({ ...target, date, amount: value, method, note });
+        const res = await addPayment({ ...target, date, amount: value, method, note, requestKey: request.key() });
         if (res.ok) onDone();
         else setError(res.error ?? "Gagal menyimpan.");
       } catch {

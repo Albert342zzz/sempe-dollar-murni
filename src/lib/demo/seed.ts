@@ -19,6 +19,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.archiveMonth.deleteMany(); // made-up archive only (see seedArchive)
   await db.archiveCost.deleteMany(); // the same, see seedCosts
   await db.reminderSkip.deleteMany();
+  await db.savedRequest.deleteMany();
   await db.expense.deleteMany(); // categories stay: they come with the migration
   await db.attendance.deleteMany();
   await db.employee.deleteMany();

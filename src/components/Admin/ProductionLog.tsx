@@ -14,6 +14,7 @@ import { PackagingUsage, qtyWithPacks, UsageRows } from "@/components/Admin/Usag
 import { pillClass } from "@/components/Admin/ui/pills";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -99,7 +100,10 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
   const totalCost = (usage?.materialCost ?? 0) + otherCost;
   const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length && short.length === 0;
 
+  const request = useRequestKey();
+
   function reset() {
+    request.next();
     setEditing(null);
     setBatches("1");
     setPacks({});
@@ -131,7 +135,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
     setError(null);
     start(async () => {
       try {
-        const res = await saveProduction({ id: editing?.id, date, flavorId, batches: n, packed, leftoverKg: newLeftover ?? 0, leftoverUsedKg: usedLeftover, outputKg: weighedKg, note });
+        const res = await saveProduction({ id: editing?.id, date, flavorId, batches: n, packed, leftoverKg: newLeftover ?? 0, leftoverUsedKg: usedLeftover, outputKg: weighedKg, note, requestKey: request.key() });
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
         reset();
         router.refresh();

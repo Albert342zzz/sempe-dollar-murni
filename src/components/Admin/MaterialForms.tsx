@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -362,6 +363,7 @@ export function MovementModal({
   const [supplier, setSupplier] = useState(movement?.supplier ?? "");
   const [note, setNote] = useState(movement?.note ?? "");
   const [impact, setImpact] = useState<PurchaseImpact | null>(null);
+  const request = useRequestKey();
 
   const form = MOVEMENT_FORM[type];
   const chosen = materials.find((m) => m.id === materialId);
@@ -394,7 +396,7 @@ export function MovementModal({
     save(async () => {
       const res = movement
         ? await updateMovement(materialId, movement.id, input)
-        : await addMovement(materialId, input);
+        : await addMovement(materialId, { ...input, requestKey: request.key() });
       if (!res.ok || !isBuy) return res;
       // A big price move: show which products it hits before closing.
       const found = await purchaseImpact(materialId).catch(() => null);
