@@ -109,3 +109,11 @@ jobs:
       # The client is now the MySQL one: the code must compile with it too.
       - name: Types with the MySQL client
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
+
+      # What the hosting does: an empty MariaDB database, and only `build`.
+      - name: Build like the hosting
+        env:
+          DATABASE_URL: mysql://root:test@127.0.0.1:3307/hosting
+          AUTH_SECRET: dummy-ci-secret-0123456789abcdef0123456789ab
+          NEXT_PUBLIC_SITE_URL: https://example.com
+        run: pnpm build && pnpm exec prisma migrate status
