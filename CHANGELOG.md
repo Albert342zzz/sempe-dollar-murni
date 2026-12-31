@@ -12,6 +12,7 @@ What changed in each version that went to production. How versions work:
   is picked from a list so its stock goes up too
 - "Nota tersimpan" stays on the screen after saving. A nota started from the
   round button jumped back to the list before it could be sent
+- The year in the footer follows the date in Indonesia
 - Every date in the admin is picked with the same day, month and year wheels
 - The two photos of the box on the website no longer show a mark in the corner,
   and load faster

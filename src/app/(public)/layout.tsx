@@ -3,6 +3,10 @@ import Footer from "@/components/Footer";
 import ChatWidget from "@/components/Chat/ChatWidget";
 import { publicAi } from "@/lib/ai/public-ai";
 
+// Pages made at build time are made again once a day, so the year in the footer
+// changes without a new release.
+export const revalidate = 86400;
+
 export default function PublicLayout({
   children,
 }: Readonly<{
