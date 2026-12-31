@@ -6,9 +6,10 @@
 // catalog → check and pay in the summary → send the receipt by WhatsApp.
 
 import SempeRings from "./ui/SempeRings";
+import { DateRow, ENTRY_BAR, ENTRY_CARD, EntryHeader } from "./ui/EntryScreen";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiAlertTriangle, FiCalendar, FiCamera, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { formatRupiah } from "@/lib/flavors";
 import { todayWib } from "@/lib/materials";
@@ -61,7 +62,7 @@ type Props = {
   autoSync?: boolean;
   initialDate?: string;
   photoOn?: boolean; // "Scan Nota": the AI fills in the form from a photo
-  startNew?: boolean; // open a new nota right away (the bottom bar's round button)
+  startNew?: boolean; // open a new nota right away ("Catat" → Penjualan)
 };
 
 type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
@@ -84,9 +85,6 @@ const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount
 const paidOf = (r: Receipt) => r.payments.reduce((s, p) => s + p.amount, 0);
 const owedOf = (r: Receipt) => Math.max(0, r.debt - paidOf(r));
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
-// "Jumat, 1 Jan 2027": fits on one line of a small phone.
-const rowDate = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const shiftDay = (iso: string, delta: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 const digits = (s: string, max = 9) => s.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, max);
 
@@ -846,29 +844,17 @@ function NotaForm({
     });
   }
 
-  // The date is one big row; tapping it opens the day, month and year wheels.
   const dateLine = (
-    <DatePicker
+    <DateRow
       label="Tanggal nota"
       value={date}
       min={range?.first}
       max={dateMax}
-      {...yearsAround(date, today)}
       onChange={(iso) => {
         setDate(iso);
         checked("date");
       }}
-      buttonClassName="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-brown/15 bg-cream-soft px-3 py-2 text-left transition active:bg-cream focus-visible:border-terracotta"
-    >
-      <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-terracotta/10 text-xl text-terracotta">
-        <FiCalendar />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base leading-tight text-ink/65">Tanggal</span>
-        <span className="block text-lg leading-snug font-semibold text-ink">{rowDate(date)}</span>
-      </span>
-      <FiChevronDown aria-hidden className="shrink-0 text-xl text-ink/50" />
-    </DatePicker>
+    />
   );
 
   // ---- step 1: which shop -----------------------------------------------------------
@@ -876,23 +862,9 @@ function NotaForm({
     const backToItems = !!editing || totals.qty > 0;
     return (
       <div className="group pb-4" data-hide-tabbar>
-        {/* Phones: the title on the brown band, like the home, and one card half over it */}
-        <header className="max-md:relative max-md:-mx-4 max-md:-mt-4 max-md:overflow-hidden max-md:bg-linear-to-b max-md:from-ink max-md:via-[#6b3a22] max-md:to-terracotta max-md:px-4 max-md:pt-3 max-md:pb-16 md:mb-3">
-          <SempeRings className="md:hidden" />
-          <div className="relative flex items-center justify-between gap-2">
-            <h2 className="text-2xl font-semibold text-cream md:text-ink">{backToItems ? "Ganti toko" : "Nota baru"}</h2>
-            <button
-              type="button"
-              onClick={backToItems ? () => setStage("items") : cancel}
-              className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full bg-cream/15 pr-5 pl-4 text-lg font-semibold text-cream ring-1 ring-cream/25 transition active:bg-cream/25 md:bg-cream md:text-ink md:ring-brown/20"
-            >
-              {backToItems ? <FiChevronLeft aria-hidden /> : <FiX aria-hidden />}
-              {backToItems ? "Kembali" : "Batal"}
-            </button>
-          </div>
-        </header>
+        <EntryHeader title={backToItems ? "Ganti toko" : "Nota baru"} back={backToItems} onLeave={backToItems ? () => setStage("items") : cancel} />
 
-        <section className={`${card} relative z-10 max-md:-mt-12`}>
+        <section className={ENTRY_CARD}>
           {dateLine}
           <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
           <button
@@ -908,7 +880,7 @@ function NotaForm({
 
         {/* At the bottom, in reach of the thumb. Out of the way while the list of shops is open. */}
         {photoOn && !backToItems && (
-          <div className="space-y-2 group-has-[#nota-shop-list]:hidden max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-linear-to-t max-md:from-cream-soft max-md:via-cream-soft max-md:to-cream-soft/0 max-md:px-4 max-md:pt-5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] md:mt-4">
+          <div className={`${ENTRY_BAR} group-has-[#nota-shop-list]:hidden`}>
             <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
             <label className={buttonClass({ size: "lg", className: `min-h-16 text-xl shadow-lg ${ reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-ink"}` })}>
               {reading ? <Spinner className="h-5 w-5" /> : <FiCamera className="text-2xl" />}

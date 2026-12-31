@@ -7,6 +7,9 @@ What changed in each version that went to production. How versions work:
 
 - A new nota on the phone starts tidier: date and shop on one card, the date
   picked with wheels, and "Scan Nota" at the bottom, in reach of the thumb
+- "Catat" in the middle of the phone's bottom bar asks: sale or expense. The home
+  has both as buttons, and an expense has its own short screen, where a material
+  is picked from a list so its stock goes up too
 - Every date in the admin is picked with the same day, month and year wheels
 
 ## 1.0.7 — 2027-01-01

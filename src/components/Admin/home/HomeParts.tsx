@@ -156,7 +156,7 @@ export function HomeShortcuts() {
   const { reminders } = useReminders();
   const shown = HOME_SHORTCUTS.map((s) => s.href);
   // "Semua Menu" gets the dot for reminders of menus that have no round button
-  // here (the nota's dot is on the bottom bar's round button).
+  // here (the nota's dot is on "Catat" and on "Penjualan").
   const othersDue = reminders.some((r) => !shown.includes(r.href) && r.href !== "/admin/sales");
   return (
     <div className="grid grid-cols-3 gap-x-2 gap-y-3">

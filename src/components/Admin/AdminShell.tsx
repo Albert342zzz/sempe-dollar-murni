@@ -29,6 +29,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/season": "Rencana Lebaran",
   "/admin/production-log": "Catat Produksi",
   "/admin/cashbook": "Buku Kas",
+  "/admin/cashbook/new": "Catat Pengeluaran",
   "/admin/accounts": "Kas",
   "/admin/profit": "Laba Rugi",
   "/admin/recap": "Rekap Tahunan",

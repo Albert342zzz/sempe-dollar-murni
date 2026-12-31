@@ -45,6 +45,7 @@ import MonthNav, { ymParam } from "./MonthNav";
 import { inputClass } from "./MaterialForms";
 import Button, { buttonClass } from "@/components/Button";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import LinkSpinner from "@/components/LinkSpinner";
 
 const TABS = [
   { key: "daily", label: "Harian" },
@@ -90,8 +91,7 @@ export default function CashBook({
   const [tab, setTab] = useState<Tab>("daily");
   const [filter, setFilter] = useState<number | null>(null);
   const [editing, setEditing] = useState<CashEntry | null>(null);
-  // Phones: the form in a sheet, and the tapped entry with its buttons.
-  const [adding, setAdding] = useState(false);
+  // Phones: the tapped entry with its buttons.
   const [opened, setOpened] = useState<CashEntry | null>(null);
   const [deleting, setDeleting] = useState<CashEntry | null>(null);
 
@@ -124,9 +124,12 @@ export default function CashBook({
       hero={<MonthCard total={summary.total} business={summary.byGroup.USAHA} household={summary.byGroup.RUMAH} sales={sales} />}
     >
     <div className="space-y-5">
-      <Button size="lg" onClick={() => setAdding(true)} className="md:hidden">
-        <FiPlus className="text-2xl" /> Catat Pengeluaran
-      </Button>
+      <Link href={`/admin/cashbook/new?d=${defaultEntryDate(ym)}`} className={buttonClass({ size: "lg", className: "md:hidden" })}>
+        <LinkSpinner className="h-6 w-6">
+          <FiPlus className="text-2xl" />
+        </LinkSpinner>
+        Catat Pengeluaran
+      </Link>
 
       <div className={PILL_ROW}>
         {TABS.map((t) => (
@@ -333,19 +336,6 @@ export default function CashBook({
       )}
 
       {tab === "categories" && <CategoryManager categories={categories} run={run} pending={pending} />}
-
-      {adding && (
-        <Modal title="Catat Pengeluaran" icon={<FiPlus />} onClose={() => setAdding(false)}>
-          <CashEntryForm
-            categories={categories}
-            suggestions={suggestions}
-            materials={materials}
-            defaultDate={defaultEntryDate(ym)}
-            maxDate={maxDate}
-            onCancel={() => setAdding(false)}
-          />
-        </Modal>
-      )}
 
       {opened && (
         <EntrySheet

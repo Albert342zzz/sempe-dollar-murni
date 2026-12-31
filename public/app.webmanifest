@@ -17,6 +17,7 @@
   ],
   "shortcuts": [
     { "name": "Buat nota baru", "short_name": "Nota baru", "url": "/admin/sales?baru=1", "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Catat pengeluaran", "short_name": "Pengeluaran", "url": "/admin/cashbook/new", "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192" }] },
     { "name": "Absensi", "url": "/admin/attendance", "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192" }] }
   ]
 }
