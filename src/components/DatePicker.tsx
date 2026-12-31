@@ -3,9 +3,11 @@
 // Date field with a "slot machine" picker: day, month and year wheels that
 // snap into place when scrolled (touch, mouse wheel or arrow keys). Opens as a
 // bottom sheet on phones and under the field on desktop (see PickerPanel).
-// Value is an ISO date (YYYY-MM-DD). Days after `max` can't be picked.
+// Value is an ISO date (YYYY-MM-DD). Days before `min` or after `max` can't be
+// picked. The field can look different: pass its content as children and its
+// style as buttonClassName.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FiCalendar } from "react-icons/fi";
 import PickerPanel, { isMobileViewport } from "@/components/PickerPanel";
 import { MONTH_NAMES } from "@/lib/months";
@@ -140,33 +142,37 @@ type Props = {
   value: string; // YYYY-MM-DD
   onChange: (iso: string) => void;
   label: string;
+  min?: string; // earliest selectable date
   max?: string; // latest selectable date
   minYear: number;
   maxYear: number;
   disabled?: boolean;
   className?: string;
+  buttonClassName?: string; // instead of the standard field
+  children?: ReactNode; // instead of the short date and the calendar icon
 };
 
-export default function DatePicker({ value, onChange, label, max, minYear, maxYear, disabled, className = "" }: Props) {
+export default function DatePicker({ value, onChange, label, min, max, minYear, maxYear, disabled, className = "", buttonClassName, children }: Props) {
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [draft, setDraft] = useState<Parts>(() => fromIso(value));
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const firstYear = min ? Math.max(minYear, +min.slice(0, 4)) : minYear;
   const lastYear = max ? Math.min(maxYear, +max.slice(0, 4)) : maxYear;
   const maxParts = max ? fromIso(max) : null;
 
   // Clamp a date into the allowed range and to a real day of its month.
   const clamp = useCallback(
     (p: Parts): Parts => {
-      const y = Math.min(Math.max(p.y, minYear), lastYear);
+      const y = Math.min(Math.max(p.y, firstYear), lastYear);
       let m = p.m;
       if (maxParts && y === maxParts.y) m = Math.min(m, maxParts.m);
       let d = Math.min(p.d, daysIn(y, m));
       if (maxParts && y === maxParts.y && m === maxParts.m) d = Math.min(d, maxParts.d);
-      return { y, m, d };
+      return min && toIso({ y, m, d }) < min ? fromIso(min) : { y, m, d };
     },
-    [minYear, lastYear, maxParts]
+    [firstYear, lastYear, maxParts, min]
   );
 
   function show() {
@@ -192,23 +198,26 @@ export default function DatePicker({ value, onChange, label, max, minYear, maxYe
   const afterMax = (y: number, m: number, d?: number) =>
     !!maxParts && toIso({ y, m, d: d ?? 1 }) > (d === undefined ? toIso({ ...maxParts, d: 1 }) : max!);
 
+  const beforeMin = (y: number, m: number, d?: number) =>
+    !!min && (d === undefined ? toIso({ y, m, d: 1 }).slice(0, 7) < min.slice(0, 7) : toIso({ y, m, d }) < min);
+
   const days: WheelItem[] = Array.from({ length: daysIn(draft.y, draft.m) }, (_, i) => ({
     value: i + 1,
     label: String(i + 1),
-    disabled: afterMax(draft.y, draft.m, i + 1),
+    disabled: afterMax(draft.y, draft.m, i + 1) || beforeMin(draft.y, draft.m, i + 1),
   }));
   const months: WheelItem[] = MONTH_NAMES.map((name, i) => ({
     value: i + 1,
     label: sheet ? name : name.slice(0, 3),
-    disabled: afterMax(draft.y, i + 1),
+    disabled: afterMax(draft.y, i + 1) || beforeMin(draft.y, i + 1),
   }));
-  const years: WheelItem[] = Array.from({ length: lastYear - minYear + 1 }, (_, i) => ({
-    value: minYear + i,
-    label: String(minYear + i),
+  const years: WheelItem[] = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => ({
+    value: firstYear + i,
+    label: String(firstYear + i),
   }));
 
   const today = todayIso();
-  const todayAllowed = (!max || today <= max) && +today.slice(0, 4) >= minYear && +today.slice(0, 4) <= lastYear;
+  const todayAllowed = (!max || today <= max) && (!min || today >= min) && +today.slice(0, 4) >= firstYear && +today.slice(0, 4) <= lastYear;
 
   function onPanelKey(e: KeyboardEvent) {
     if (e.key === "Escape") {
@@ -226,18 +235,18 @@ export default function DatePicker({ value, onChange, label, max, minYear, maxYe
         <button
           type="button"
           onClick={() => confirm(fromIso(today))}
-          className="rounded-lg px-3 py-2 text-sm font-medium text-terracotta transition hover:bg-terracotta/10"
+          className={`rounded-lg px-3 font-medium text-terracotta transition hover:bg-terracotta/10 ${sheet ? "min-h-12 text-base" : "py-2 text-sm"}`}
         >
           Hari ini
         </button>
       )}
-      <button type="button" onClick={close} className="ml-auto rounded-lg px-3 py-2 text-sm text-ink/70 transition hover:bg-cream-soft">
+      <button type="button" onClick={close} className={`ml-auto rounded-lg px-3 text-ink/70 transition hover:bg-cream-soft ${sheet ? "min-h-12 text-base" : "py-2 text-sm"}`}>
         Batal
       </button>
       <button
         type="button"
         onClick={() => confirm()}
-        className={`rounded-lg bg-terracotta font-medium text-white transition hover:bg-brown ${sheet ? "px-6 py-2.5 text-base" : "px-4 py-2 text-sm"}`}
+        className={`rounded-lg bg-terracotta font-medium text-white transition hover:bg-brown ${sheet ? "min-h-12 px-6 text-base" : "px-4 py-2 text-sm"}`}
       >
         Pilih
       </button>
@@ -254,12 +263,16 @@ export default function DatePicker({ value, onChange, label, max, minYear, maxYe
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${longLabel(value)}`}
-        className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-cream-soft px-3 py-2 text-left text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base text-ink outline-none transition hover:border-brown/40 focus-visible:border-terracotta disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={buttonClassName ?? `flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-cream-soft px-3 py-2 text-left text-sm max-md:min-h-13 max-md:rounded-xl max-md:text-base text-ink outline-none transition hover:border-brown/40 focus-visible:border-terracotta disabled:cursor-not-allowed disabled:opacity-60 ${
           open ? "border-terracotta" : "border-brown/20"
         }`}
       >
-        <span className="min-w-0 flex-1 truncate">{longLabel(value)}</span>
-        <FiCalendar className="shrink-0 text-ink/50" aria-hidden />
+        {children ?? (
+          <>
+            <span className="min-w-0 flex-1 truncate">{longLabel(value)}</span>
+            <FiCalendar className="shrink-0 text-ink/50" aria-hidden />
+          </>
+        )}
       </button>
 
       {open && (

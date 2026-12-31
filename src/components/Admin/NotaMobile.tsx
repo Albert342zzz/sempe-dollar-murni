@@ -8,7 +8,7 @@
 import SempeRings from "./ui/SempeRings";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiAlertTriangle, FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
+import { FiAlertTriangle, FiCalendar, FiCamera, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch, FiX } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { formatRupiah } from "@/lib/flavors";
 import { todayWib } from "@/lib/materials";
@@ -38,6 +38,7 @@ import { sendNotaPhoto } from "@/lib/nota-photo/send";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
+import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
@@ -59,7 +60,7 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
-  photoOn?: boolean; // "Foto nota penjualan": the AI fills in the form
+  photoOn?: boolean; // "Scan Nota": the AI fills in the form from a photo
   startNew?: boolean; // open a new nota right away (the bottom bar's round button)
 };
 
@@ -83,7 +84,11 @@ const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount
 const paidOf = (r: Receipt) => r.payments.reduce((s, p) => s + p.amount, 0);
 const owedOf = (r: Receipt) => Math.max(0, r.debt - paidOf(r));
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
+// "Jumat, 1 Jan 2027": fits on one line of a small phone.
+const rowDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const shiftDay = (iso: string, delta: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+const yearsAround = (iso: string, today: string) => ({ minYear: Math.min(+iso.slice(0, 4), +today.slice(0, 4) - 5), maxYear: Math.max(+iso.slice(0, 4), +today.slice(0, 4) + 1) });
 const digits = (s: string, max = 9) => s.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, max);
 
 // A steady colour per shop for its initials badge.
@@ -289,16 +294,7 @@ export default function NotaMobile(props: Props) {
           </button>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Pilih tanggal</span>
-            <input
-              type="date"
-              value={day}
-              max={maxDate ?? undefined}
-              onChange={(e) => openDay(e.target.value)}
-              className="min-h-12 w-full rounded-xl border-2 border-brown/20 bg-cream-soft px-3 text-lg text-ink"
-            />
-          </label>
+          <DatePicker label="Pilih tanggal" value={day} onChange={openDay} max={maxDate ?? undefined} {...yearsAround(day, today)} className="flex-1" />
           {day !== today && (
             <button type="button" onClick={() => openDay(today)} className="min-h-12 shrink-0 rounded-xl border-2 border-brown/25 bg-cream-soft px-4 text-base font-semibold text-ink">
               Hari ini
@@ -649,7 +645,6 @@ function NotaForm({
   const [stage, setStage] = useState<"shop" | "items">(editing || draft ? "items" : "shop");
   const [sheetKeys, setSheetKeys] = useState<string[] | null>(null);
   const [date, setDate] = useState(startDate);
-  const [changingDate, setChangingDate] = useState(false);
   const [customer, setCustomer] = useState(editing?.customer ?? draft?.customer ?? "");
   const [items, setItems] = useState<DraftItems>(() => (editing && draftFromLines(editing.lines, flavorIds, sizes)) || (draft ? repriced(draft.items, draft.customer) : {}));
   const [size, setSize] = useState<string | null>(null);
@@ -852,60 +847,73 @@ function NotaForm({
     });
   }
 
+  // The date is one big row; tapping it opens the day, month and year wheels.
   const dateLine = (
-    <div>
-      <p className="text-base font-medium text-ink/70">Tanggal</p>
-      <p className="text-xl font-semibold text-ink">{longDate(date)}</p>
-      {changingDate ? (
-        <input
-          type="date"
-          aria-label="Tanggal nota"
-          value={date}
-          min={range?.first}
-          max={dateMax}
-          onChange={(e) => {
-            if (!e.target.value) return;
-            setDate(e.target.value);
-            checked("date");
-          }}
-          className={`${bigInput} mt-3`}
-        />
-      ) : (
-        <button type="button" onClick={() => setChangingDate(true)} className={`${linkButton} mt-1`}>
-          Ganti tanggal
-        </button>
-      )}
-    </div>
+    <DatePicker
+      label="Tanggal nota"
+      value={date}
+      min={range?.first}
+      max={dateMax}
+      {...yearsAround(date, today)}
+      onChange={(iso) => {
+        setDate(iso);
+        checked("date");
+      }}
+      buttonClassName="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-brown/15 bg-cream-soft px-3 py-2 text-left transition active:bg-cream focus-visible:border-terracotta"
+    >
+      <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-terracotta/10 text-xl text-terracotta">
+        <FiCalendar />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base leading-tight text-ink/65">Tanggal</span>
+        <span className="block text-lg leading-snug font-semibold text-ink">{rowDate(date)}</span>
+      </span>
+      <FiChevronDown aria-hidden className="shrink-0 text-xl text-ink/50" />
+    </DatePicker>
   );
 
   // ---- step 1: which shop -----------------------------------------------------------
   if (stage === "shop") {
     const backToItems = !!editing || totals.qty > 0;
     return (
-      <div className="space-y-4 pb-4" data-hide-tabbar>
-        <section className={card}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-2xl font-semibold text-ink">{editing ? "Ganti toko" : "Nota baru"}</p>
-            {backToItems ? (
-              <button type="button" onClick={() => setStage("items")} className={linkButton}>
-                Kembali
-              </button>
-            ) : (
-              <button type="button" onClick={cancel} className={linkButton}>
-                Batal
-              </button>
-            )}
+      <div className="group pb-4" data-hide-tabbar>
+        {/* Phones: the title on the brown band, like the home, and one card half over it */}
+        <header className="max-md:relative max-md:-mx-4 max-md:-mt-4 max-md:overflow-hidden max-md:bg-linear-to-b max-md:from-ink max-md:via-[#6b3a22] max-md:to-terracotta max-md:px-4 max-md:pt-3 max-md:pb-16 md:mb-3">
+          <SempeRings className="md:hidden" />
+          <div className="relative flex items-center justify-between gap-2">
+            <h2 className="text-2xl font-semibold text-cream md:text-ink">{backToItems ? "Ganti toko" : "Nota baru"}</h2>
+            <button
+              type="button"
+              onClick={backToItems ? () => setStage("items") : cancel}
+              className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full bg-cream/15 pr-5 pl-4 text-lg font-semibold text-cream ring-1 ring-cream/25 transition active:bg-cream/25 md:bg-cream md:text-ink md:ring-brown/20"
+            >
+              {backToItems ? <FiChevronLeft aria-hidden /> : <FiX aria-hidden />}
+              {backToItems ? "Kembali" : "Batal"}
+            </button>
           </div>
+        </header>
+
+        <section className={`${card} relative z-10 max-md:-mt-12`}>
           {dateLine}
+          <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
+          <button
+            type="button"
+            onClick={() => chooseShop("", null)}
+            className="mt-2 -mb-2 flex min-h-12 w-full items-center justify-center gap-1 rounded-xl text-lg font-semibold text-ink/75 transition active:bg-cream-soft"
+          >
+            Lanjut tanpa nama toko <FiChevronRight aria-hidden />
+          </button>
         </section>
 
-        {!backToItems && draftCard}
+        {!backToItems && draftCard && <div className="mt-4">{draftCard}</div>}
 
+        {/* At the bottom, in reach of the thumb. Out of the way while the list of shops is open. */}
         {photoOn && !backToItems && (
-          <div className="space-y-2">
-            <label className={buttonClass({ variant: "secondary", size: "lg", className: reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-terracotta" })}>
+          <div className="space-y-2 group-has-[#nota-shop-list]:hidden max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-linear-to-t max-md:from-cream-soft max-md:via-cream-soft max-md:to-cream-soft/0 max-md:px-4 max-md:pt-5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] md:mt-4">
+            <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
+            <label className={buttonClass({ size: "lg", className: `min-h-16 text-xl shadow-lg ${ reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-ink"}` })}>
               {reading ? <Spinner className="h-5 w-5" /> : <FiCamera className="text-2xl" />}
-              {reading ? "Membaca foto…" : "Foto nota penjualan"}
+              {reading ? "Membaca foto…" : "Scan Nota"}
               <input
                 type="file"
                 accept="image/*"
@@ -918,15 +926,8 @@ function NotaForm({
                 }}
               />
             </label>
-            <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
           </div>
         )}
-
-        <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
-
-        <button type="button" onClick={() => chooseShop("", null)} className={bigSecondary}>
-          Lanjut tanpa nama toko
-        </button>
       </div>
     );
   }
@@ -959,7 +960,7 @@ function NotaForm({
               setStage("shop");
               toTop();
             }}
-            className={linkButton}
+            className={buttonClass({ variant: "secondary", size: "sm", className: "mt-2 rounded-full px-4" })}
           >
             Ganti toko
           </button>
@@ -1235,8 +1236,8 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
   const row = "flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left text-xl text-ink active:bg-cream [overflow-wrap:anywhere]";
 
   return (
-    <div ref={boxRef} className="relative">
-      <label htmlFor="nota-shop" className="mb-1 block px-1 text-lg font-semibold text-ink">
+    <div ref={boxRef} className="relative mt-4">
+      <label htmlFor="nota-shop" className="mb-1.5 block px-1 text-lg font-semibold text-ink">
         Untuk toko mana?
       </label>
       <div className="relative">
@@ -1257,8 +1258,8 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
             setOpen(true);
           }}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          placeholder="Ketuk untuk pilih atau cari toko"
-          className={`${bigInput} pl-12`}
+          placeholder="Pilih atau cari toko"
+          className="min-h-16 w-full rounded-2xl border border-brown/15 bg-cream-soft pr-4 pl-12 text-lg text-ink outline-none placeholder:text-ink/50 focus:border-terracotta focus-visible:outline-0!"
         />
       </div>
       {open && (
