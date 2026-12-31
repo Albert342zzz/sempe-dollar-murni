@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { formatPacks, formatQty, type Pack } from "@/lib/materials";
+import { textLink } from "@/components/Button";
 import type { packagingUse, UsageRow } from "@/lib/production";
 
 export const qtyWithPacks = (qty: number, unit: string, pack: Pack | null) => {
@@ -26,7 +27,7 @@ export function UsageRows({ rows, soft = false }: { rows: UsageRow[]; soft?: boo
               {short ? (
                 <>
                   stok {formatQty(Math.max(0, r.available))} {r.unit}, kurang {formatQty(-r.after)} {r.unit} ·{" "}
-                  <Link href={`/admin/materials/${r.materialId}`} className="underline">
+                  <Link href={`/admin/materials/${r.materialId}`} className={textLink}>
                     catat pembelian
                   </Link>
                 </>
@@ -54,7 +55,7 @@ export function PackagingUsage({ use, sizeLabel }: { use: ReturnType<typeof pack
           {uncounted.length > 0 && (
             <p>
               Belum dipotong karena stoknya belum pernah dihitung: {uncounted.join(", ")}.{" "}
-              <Link href="/admin/materials" className="font-medium text-terracotta underline">
+              <Link href="/admin/materials" className={textLink}>
                 Isi stoknya
               </Link>
             </p>
@@ -62,7 +63,7 @@ export function PackagingUsage({ use, sizeLabel }: { use: ReturnType<typeof pack
           {unsetSizes.length > 0 && (
             <p>
               Kemasan untuk {unsetSizes.map((id) => sizeLabel.get(id) ?? "?").join(", ")} belum diatur.{" "}
-              <Link href="/admin/recipes" className="font-medium text-terracotta underline">
+              <Link href="/admin/recipes" className={textLink}>
                 Atur kemasan
               </Link>
             </p>

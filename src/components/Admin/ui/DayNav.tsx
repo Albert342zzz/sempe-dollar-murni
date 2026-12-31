@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { FiCalendar, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiCalendar, FiChevronLeft, FiChevronRight, FiRotateCcw } from "react-icons/fi";
 import DatePicker from "@/components/DatePicker";
 import LinkSpinner from "@/components/LinkSpinner";
 import Spinner from "@/components/Spinner";
@@ -59,8 +59,11 @@ export default function DayNav({ date, today, maxDate }: { date: string; today: 
         )}
       </nav>
       {date !== today && (
-        <Link href={href(today)} className="mt-2 flex min-h-11 items-center justify-center gap-2 text-base font-semibold text-cream underline underline-offset-4">
-          Kembali ke hari ini <LinkSpinner />
+        <Link href={href(today)} className="mx-auto mt-3 flex min-h-11 w-fit items-center gap-2 rounded-full bg-cream/15 px-5 text-base font-semibold text-cream ring-1 ring-cream/25 transition active:bg-cream/25">
+          <LinkSpinner className="h-4 w-4">
+            <FiRotateCcw aria-hidden />
+          </LinkSpinner>
+          Kembali ke hari ini
         </Link>
       )}
     </>

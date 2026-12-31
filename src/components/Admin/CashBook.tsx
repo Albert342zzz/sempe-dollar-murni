@@ -321,7 +321,7 @@ export default function CashBook({
               {filter !== null && (
                 <button
                   onClick={() => setFilter(null)}
-                  className="mt-2 cursor-pointer text-xs font-medium text-terracotta hover:underline"
+                  className={buttonClass({ variant: "soft", size: "sm", className: "mt-3" })}
                 >
                   Tampilkan semua
                 </button>

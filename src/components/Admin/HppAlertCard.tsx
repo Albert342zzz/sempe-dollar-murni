@@ -95,7 +95,7 @@ export default async function HppAlertCard() {
           </ul>
           <Link
             href="/admin/recipes"
-            className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-terracotta hover:underline"
+            className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-terracotta hover:text-brown"
           >
             Lihat dampaknya <FiArrowRight />
           </Link>
@@ -123,7 +123,7 @@ export default async function HppAlertCard() {
           </ul>
           <Link
             href="/admin/recipes"
-            className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-terracotta hover:underline"
+            className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-terracotta hover:text-brown"
           >
             Semua HPP &amp; untung <FiArrowRight />
           </Link>

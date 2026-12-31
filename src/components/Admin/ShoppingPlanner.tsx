@@ -7,7 +7,7 @@ import { formatRupiah } from "@/lib/flavors";
 import { formatPacks, formatQty, packsToBuy } from "@/lib/materials";
 import { shoppingList, type PlannedProduct } from "@/lib/hpp";
 import type { HppData } from "@/lib/hpp-data";
-import { buttonClass } from "@/components/Button";
+import { buttonClass, textLink } from "@/components/Button";
 import { pillClass } from "@/components/Admin/ui/pills";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 
@@ -175,7 +175,7 @@ export default function ShoppingPlanner({
           {incomplete && (
             <Link
               href="/admin/recipes"
-              className="inline-block font-medium text-terracotta underline"
+              className={`${textLink} inline-block`}
             >
               Lengkapi di Resep &amp; HPP
             </Link>
@@ -265,7 +265,7 @@ export default function ShoppingPlanner({
                     <td className="px-5 py-3">
                       <Link
                         href={`/admin/materials/${m.id}`}
-                        className="font-medium text-ink hover:text-terracotta hover:underline"
+                        className="font-medium text-ink hover:text-terracotta"
                       >
                         {m.name}
                       </Link>

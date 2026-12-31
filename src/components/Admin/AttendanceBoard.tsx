@@ -329,13 +329,13 @@ function EmployeeRow({
           <p className="truncate font-medium text-ink">{employee.name}</p>
           <p className="text-xs text-ink/50">
             {opening && <span>{opening}</span>}
-            {opening && count.ijin > 0 && " · "}
+            {opening && count.ijin > 0 && " "}
             {count.ijin > 0 && (
               <button
                 type="button"
                 onClick={() => setShowLeaves((v) => !v)}
                 aria-expanded={showLeaves}
-                className="text-ink/60 underline decoration-dotted underline-offset-2 hover:text-ink"
+                className="mt-1 inline-block rounded-full bg-terracotta/10 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-terracotta hover:bg-terracotta/20"
               >
                 {count.ijin}× ijin
               </button>

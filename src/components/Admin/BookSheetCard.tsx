@@ -160,7 +160,7 @@ export default function BookSheetCard({ kind, title, description, tabs, year, se
                   onClick={() => {
                     if (confirm(`Lepas Google Sheets ${title} dari web? File di Drive tidak dihapus.`)) run("unlink", () => actions.unlink());
                   }}
-                  className="underline-offset-2 hover:text-ink hover:underline"
+                  className="font-medium text-terracotta hover:text-brown"
                 >
                   Ganti link
                 </button>

@@ -155,7 +155,7 @@ export default function SheetSyncPanel({ year, month, configured, serviceEmail, 
                   onClick={() => {
                     if (confirm(`Lepas Google Sheets ${year} dari web? File di Drive tidak dihapus.`)) run("unlink", () => unlinkSpreadsheet(year));
                   }}
-                  className="underline-offset-2 hover:text-ink hover:underline"
+                  className="font-medium text-terracotta hover:text-brown"
                 >
                   Ganti link
                 </button>
