@@ -3,7 +3,8 @@
 export const contact = {
   whatsapp: "628129299710", // format internasional, tanpa tanda "+"
   whatsappDisplay: "0812-9299-710",
-  email: "info@sempedollarmurni.com",
+  // null until the business address exists; it is then left out everywhere.
+  email: null as string | null,
   address:
     "Jl. Kartini No.42, Margosari, Kertosari, Kec. Temanggung, Kabupaten Temanggung, Jawa Tengah 56216",
   hours: "Setiap Hari, 07.00 - 22.00 WIB",

@@ -1,5 +1,6 @@
 import { flavors } from "@/lib/flavors";
 import { limitByIp } from "@/lib/rate-limit";
+import { publicAi } from "@/lib/ai/public-ai";
 import { generateText } from "@/lib/ai/text";
 
 // Flavor recommendation based on customer preference (AI + template fallback).
@@ -31,6 +32,7 @@ const RECOMMEND_LIMIT = 10;
 const RECOMMEND_WINDOW_MS = 5 * 60 * 1000;
 
 export async function POST(req: Request) {
+  if (!publicAi()) return new Response(null, { status: 404 });
   let pref = "";
   try {
     const body = await req.json();

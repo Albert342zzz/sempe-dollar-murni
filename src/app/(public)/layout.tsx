@@ -1,6 +1,7 @@
 import Header from "@/components/Header/Header";
 import Footer from "@/components/Footer";
 import ChatWidget from "@/components/Chat/ChatWidget";
+import { publicAi } from "@/lib/ai/public-ai";
 
 export default function PublicLayout({
   children,
@@ -20,7 +21,7 @@ export default function PublicLayout({
         {children}
       </main>
       <Footer />
-      <ChatWidget />
+      {publicAi() && <ChatWidget />}
     </div>
   );
 }
