@@ -1,3 +1,10 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+# Which packages may run their own script while being installed. pnpm 11 stops
+# the installation when a package with a script is missing here.
+allowBuilds:
+  "@google/genai": true
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true
+  protobufjs: true
+  sharp: false # comes ready-made
+  unrs-resolver: false # comes ready-made
