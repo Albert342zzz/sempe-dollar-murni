@@ -8,6 +8,7 @@ import WhatsAppLink from "@/components/WhatsAppLink";
 import { contact, waLink } from "@/lib/contact";
 import { eloquia } from "@/lib/fonts";
 import { isDemoMode } from "@/lib/demo/guard";
+import { todayWib } from "@/lib/materials";
 
 const menuLinks = [
   { label: "Tentang", href: "/about" },
@@ -34,7 +35,7 @@ function ColHeading({ children }: { children: React.ReactNode }) {
 }
 
 export default function Footer() {
-  const year = new Date().getFullYear();
+  const year = todayWib().slice(0, 4); // the servers run on UTC, 7 hours behind
 
   return (
     <footer className="relative bg-ink text-cream/70">
