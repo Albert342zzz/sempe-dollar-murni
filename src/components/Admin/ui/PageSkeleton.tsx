@@ -24,7 +24,7 @@ export default function PageSkeleton({ nav, hero, stats = 0, actions = 0, tabs =
             <Skeleton className="h-5 w-56 rounded-md max-md:bg-cream/20 md:h-7 md:w-44" />
             <Skeleton className="mt-2 hidden h-4 w-96 max-w-full rounded-md md:block" />
           </div>
-          {nav && <Skeleton className="mt-3 h-12 rounded-2xl max-md:bg-cream/15 md:mt-0 md:h-8 md:w-44 md:rounded-lg" />}
+          {nav && <Skeleton className="mt-3 h-12 rounded-2xl max-md:bg-cream-soft/90 md:mt-0 md:h-8 md:w-44 md:rounded-lg" />}
         </div>
         {hero && <div className="relative mt-3 h-44 animate-pulse rounded-3xl bg-cream-soft/90 md:hidden" />}
       </div>
