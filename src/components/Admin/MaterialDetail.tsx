@@ -413,11 +413,11 @@ export default function MaterialDetail({
                     )}
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       {m.productionId ? (
-                        <Link href="/admin/production-log" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
+                        <Link href="/admin/production-log" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:text-brown">
                           Dari produksi
                         </Link>
                       ) : m.repackId ? (
-                        <Link href="/admin/stock" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:underline">
+                        <Link href="/admin/stock" className="rounded-lg px-2 py-2 text-xs font-medium text-terracotta hover:text-brown">
                           Dari ubah kemasan
                         </Link>
                       ) : (

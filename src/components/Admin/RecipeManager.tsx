@@ -26,7 +26,7 @@ import {
   type SizeInfo,
 } from "@/lib/hpp";
 import Select from "@/components/Select";
-import Button from "@/components/Button";
+import Button, { textLink } from "@/components/Button";
 import Skeleton from "@/components/Skeleton";
 import Spinner from "@/components/Spinner";
 import AdminPage from "./ui/AdminPage";
@@ -221,7 +221,7 @@ export default function RecipeManager({
       {data.materials.length === 0 && (
         <p className="rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
           Belum ada bahan.{" "}
-          <Link href="/admin/materials" className="font-medium text-terracotta underline">
+          <Link href="/admin/materials" className={textLink}>
             Tambah Bahan Baku
           </Link>{" "}
           dulu, lalu isi resepnya di sini.
@@ -796,7 +796,7 @@ function HistoryTab({
       <div className="admin-card p-10 text-center text-sm text-ink/60">
         Belum ada produksi dengan harga lengkap. HPP per kg terkunci setiap kali
         mencatat di{" "}
-        <Link href="/admin/production-log" className="font-medium text-terracotta underline">
+        <Link href="/admin/production-log" className={textLink}>
           Catat Produksi
         </Link>
         , lalu riwayatnya tampil di sini.

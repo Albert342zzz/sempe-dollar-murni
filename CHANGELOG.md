@@ -14,6 +14,7 @@ What changed in each version that went to production. How versions work:
   round button jumped back to the list before it could be sent
 - On the phone the day, month or year of a page stands out as a light card, and in
   Absensi the employees follow right below it
+- Small actions are tinted buttons instead of underlined text
 - The year in the footer follows the date in Indonesia
 - Every date in the admin is picked with the same day, month and year wheels
 - The two photos of the box on the website no longer show a mark in the corner,

@@ -3,13 +3,13 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiEdit2, FiPlus, FiSave, FiSliders, FiTrash2, FiX } from "react-icons/fi";
+import { FiChevronRight, FiEdit2, FiPlus, FiSave, FiSliders, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { SOURCE_LABEL, type Flow, type FlowSource, type KasOpening, type KasPeriod } from "@/lib/kas";
 import { adjustKas, deleteTransaction, saveOpening, saveTransaction, type KasResult, type TransactionInput } from "@/app/admin/accounts/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
-import { buttonClass } from "@/components/Button";
+import { buttonClass, textLink } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import LinkSpinner from "@/components/LinkSpinner";
@@ -153,9 +153,11 @@ function MonthSum({ month }: { month: KasPeriod }) {
           <div key={l.source} className={row}>
             <dt className="text-ink/70">
               {l.href ? (
-                <Link href={l.href} className="inline-flex min-h-11 items-center gap-2 underline decoration-brown/30 underline-offset-4 hover:text-terracotta md:min-h-0">
+                <Link href={l.href} className="inline-flex min-h-11 items-center gap-1 font-medium text-ink hover:text-terracotta md:min-h-0">
                   {l.label}
-                  <LinkSpinner className="h-4 w-4" />
+                  <LinkSpinner className="h-4 w-4">
+                    <FiChevronRight aria-hidden className="text-terracotta" />
+                  </LinkSpinner>
                 </Link>
               ) : (
                 l.label
@@ -175,7 +177,7 @@ function MonthSum({ month }: { month: KasPeriod }) {
       </dl>
       <p className="mt-2 text-sm text-ink/60 md:text-xs">
         Kas adalah uang yang ada, bukan untung. Untung ada di{" "}
-        <Link href="/admin/profit" className="font-medium text-terracotta underline">
+        <Link href="/admin/profit" className={textLink}>
           Laba Rugi
         </Link>
         .

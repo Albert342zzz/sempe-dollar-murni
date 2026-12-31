@@ -12,6 +12,7 @@ import {
   FiCheck,
 } from "react-icons/fi";
 import { flavors, sizes, formatRupiah } from "@/lib/flavors";
+import { textLink } from "@/components/Button";
 import BestSellerBadge from "@/components/Product/BestSellerBadge";
 import { priceFor, type PriceMap } from "@/lib/prices";
 import { waLink } from "@/lib/contact";
@@ -221,7 +222,7 @@ export default function ProductShowcase({ prices }: { prices: PriceMap }) {
               rasa sekaligus?{" "}
               <Link
                 href="/login?next=/product"
-                className="text-terracotta hover:underline"
+                className={textLink}
               >
                 Login dulu
               </Link>{" "}

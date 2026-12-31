@@ -79,7 +79,6 @@ const bigSecondary = buttonClass({ variant: "secondary", size: "lg" });
 const bigInput =
   "min-h-14 w-full rounded-2xl border-2 border-brown/25 bg-cream-soft px-4 text-xl text-ink outline-none focus:border-terracotta";
 const card = "admin-card p-4";
-const linkButton = "min-h-12 shrink-0 rounded-xl text-lg font-semibold text-terracotta underline underline-offset-4";
 
 const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount, 0);
 const paidOf = (r: Receipt) => r.payments.reduce((s, p) => s + p.amount, 0);
@@ -595,7 +594,7 @@ function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue
       <button
         type="button"
         onClick={() => window.confirm("Hapus nota yang belum selesai ini?") && onDrop()}
-        className={`${linkButton} mt-1 w-full`}
+        className={buttonClass({ variant: "soft", size: "lg", className: "mt-2" })}
       >
         Hapus
       </button>
@@ -1178,7 +1177,7 @@ function PhotoCompare({ url }: { url: string | null }) {
         <button type="button" onClick={() => setLarge(!large)} aria-expanded={large} className="mt-3 block w-full overflow-hidden rounded-xl border-2 border-brown/20 bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element -- a local photo, never uploaded for display */}
           <img src={url} alt="Foto nota penjualan" className={large ? "w-full" : "h-44 w-full object-cover object-center"} />
-          <span className="block py-2 text-center text-lg font-semibold text-terracotta underline underline-offset-4">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
+          <span className="block bg-terracotta/10 py-2.5 text-center text-lg font-semibold text-terracotta">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
         </button>
       )}
     </section>
@@ -1407,12 +1406,12 @@ function ItemRow({
         </div>
       </div>
       {qty > 0 ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 text-base text-ink/80 [overflow-wrap:anywhere]">
             Subtotal <span className="font-semibold text-ink tabular-nums">{formatRupiah(qty * price)}</span>
           </span>
           {!editingPrice && (
-            <button type="button" onClick={() => setEditingPrice(true)} className="min-h-10 px-1 text-base font-medium text-terracotta underline underline-offset-4">
+            <button type="button" onClick={() => setEditingPrice(true)} className={buttonClass({ variant: "secondary", size: "sm" })}>
               Ubah harga
             </button>
           )}
