@@ -3,7 +3,7 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
-## 1.0.0 — in progress
+## 1.0.0 — 2026-12-31
 
 The first version the business runs on: the web becomes the master book for
 2027, with Google Sheets as a protected copy.
