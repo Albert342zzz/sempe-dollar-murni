@@ -111,10 +111,26 @@ jobs:
       - name: Types with the MySQL client
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
 
-      # What the hosting does: an empty MariaDB database, and only `build`.
-      - name: Build like the hosting
-        env:
-          DATABASE_URL: mysql://root:test@127.0.0.1:3307/hosting
-          AUTH_SECRET: dummy-ci-secret-0123456789abcdef0123456789ab
-          NEXT_PUBLIC_SITE_URL: https://example.com
-        run: pnpm build && pnpm exec prisma migrate status
+  # The hosting has an older Linux, its own pnpm and an empty MariaDB database,
+  # and only runs `pnpm install`, `pnpm run build` and the start command.
+  hosting:
+    name: Runs like on the hosting
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:12.3
+        env: { MARIADB_ROOT_PASSWORD: test }
+        ports: ["3307:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install, build and start
+        run: >-
+          docker run --rm --network host -v "$PWD:/src:ro"
+          -e PNPM_VERSION=11.29.0
+          -e DATABASE_URL=mysql://root:test@127.0.0.1:3307/hosting
+          -e AUTH_SECRET=dummy-ci-secret-0123456789abcdef0123456789ab
+          -e NEXT_PUBLIC_SITE_URL=https://example.com
+          almalinux:8 bash /src/scripts/hosting-check.sh
