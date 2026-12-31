@@ -21,6 +21,7 @@ import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import { shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass } from "@/components/Admin/MaterialForms";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
 import Spinner from "@/components/Spinner";
@@ -146,6 +147,7 @@ export default function SalesEntryManager(props: Props) {
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [payingId, setPayingId] = useState<number | null>(null);
+  const request = useRequestKey();
 
   // A date picked in another month opens that month, keeping the date.
   function pickDate(value: string) {
@@ -185,6 +187,7 @@ export default function SalesEntryManager(props: Props) {
   }
 
   function resetForm() {
+    request.next();
     setEditingId(null);
     setCustomer("");
     setNote("");
@@ -238,6 +241,7 @@ export default function SalesEntryManager(props: Props) {
           note,
           debt: debtAmount,
           lines: lines.map((l) => ({ flavorId: l.flavorId, sizeLabel: l.size, qty: Number(l.qty), unitPrice: Number(l.price) })),
+          requestKey: request.key(),
         });
         if (!res.ok && res.duplicate) {
           if (window.confirm(res.error)) send(true);

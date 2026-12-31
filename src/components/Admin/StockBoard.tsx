@@ -12,6 +12,7 @@ import { inputClass } from "@/components/Admin/MaterialForms";
 import LeftoverCard from "@/components/Admin/LeftoverCard";
 import RepackForm from "@/components/Admin/RepackForm";
 import type { StockMaterial } from "@/lib/production";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
@@ -332,6 +333,7 @@ function EntryForm({
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const request = useRequestKey();
   const byKey = new Map(lines.map((l) => [l.key, l]));
   const filled = Object.entries(values).filter(([, v]) => v !== "");
 
@@ -344,7 +346,7 @@ function EntryForm({
     });
     start(async () => {
       try {
-        const res = await saveStockEntry({ date, type, note, items });
+        const res = await saveStockEntry({ date, type, note, items, requestKey: request.key() });
         if (res.ok) onDone();
         else setError(res.error ?? "Gagal menyimpan.");
       } catch {

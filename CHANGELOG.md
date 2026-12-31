@@ -38,6 +38,8 @@ The first version the business runs on: the web becomes the master book for
 - Production can run on ordinary Node.js hosting; its build updates the database first
 - Runs on MySQL and MariaDB as well as PostgreSQL, tested to give the same results
 - Fixed: two phones adding the same new shop at the same moment no longer gives an error
+- Fixed: two phones paying the same debt at the same moment can no longer pay it twice
+- Fixed: "Coba lagi" after a lost connection no longer records the same sale, payment or stock twice
 
 ### Website
 - Orders go through WhatsApp only; the cart and customer accounts are switched off

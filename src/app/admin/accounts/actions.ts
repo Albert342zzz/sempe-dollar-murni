@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
+import { Refused, saveOnce } from "@/lib/save-once";
 import { MAX_AMOUNT } from "@/lib/cashbook";
 import { maxEntryDate } from "@/lib/sales-month";
 import { kasAt } from "@/lib/kas";
@@ -71,6 +72,7 @@ export type TransactionInput = {
   amount: number;
   label: string;
   note: string;
+  requestKey?: string; // the same for every try (lib/save-once.ts)
 };
 
 export async function saveTransaction(input: TransactionInput): Promise<KasResult> {
@@ -88,7 +90,11 @@ export async function saveTransaction(input: TransactionInput): Promise<KasResul
     if (!row) return NO_OPENING;
     // Earlier money is already inside the opening balance; it would not count.
     if (input.date < row.openingDate.toISOString().slice(0, 10)) return { ok: false, error: "Tanggal sebelum saldo awal Kas." };
-    await prisma.cashTransaction.create({ data: { date: toDate(input.date), type: input.type, accountId: row.id, amount, label, note } });
+    const data = { date: toDate(input.date), type: input.type, accountId: row.id, amount, label, note };
+    const saved = await saveOnce({ key: input.requestKey, action: "saveTransaction", content: data }, async (tx) => {
+      await tx.cashTransaction.create({ data });
+    });
+    if (!saved.ok) return saved;
     revalidate();
     return { ok: true };
   } catch (e) {
@@ -109,7 +115,7 @@ export async function deleteTransaction(id: number): Promise<KasResult> {
 
 // "Cocokkan Kas": records the difference between the money that is really
 // there and the app's Kas at the end of `date`.
-export async function adjustKas(date: string, actual: number): Promise<KasResult> {
+export async function adjustKas(date: string, actual: number, requestKey?: string): Promise<KasResult> {
   if (!(await isAdmin())) return DENIED;
   const dateError = checkDate(date);
   if (dateError) return { ok: false, error: dateError };
@@ -118,21 +124,26 @@ export async function adjustKas(date: string, actual: number): Promise<KasResult
   try {
     const [row, opening] = await Promise.all([kasRow(), loadKasOpening()]);
     if (!row || !opening) return NO_OPENING;
-    const current = kasAt(opening, await loadFlows(opening.date), date);
-    if (current === null) return { ok: false, error: "Tanggal sebelum saldo awal Kas." };
-    const diff = counted - current;
-    if (diff === 0) return { ok: false, error: "Sudah cocok, tidak ada yang perlu disesuaikan." };
-    if (Math.abs(diff) > MAX_AMOUNT) return { ok: false, error: "Selisih terlalu besar. Cek saldo awal Kas." };
-    await prisma.cashTransaction.create({
-      data: {
-        date: toDate(date),
-        type: diff > 0 ? "MASUK" : "KELUAR",
-        accountId: row.id,
-        amount: Math.abs(diff),
-        label: ADJUSTMENT,
-        note: `Uang dihitung ${counted.toLocaleString("id-ID")}`,
-      },
+    const saved = await saveOnce({ key: requestKey, action: "adjustKas", content: [date, counted] }, async (tx) => {
+      // One at a time: two counts at once would both record the same difference.
+      await tx.$queryRaw`SELECT id FROM "CashAccount" WHERE id = ${row.id} FOR UPDATE`;
+      const current = kasAt(opening, await loadFlows(opening.date), date);
+      if (current === null) throw new Refused("Tanggal sebelum saldo awal Kas.");
+      const diff = counted - current;
+      if (diff === 0) throw new Refused("Sudah cocok, tidak ada yang perlu disesuaikan.");
+      if (Math.abs(diff) > MAX_AMOUNT) throw new Refused("Selisih terlalu besar. Cek saldo awal Kas.");
+      await tx.cashTransaction.create({
+        data: {
+          date: toDate(date),
+          type: diff > 0 ? "MASUK" : "KELUAR",
+          accountId: row.id,
+          amount: Math.abs(diff),
+          label: ADJUSTMENT,
+          note: `Uang dihitung ${counted.toLocaleString("id-ID")}`,
+        },
+      });
     });
+    if (!saved.ok) return saved;
     revalidate();
     return { ok: true };
   } catch (e) {

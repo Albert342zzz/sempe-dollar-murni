@@ -6,6 +6,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
+import { saveOnce } from "@/lib/save-once";
 import { loadHppData } from "@/lib/hpp-data";
 import { PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
 import type { Prisma } from "@/generated/prisma/client";
@@ -77,6 +78,7 @@ export type MovementInput = {
   brand: string;
   supplier: string;
   note: string;
+  requestKey?: string; // new ones: the same for every try (lib/save-once.ts)
 };
 
 const DENIED: MaterialResult = { ok: false, error: "Tidak diizinkan." };
@@ -172,27 +174,29 @@ async function nameTaken(name: string, exceptId?: number) {
   });
 }
 
-// Runs a ledger change while holding a lock on the material, then rejects it
+// Makes a ledger change while holding a lock on the material, then rejects it
 // if stock would be negative at any point in the timeline. Packaging that is
 // short already may stay short: a purchase or count that helps must go through.
-async function changeLedger(
+async function changeLedgerIn(
+  tx: Prisma.TransactionClient,
   materialId: number,
   change: (tx: Prisma.TransactionClient) => Promise<unknown>
 ) {
-  await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
-    const ledger = async () => (await tx.materialMovement.findMany({ where: { materialId } })).map(toMovement);
-    const shortBefore = deepestShortage(await ledger());
-    await change(tx);
-    const rows = await ledger();
-    const { negativeOn } = replayMovements(rows);
-    if (negativeOn && deepestShortage(rows) > shortBefore) {
-      throw new UserError(
-        `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
-      );
-    }
-  });
+  await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
+  const ledger = async () => (await tx.materialMovement.findMany({ where: { materialId } })).map(toMovement);
+  const shortBefore = deepestShortage(await ledger());
+  await change(tx);
+  const rows = await ledger();
+  const { negativeOn } = replayMovements(rows);
+  if (negativeOn && deepestShortage(rows) > shortBefore) {
+    throw new UserError(
+      `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
+    );
+  }
 }
+
+const changeLedger = (materialId: number, change: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+  prisma.$transaction((tx) => changeLedgerIn(tx, materialId, change));
 
 function movementData(input: MovementInput) {
   const isBuy = input.type === "BELI";
@@ -343,9 +347,11 @@ export async function addMovement(
   const error = checkMovement(input);
   if (error) return { ok: false, error };
   try {
-    await changeLedger(materialId, (tx) =>
-      tx.materialMovement.create({ data: { materialId, ...movementData(input) } })
+    const data = { materialId, ...movementData(input) };
+    const saved = await saveOnce({ key: input.requestKey, action: "addMovement", content: data }, (tx) =>
+      changeLedgerIn(tx, materialId, () => tx.materialMovement.create({ data }))
     );
+    if (!saved.ok) return saved;
   } catch (e) {
     return fail(e);
   }

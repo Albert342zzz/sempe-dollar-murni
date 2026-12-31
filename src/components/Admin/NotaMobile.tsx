@@ -39,6 +39,7 @@ import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
 import Spinner from "@/components/Spinner";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
 
@@ -657,6 +658,8 @@ function NotaForm({
   const [note, setNote] = useState(editing?.note ?? draft?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Continuing a nota keeps its key: its last save may have gone through.
+  const request = useRequestKey(draft?.requestKey);
   // Filled in from a photo: what to check, and the photo itself to compare with
   // (only on this screen; it is never stored).
   const [photo, setPhoto] = useState<PhotoNotes | null>(draft?.photo ?? null);
@@ -682,13 +685,13 @@ function NotaForm({
   const kept = useRef(!!draft);
   useEffect(() => {
     if (keep) {
-      storeDraft({ savedAt: Date.now(), date, customer, items, payMode, paidText, note, ...(photo ? { photo } : {}) });
+      storeDraft({ savedAt: Date.now(), date, customer, items, payMode, paidText, note, requestKey: request.key(), ...(photo ? { photo } : {}) });
       kept.current = true;
     } else if (kept.current) {
       storeDraft(null); // every product was taken off again
       kept.current = false;
     }
-  }, [keep, date, customer, items, payMode, paidText, note, photo]);
+  }, [keep, date, customer, items, payMode, paidText, note, photo, request]);
   function forgetDraft() {
     if (editing) return;
     kept.current = false;
@@ -735,6 +738,7 @@ function NotaForm({
     if (!res.reading.isNota) return setError("Foto ini sepertinya bukan nota. Coba lagi, seluruh kertasnya harus kelihatan.");
     const d = draftFromPhoto(res.reading, { flavors, sizes, customers, priceOf, today: maxDate ?? today });
     const keys = Object.keys(d.items);
+    request.next(); // another nota
     setPhoto({ paperTotal: d.paperTotal, warnings: d.warnings, rowWarnings: d.rowWarnings, call: { id: res.callId, draft: copyDraft(d) } });
     setPhotoUrl(URL.createObjectURL(file));
     setDate(d.date);
@@ -820,6 +824,7 @@ function NotaForm({
           debt,
           lines,
           allowDuplicate,
+          requestKey: request.key(),
           ...(photo?.call ? { photo: { callId: photo.call.id, outcome: photoOutcome(photo.call.draft, { date, customer, items, payMode, paidText }) } } : {}),
         });
         if (!res.ok && res.duplicate) {

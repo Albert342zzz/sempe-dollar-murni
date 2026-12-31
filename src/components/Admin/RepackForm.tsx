@@ -9,6 +9,7 @@ import { FiArrowDown, FiSave, FiX } from "react-icons/fi";
 import { saveRepack } from "@/app/admin/stock/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { KgInput, PackInputs, toPacked, type PackValues } from "@/components/Admin/PackInputs";
+import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
@@ -57,6 +58,7 @@ export default function RepackForm({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const request = useRequestKey();
 
   const old = Math.max(0, leftover[flavorId] ?? 0);
   const usedKg = parseKg(used);
@@ -73,7 +75,7 @@ export default function RepackForm({
     setError(null);
     start(async () => {
       try {
-        const res = await saveRepack({ date, flavorId, from: toPacked(from), to: toPacked(to), leftoverUsedKg: usedKg, leftoverKg: keptKg, note });
+        const res = await saveRepack({ date, flavorId, from: toPacked(from), to: toPacked(to), leftoverUsedKg: usedKg, leftoverKg: keptKg, note, requestKey: request.key() });
         if (res.ok) onDone();
         else setError(res.error ?? "Gagal menyimpan.");
       } catch {

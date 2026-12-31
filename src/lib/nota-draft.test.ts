@@ -23,6 +23,11 @@ describe("parseDraft", () => {
     expect(parse({ ...draft, photo: { ...photo, warnings: [{ about: "x" }, 3] } })?.photo?.warnings).toEqual([]);
     expect(parse({ ...draft, photo: "x" })).not.toHaveProperty("photo");
   });
+  it("keeps the key of its first save, so trying again after a reload doesn't save twice", () => {
+    const requestKey = "0b7c1f7e-58a5-4c1c-9d0b-3a1f5d3f9a10";
+    expect(parse({ ...draft, requestKey })?.requestKey).toBe(requestKey);
+    expect(parse({ ...draft, requestKey: "x" })).not.toHaveProperty("requestKey");
+  });
   it("forgets it after three days", () => {
     expect(parse(draft, NOW + 2 * 86_400_000)).not.toBeNull();
     expect(parse(draft, NOW + 4 * 86_400_000)).toBeNull();
