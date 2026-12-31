@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "private/**", // git-ignored, one-off scripts on real data
   ]),
 ]);
 

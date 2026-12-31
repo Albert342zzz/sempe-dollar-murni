@@ -1,6 +1,6 @@
 # How the AI Works
 
-This project uses AI (Google Gemini) in four places. This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
+This project uses AI in four simple places, described here with Google Gemini (they can also run on Claude, chosen by `AI_PROVIDER`), plus an admin assistant with its own [design](./ai/admin-assistant.md) and [evals](./ai/evals.md), and [reading handwritten notas from a photo](./ai/nota-photo.md). This document explains, in plain English, what each one does and how it works under the hood — no machine‑learning background needed.
 
 ---
 
@@ -8,7 +8,7 @@ This project uses AI (Google Gemini) in four places. This document explains, in 
 
 An LLM (Large Language Model) like Gemini is great at *language* — writing and summarizing in natural, human‑sounding text. But it is **not** reliable at exact arithmetic, and sending it private data has privacy costs.
 
-So this app follows one simple rule everywhere:
+So the four features on this page follow one simple rule:
 
 > **Plain code calculates every number. The AI only turns already‑computed, anonymized numbers into readable sentences.**
 
@@ -40,9 +40,9 @@ raw data ─► [ your code: parse + calculate ] ─► numbers / aggregates
 
 ## Shared setup
 
-- **Model:** `gemini-2.5-flash` (fast and free‑tier friendly), via the official `@google/genai` SDK.
-- **"Thinking" is disabled** for faster responses and to save quota.
-- Needs `GEMINI_API_KEY` in `.env`. Without it, features gracefully use their non‑AI fallback.
+- **Model:** set by `AI_PROVIDER` in one place, `src/lib/ai/text.ts`: `anthropic` uses Claude Haiku 5.5 (paid, cheapest Claude; low effort, a daily ceiling per feature), unset (or `gemini`) keeps `gemini-2.5-flash` (free tier, thinking off) via `@google/genai`; any other value turns the AI off and logs it, so a typo never sends data to the free tier.
+- **Spend:** the daily ceilings are counted per server instance (like the rate limits below), so they are a soft guard (Vercel runs several, and Hostinger stops an idle one). The real cap is the monthly spend limit set in the Claude Console.
+- Needs `ANTHROPIC_API_KEY` (Claude) or `GEMINI_API_KEY` (Gemini) in `.env.dev` locally, or in the environment variables of the hosting. Without it, features gracefully use their non‑AI fallback.
 - Setting `USE_AI_INSIGHT=false` forces the non‑AI fallback (no AI calls) for the report narrative, the analytics narrative, **and the flavor recommender**. The chat assistant is not affected by this toggle.
 
 ---

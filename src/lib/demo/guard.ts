@@ -9,6 +9,7 @@
 // Both must hold, so a stray env var alone can't wipe or open up real data.
 
 import type { PrismaClient } from "@/generated/prisma/client";
+import { isMysql } from "@/lib/database-provider";
 
 export const DEMO_MARKER = "sempe-demo";
 export const DEMO_ADMIN_EMAIL = "demo@example.com";
@@ -20,6 +21,7 @@ export function isDemoMode(): boolean {
 type Db = Pick<PrismaClient, "$queryRaw">;
 
 export async function hasDemoMarker(db: Db): Promise<boolean> {
+  if (isMysql()) return false; // the demo runs on PostgreSQL only
   const rows = await db.$queryRaw<{ c: string | null }[]>`
     SELECT obj_description('public'::regnamespace, 'pg_namespace') AS c`;
   return rows[0]?.c === DEMO_MARKER;

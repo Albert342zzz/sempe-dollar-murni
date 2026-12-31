@@ -1,50 +1,42 @@
 import Link from "next/link";
 import { FiTrendingUp, FiTrendingDown, FiFileText, FiUploadCloud } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
-import { getSalesAnalytics } from "@/lib/sales-analytics";
+import { getSalesAnalytics, RECENT_MONTHS } from "@/lib/sales-analytics";
+import { prisma } from "@/lib/prisma";
+import { monthLabel } from "@/lib/months";
+import { currentYearMonth } from "@/lib/sales-month";
 import { TrendLineChart } from "@/components/Admin/charts/SalesCharts";
 import TrendInsightButton from "@/components/Admin/TrendInsightButton";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import YearlySalesCard from "@/components/Admin/YearlySalesCard";
+import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
-function StatCard({
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: "up" | "down";
-}) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p
-        className={`mt-1 text-base font-semibold sm:mt-2 sm:text-2xl ${
-          tone === "up" ? "text-olive" : tone === "down" ? "text-red-600" : "text-ink"
-        }`}
-      >
-        {value}
-      </p>
-      {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
-    </div>
-  );
-}
-
 export default async function AnalyticsPage() {
-  const a = await getSalesAnalytics();
+  const now = currentYearMonth();
+  const [a, inProgress] = await Promise.all([
+    getSalesAnalytics(),
+    prisma.salesReport.count({ where: { periodYear: now.year, periodMonth: now.month } }),
+  ]);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Analitik Penjualan</h1>
-        <p className="text-sm text-ink/60">
-          Tren, anomali, dan prakiraan lintas laporan penjualan.
+    <AdminPage
+      title="Analitik Penjualan"
+      description={<>Tren, anomali, dan prakiraan lintas laporan penjualan.</>}
+      short="Naik turunnya penjualan."
+    >
+      {a.archiveMonths > 0 && (
+        <p className="mt-2 text-xs text-ink/50 max-md:mb-3">
+          Termasuk {a.archiveMonths} bulan dari arsip pembukuan lama (total bulanan, tanpa rincian rasa).
         </p>
-      </div>
-
+      )}
+      {inProgress > 0 && (
+        <p className="mt-2 text-xs text-ink/50 max-md:mb-3">
+          {monthLabel(now.month, now.year)} masih berjalan, jadi belum dihitung di sini sampai bulannya selesai.
+        </p>
+      )}
       {a.monthCount < 2 ? (
         <div className="rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
           <FiFileText className="mx-auto text-4xl text-brown/50" />
@@ -57,7 +49,7 @@ export default async function AnalyticsPage() {
           </p>
           <Link
             href="/admin/reports"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-3 text-sm text-white transition hover:bg-brown"
+            className={buttonClass({ className: "mt-6" })}
           >
             <FiUploadCloud /> Unggah Laporan
           </Link>
@@ -65,7 +57,7 @@ export default async function AnalyticsPage() {
       ) : (
         <>
           {/* Stat cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+          <StatGrid className="md:grid-cols-3">
             <StatCard
               label="Pertumbuhan Bulan Terakhir"
               value={
@@ -92,13 +84,15 @@ export default async function AnalyticsPage() {
               value={a.forecast ? formatRupiah(a.forecast.amount) : "—"}
               sub={a.forecast ? a.forecast.label : "perlu ≥2 bulan"}
             />
-          </div>
+          </StatGrid>
+
+          <YearlySalesCard years={a.years} thisYear={now.year} />
 
           {/* Trend line */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Tren Penjualan</h2>
             <p className="mb-5 text-sm text-ink/50">
-              Total penjualan tiap bulan ({a.monthCount} periode)
+              Total penjualan tiap bulan, {a.months.length < a.monthCount ? `${RECENT_MONTHS} bulan terakhir` : `${a.monthCount} periode`}
             </p>
             <TrendLineChart
               data={a.months.map((m) => ({ label: m.label, amount: m.amount }))}
@@ -106,10 +100,11 @@ export default async function AnalyticsPage() {
           </div>
 
           {/* Anomalies */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Anomali Menonjol</h2>
             <p className="mb-4 text-sm text-ink/50">
               Bulan yang jauh dari rata-rata (≥30% &amp; signifikan secara statistik)
+              {a.months.length < a.monthCount ? `, dalam ${RECENT_MONTHS} bulan terakhir` : ""}
             </p>
             {a.anomalies.length === 0 ? (
               <p className="text-sm text-ink/50">
@@ -159,7 +154,7 @@ export default async function AnalyticsPage() {
           </div>
 
           {/* AI narrative */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold text-ink">Analisis AI</h2>
             <p className="mb-4 text-sm text-ink/50">
               Ringkasan naratif dari tren &amp; anomali (angka agregat saja).
@@ -168,6 +163,6 @@ export default async function AnalyticsPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }

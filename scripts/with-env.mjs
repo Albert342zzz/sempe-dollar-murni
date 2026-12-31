@@ -1,5 +1,5 @@
-// Run a command with the env vars from a specific file, overriding .env.
-// Used for production migrations while .env points at the demo database:
+// Run a command with the env vars from a specific file, overriding .env.dev.
+// Used for production migrations while .env.dev points at the demo database:
 //   node scripts/with-env.mjs .env.prod prisma migrate deploy
 import { spawnSync } from "node:child_process";
 import { config } from "dotenv";

@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 
 export default async function GalleryPage() {
   const images = await prisma.galleryImage.findMany({
+    select: { id: true, alt: true, updatedAt: true }, // not `data`: the photos themselves
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });
   const items =

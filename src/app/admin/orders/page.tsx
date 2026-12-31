@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import OrderManager from "@/components/Admin/OrderManager";
 import { getFlavor } from "@/lib/flavors";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -25,15 +26,12 @@ export default async function AdminOrdersPage() {
   }));
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Pesanan</h1>
-        <p className="text-sm text-ink/60">
-          Kelola pesanan masuk dan perbarui statusnya.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Pesanan"
+      description={<>Kelola pesanan masuk dan perbarui statusnya.</>}
+      short="Pesanan yang masuk dari website."
+    >
       <OrderManager orders={data} />
-    </div>
+    </AdminPage>
   );
 }

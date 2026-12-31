@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { verifySession, SESSION_COOKIE } from "@/lib/auth";
 import { validateEmail } from "@/lib/validation";
@@ -89,7 +90,7 @@ export async function inviteUser(
   const normalized = email.trim().toLowerCase();
 
   const existing = await prisma.userProfile.findFirst({
-    where: { email: { equals: normalized, mode: "insensitive" } },
+    where: { email: anyCase(normalized) },
   });
   if (existing) {
     if (existing.role === role) {

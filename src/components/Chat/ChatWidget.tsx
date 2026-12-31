@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { FiMessageCircle, FiX, FiSend } from "react-icons/fi";
 import { eloquia } from "@/lib/fonts";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
+import BoldText from "@/components/BoldText";
 
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -39,6 +41,7 @@ export default function ChatWidget() {
 
   // Reset conversation to greeting when the user signs out.
   useEffect(() => {
+    if (!SUPABASE_LOGIN) return;
     const supabase = createClient();
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
@@ -186,7 +189,7 @@ export default function ChatWidget() {
                     : "rounded-bl-sm border border-brown/10 bg-cream text-ink"
                 }`}
               >
-                {m.content}
+                {m.role === "assistant" ? <BoldText text={m.content} /> : m.content}
               </div>
             </div>
           ))}

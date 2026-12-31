@@ -15,11 +15,12 @@ import {
 import { addFaq, updateFaq, deleteFaq, moveFaq } from "@/app/admin/faq/actions";
 import Modal from "@/components/Modal";
 import Spinner from "@/components/Spinner";
+import { buttonClass } from "@/components/Button";
 
 export type Faq = { id: number; question: string; answer: string };
 
 const inputClass =
-  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta";
+  "w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base transition focus:border-terracotta";
 const labelClass = "mb-1.5 block text-sm font-medium text-ink";
 
 export default function FaqManager({ faqs }: { faqs: Faq[] }) {
@@ -29,7 +30,7 @@ export default function FaqManager({ faqs }: { faqs: Faq[] }) {
     <div className="space-y-5">
       <button
         onClick={() => setAdding(true)}
-        className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+        className={buttonClass()}
       >
         <FiPlus /> Tambah Pertanyaan
       </button>
@@ -37,7 +38,7 @@ export default function FaqManager({ faqs }: { faqs: Faq[] }) {
       {adding && <AddModal onClose={() => setAdding(false)} />}
 
       {faqs.length === 0 ? (
-        <p className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <p className="admin-card p-10 text-center text-sm text-ink/50">
           Belum ada pertanyaan. Section FAQ di halaman Kontak akan disembunyikan
           sampai ada minimal satu.
         </p>
@@ -120,14 +121,14 @@ function AddModal({ onClose }: { onClose: () => void }) {
       <div className="mt-6 flex justify-end gap-2">
         <button
           onClick={() => !pending && onClose()}
-          className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft"
+          className={buttonClass({ variant: "secondary" })}
         >
           Batal
         </button>
         <button
           onClick={submit}
           disabled={!valid || pending}
-          className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+          className={buttonClass()}
         >
           {pending ? <Spinner className="h-4 w-4" /> : <FiPlus />}
           Tambah
@@ -274,7 +275,7 @@ function Row({
               aria-label="Hapus"
               className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/50 transition hover:bg-red-50 hover:text-red-500"
             >
-              <FiTrash2 />
+              {pending ? <Spinner className="h-4 w-4" /> : <FiTrash2 />}
             </button>
           </>
         )}

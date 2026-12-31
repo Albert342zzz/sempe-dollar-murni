@@ -1,29 +1,13 @@
-import { GoogleGenAI } from "@google/genai";
 import { formatRupiah } from "@/lib/flavors";
 import type { Analytics } from "@/lib/sales-analytics";
+import { generateText } from "@/lib/ai/text";
 
 // =============================================================================
 // CROSS-REPORT ANALYTICS NARRATIVE
 // =============================================================================
 // PRIVACY: only receives aggregate numbers (monthly totals, anomalies, forecast).
-// No customer names or individual transactions. Safe on the Gemini free tier.
+// No customer names or individual transactions. Safe to send to the AI provider (lib/ai/text.ts).
 // =============================================================================
-
-const CHAT_MODEL = "gemini-2.5-flash";
-
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY,
-    });
-  }
-  return client;
-}
-
-function aiEnabled(): boolean {
-  return process.env.USE_AI_INSIGHT !== "false";
-}
 
 function pct(n: number): string {
   return `${n >= 0 ? "+" : ""}${n.toFixed(0)}%`;
@@ -72,10 +56,9 @@ export function templateTrendInsight(a: Analytics): string {
   return parts.join(" ");
 }
 
-// Gemini narrative (falls back to the template on error or when disabled).
+// AI narrative (falls back to the template on error or when disabled).
 export async function buildTrendInsight(a: Analytics): Promise<string> {
   if (a.monthCount < 2) return templateTrendInsight(a);
-  if (!aiEnabled()) return templateTrendInsight(a);
 
   try {
     const prompt = `Kamu analis data untuk UMKM keripik Sempe Dollar Murni. Berdasarkan ANGKA agregat lintas-bulan berikut, tulis analisis tren singkat dalam Bahasa Indonesia (3-5 kalimat, santai tapi tajam). Soroti tren pertumbuhan, anomali paling penting (jelaskan kemungkinan artinya), dan beri 1 saran praktis. Jangan mengarang angka di luar data.
@@ -83,12 +66,7 @@ export async function buildTrendInsight(a: Analytics): Promise<string> {
 DATA:
 ${summarize(a)}`;
 
-    const res = await getClient().models.generateContent({
-      model: CHAT_MODEL,
-      contents: prompt,
-      config: { maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
-    });
-    const text = res.text?.trim();
+    const text = await generateText("insight", { prompt });
     return text && text.length > 0 ? text : templateTrendInsight(a);
   } catch (err) {
     console.error("Trend insight AI error:", err);

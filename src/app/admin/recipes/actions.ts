@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { convertQty, type Ingredient } from "@/lib/hpp";
@@ -26,6 +28,10 @@ function fail(e: unknown): RecipeResult {
 function revalidate() {
   revalidatePath("/admin/recipes");
   revalidatePath("/admin/shopping");
+  revalidatePath("/admin/stock");
+  revalidatePath("/admin/profit");
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
 
 const validQty = (n: unknown): n is number =>
@@ -115,18 +121,28 @@ export async function deleteRecipe(flavorId: string): Promise<RecipeResult> {
   return { ok: true };
 }
 
-// Replaces the packaging of a size; an empty list clears it.
+const MAX_GRAMS = 100_000;
+
+// Replaces the packaging of a size (an empty list clears it) and its net
+// weight (null: use the weight in the label).
 export async function savePackaging(
   sizeId: number,
-  items: Ingredient[]
+  items: Ingredient[],
+  netGrams: number | null = null
 ): Promise<RecipeResult> {
   if (!(await isAdmin())) return DENIED;
+  if (
+    netGrams !== null &&
+    (!Number.isInteger(netGrams) || netGrams < 1 || netGrams > MAX_GRAMS)
+  ) {
+    return { ok: false, error: "Berat isi harus angka bulat 1–100.000 gram." };
+  }
   try {
     const error = await checkItems(items);
     if (error) return { ok: false, error };
 
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Size" WHERE id = ${sizeId} FOR UPDATE`;
+      await tx.size.update({ where: { id: sizeId }, data: { netGrams } });
       await tx.packagingItem.deleteMany({ where: { sizeId } });
       await tx.packagingItem.createMany({
         data: items.map((i) => ({ sizeId, ...toRow(i) })),

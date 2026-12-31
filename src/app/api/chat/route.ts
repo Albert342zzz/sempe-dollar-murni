@@ -1,26 +1,13 @@
-import { GoogleGenAI } from "@google/genai";
 import { prisma } from "@/lib/prisma";
 import { contact } from "@/lib/contact";
 import { formatRupiah } from "@/lib/flavors";
 import { limitByIp } from "@/lib/rate-limit";
+import { streamText } from "@/lib/ai/text";
 
-// "Mbak Sempe" AI assistant for customer questions. Uses Google Gemini (free tier) with plain-text streaming.
+// "Mbak Sempe" AI assistant for customer questions, streamed as plain text.
+// The model (Claude Haiku or Gemini) is chosen in lib/ai/text.ts.
 
 export const runtime = "nodejs";
-
-// Fast free-tier Gemini model. Switch to "gemini-2.0-flash" if needed.
-const CHAT_MODEL = "gemini-2.5-flash";
-
-// Lazy-init so build and other routes don't fail when GEMINI_API_KEY is not set.
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY,
-    });
-  }
-  return client;
-}
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -49,6 +36,8 @@ async function buildSystemPrompt(): Promise<string> {
     })
     .join("\n");
 
+  // The number of flavors is given: asked to count this list, the model said 9
+  // instead of 10 every time, because it names the number before the list.
   return `Kamu adalah "Mbak Sempe", asisten layanan pelanggan untuk Sempe Dollar Murni — UMKM kue sempe renyah asal Temanggung sejak 1986.
 
 GAYA BICARA:
@@ -59,13 +48,12 @@ GAYA BICARA:
 
 TUGASMU: bantu pelanggan soal produk, rasa, harga, cara pesan, lokasi, dan jam buka. Kalau ditanya hal di luar Sempe Dollar Murni, tolak dengan sopan dan arahkan kembali ke produk.
 
-DAFTAR RASA & HARGA (gunakan ini sebagai sumber harga resmi):
+DAFTAR RASA & HARGA (sumber resmi; jumlahnya tepat ${flavors.length} rasa, jangan menghitung sendiri):
 ${menuLines}
 
 CARA PESAN:
-- Tanpa login: pelanggan bisa langsung pesan via WhatsApp ke ${contact.whatsappDisplay}.
-- Dengan login (akun Google): bisa pakai keranjang untuk memesan banyak rasa sekaligus dan melihat riwayat pesanan.
-- Jika pelanggan mau memesan, arahkan untuk klik tombol "Pesan via WhatsApp" di halaman Produk, atau hubungi WhatsApp ${contact.whatsappDisplay}.
+- Pesanan hanya lewat WhatsApp ${contact.whatsappDisplay}, atau tombol "Pesan via WhatsApp" di halaman Produk. Tidak ada keranjang, akun pelanggan, atau pesanan lewat website maupun lewat chat ini.
+- Pesanan dilayani untuk Temanggung dan sekitarnya. Kalau pelanggan dari luar kota, jangan bilang bisa atau tidak bisa dikirim: minta tanya dulu lewat WhatsApp.
 
 INFO TOKO:
 - Alamat: ${contact.address}
@@ -127,44 +115,25 @@ export async function POST(req: Request) {
     return new Response("Gagal memuat data produk.", { status: 500 });
   }
 
-  // Gemini uses "user" / "model" roles with { role, parts } structure.
-  const contents = messages.map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: [{ text: m.content }],
-  }));
-
+  const sorry =
+    "Maaf kak, lagi ada kendala teknis 🙏 Silakan hubungi WhatsApp kami di " + contact.whatsappDisplay + " ya.";
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
+      let sent = false;
       try {
-        const aiStream = await getClient().models.generateContentStream({
-          model: CHAT_MODEL,
-          contents,
-          config: {
-            systemInstruction: system,
-            maxOutputTokens: 1024,
-            // Disable thinking for faster responses and to stay within free-tier quota.
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        });
-
-        for await (const chunk of aiStream) {
-          const text = chunk.text;
-          if (text) controller.enqueue(encoder.encode(text));
+        for await (const text of streamText("chat", { system, messages })) {
+          controller.enqueue(encoder.encode(text));
+          sent = true;
         }
-        controller.close();
+        // No text at all: the AI is off or over its daily limit.
+        if (!sent) controller.enqueue(encoder.encode(sorry));
       } catch (err) {
         console.error("Chat AI error:", err);
-        // Stream already started — send fallback message as plain text.
-        controller.enqueue(
-          encoder.encode(
-            "Maaf kak, lagi ada kendala teknis 🙏 Silakan hubungi WhatsApp kami di " +
-              contact.whatsappDisplay +
-              " ya."
-          )
-        );
-        controller.close();
+        // Stream already started — send the fallback message as plain text.
+        controller.enqueue(encoder.encode(sent ? `\n\n${sorry}` : sorry));
       }
+      controller.close();
     },
   });
 

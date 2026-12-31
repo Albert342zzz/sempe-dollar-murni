@@ -1,14 +1,13 @@
-import "dotenv/config";
+import "../scripts/load-env.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { databaseAdapter } from "../src/lib/database-adapter";
 import { flavors, sizes, priceBySize } from "../src/lib/flavors";
 import { galleryItems } from "../src/lib/gallery";
 import { processGalleryImage } from "../src/lib/gallery-upload";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient({ adapter: databaseAdapter() });
 
 const MIME: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -46,7 +45,8 @@ async function seedGallery() {
 
 // Seeds the database with flavors, sizes, and initial per-flavor prices from lib/flavors.ts.
 async function main() {
-  for (const f of flavors) {
+  const now = Date.now();
+  for (const [i, f] of flavors.entries()) {
     await prisma.flavor.upsert({
       where: { id: f.id },
       update: {
@@ -61,6 +61,7 @@ async function main() {
         description: f.description,
         accent: f.accent,
         image: f.image,
+        createdAt: new Date(now + i), // the lists show flavors in this order
       },
     });
   }
@@ -90,26 +91,8 @@ async function main() {
   }
 
   await seedGallery();
-  await seedOutlets();
 
   console.log(`Seed done: ${flavors.length} flavors, ${sizes.length} sizes.`);
-}
-
-// Fill the Outlet table with sample (placeholder) data if it is still empty.
-async function seedOutlets() {
-  const count = await prisma.outlet.count();
-  if (count > 0) {
-    console.log(`Outlets already seeded (${count}), skipped.`);
-    return;
-  }
-  await prisma.outlet.createMany({
-    data: [
-      { name: "Toko Oleh-oleh Pak Budi", address: "Jl. Jend. Sudirman No.12, Temanggung, Jawa Tengah" },
-      { name: "Sentra UMKM Kudus", address: "Jl. Sunan Kudus No.45, Kudus, Jawa Tengah" },
-      { name: "Pusat Oleh-oleh Semarang", address: "Jl. Pandanaran No.88, Semarang, Jawa Tengah" },
-    ],
-  });
-  console.log("Seeded 3 outlets.");
 }
 
 main()

@@ -1,32 +1,16 @@
-import { GoogleGenAI } from "@google/genai";
 import { formatRupiah } from "@/lib/flavors";
 import { productLabel, type SalesAggregates } from "@/lib/sales-parser";
+import { generateText } from "@/lib/ai/text";
 
 // =============================================================================
 // SALES REPORT INSIGHT NARRATIVE
 // =============================================================================
 // PRIVACY: this function only receives aggregate numbers (totals per flavor/size).
 // No customer names, phone numbers, or individual transaction rows are sent to AI.
-// Safe to use even on the Gemini free tier.
+// Safe to send to the AI provider (lib/ai/text.ts).
 //
 // Set USE_AI_INSIGHT=false (env) to use the template narrative instead of AI.
 // =============================================================================
-
-const CHAT_MODEL = "gemini-2.5-flash";
-
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY,
-    });
-  }
-  return client;
-}
-
-function aiEnabled(): boolean {
-  return process.env.USE_AI_INSIGHT !== "false";
-}
 
 function list(items: { label: string; qty: number; amount: number }[], n = 6) {
   return (
@@ -76,7 +60,6 @@ export async function buildInsight(
   periodLabel: string
 ): Promise<string> {
   if (a.validRows === 0) return templateInsight(a, periodLabel);
-  if (!aiEnabled()) return templateInsight(a, periodLabel);
 
   try {
     const prompt = `Kamu analis penjualan untuk UMKM keripik Sempe Dollar Murni. Berdasarkan ANGKA agregat penjualan satu periode berikut, tulis ringkasan insight singkat dalam Bahasa Indonesia (2-4 kalimat, santai tapi informatif). Sebut produk/rasa/ukuran terlaris dan satu saran praktis bila relevan. Jangan mengarang angka di luar data.
@@ -84,13 +67,7 @@ export async function buildInsight(
 DATA:
 ${aggregatesSummary(a, periodLabel)}`;
 
-    const res = await getClient().models.generateContent({
-      model: CHAT_MODEL,
-      contents: prompt,
-      config: { maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } },
-    });
-
-    const text = res.text?.trim();
+    const text = await generateText("insight", { prompt });
     return text && text.length > 0 ? text : templateInsight(a, periodLabel);
   } catch (err) {
     console.error("Insight AI error:", err);

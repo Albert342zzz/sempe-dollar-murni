@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { createSession, SESSION_COOKIE } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { ONLINE_ORDERS } from "@/lib/features";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
+import { NEXT_COOKIE, safePath } from "@/lib/safe-path";
 
-// OAuth callback: exchange `code` for a session, then redirect back.
+// OAuth callback of Supabase Auth: exchange `code` for a session, then
+// redirect back. Without Supabase, app/auth/google does this.
 export async function GET(request: Request) {
+  if (!SUPABASE_LOGIN) return new NextResponse(null, { status: 404 });
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+  // Asked for before signing in (?next=), only ever a path on this site.
+  const jar = await cookies();
+  const asked = searchParams.get("next") ?? jar.get(NEXT_COOKIE)?.value;
+  jar.delete(NEXT_COOKIE);
+  const next = safePath(asked);
 
   if (code) {
     const supabase = await createClient();
@@ -22,6 +32,17 @@ export async function GET(request: Request) {
           where: { userId },
         });
 
+        // Customers have no account while online ordering is off: only admins
+        // and invited admins get in.
+        if (!ONLINE_ORDERS && profile?.role !== "ADMIN") {
+          const invite =
+            !profile && email ? await prisma.userInvite.findUnique({ where: { email: email.toLowerCase() } }) : null;
+          if (invite?.role !== "ADMIN") {
+            await supabase.auth.signOut({ scope: "local" });
+            return NextResponse.redirect(`${origin}/login?error=admin-only`);
+          }
+        }
+
         if (!profile) {
           // New user — collect nickname + phone first.
           return NextResponse.redirect(
@@ -30,17 +51,13 @@ export async function GET(request: Request) {
         }
 
         // Profile exists — redirect to destination, setting admin JWT if applicable.
-        const destination = NextResponse.redirect(`${origin}${next}`);
+        // Admins land in the admin unless they came for something else.
+        const isAdmin = profile.role === "ADMIN";
+        const destination = NextResponse.redirect(`${origin}${isAdmin ? safePath(asked, "/admin") : next}`);
 
-        if (profile.role === "ADMIN") {
-          const token = await createSession(email || profile.email);
-          destination.cookies.set(SESSION_COOKIE, token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60 * 24 * 7,
-            path: "/",
-          });
+        if (isAdmin) {
+          const token = await createSession(profile.email || email);
+          destination.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
         }
 
         return destination;

@@ -22,6 +22,9 @@ export const SIZE_CODES: CodeDef[] = [
   { code: "DS", label: "700gr" },
   { code: "Dus", label: "3kg (karton)" },
   { code: "Kaleng", label: "3kg (kaleng)" },
+  // Extra packagings sold but not (yet) in the public catalog.
+  { code: "plastik dof 230", label: "230gr plastik dof" },
+  { code: "FBM", label: "FBM" },
 ];
 
 // FLAVOR codes (from "Rasa" column).
@@ -42,8 +45,24 @@ function normalize(raw: unknown): string {
   return String(raw ?? "").trim().toUpperCase();
 }
 
-const sizeByCode = new Map(SIZE_CODES.map((c) => [normalize(c.code), c]));
-const flavorByCode = new Map(FLAVOR_CODES.map((c) => [normalize(c.code), c]));
+// Accept the code ("kj", "DK") or the full label ("Keju", "350gr").
+// Codes win if a label ever collides with another entry's code.
+function byCodeOrLabel(defs: CodeDef[]): Map<string, CodeDef> {
+  const map = new Map(defs.map((c) => [normalize(c.label), c]));
+  for (const c of defs) map.set(normalize(c.code), c);
+  return map;
+}
+
+const sizeByCode = byCodeOrLabel(SIZE_CODES);
+const flavorByCode = byCodeOrLabel(FLAVOR_CODES);
+
+export function sizeCodeOf(label: string): string {
+  return SIZE_CODES.find((c) => c.label === label)?.code ?? label;
+}
+
+export function flavorCodeOf(label: string): string {
+  return FLAVOR_CODES.find((c) => c.label === label)?.code ?? label;
+}
 
 export function lookupSize(raw: unknown): CodeDef | undefined {
   const key = normalize(raw);

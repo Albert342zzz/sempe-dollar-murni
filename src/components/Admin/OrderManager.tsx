@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { updateOrderStatus } from "@/app/admin/orders/actions";
 import { formatRupiah } from "@/lib/flavors";
 import Pagination from "./Pagination";
+import Spinner from "@/components/Spinner";
+import { PILL_ROW, pillClass } from "@/components/Admin/ui/pills";
 
 type Status = "BARU" | "DIPROSES" | "SELESAI" | "DIBATALKAN";
 
@@ -39,16 +41,18 @@ const tanggalFmt = new Intl.DateTimeFormat("id-ID", {
 
 function OrderRow({ order }: { order: Order }) {
   const [pending, start] = useTransition();
+  const [target, setTarget] = useState<Status | null>(null); // the status being saved
 
   function changeStatus(status: Status) {
     if (status === order.status) return;
+    setTarget(status);
     start(async () => {
       await updateOrderStatus(order.id, status);
     });
   }
 
   return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4">
+    <div className="admin-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2">
@@ -57,7 +61,7 @@ function OrderRow({ order }: { order: Order }) {
               {tanggalFmt.format(new Date(order.createdAt))}
             </span>
           </div>
-          <p className="mt-0.5 text-sm text-ink/80">
+          <p className="mt-0.5 text-sm text-ink/80 max-md:text-base max-md:font-medium">
             {order.customerName}{" "}
             <span className="text-ink/40">· {order.phone}</span>
           </p>
@@ -69,16 +73,13 @@ function OrderRow({ order }: { order: Order }) {
         </div>
 
         <div className="text-right">
-          <p className="font-semibold text-ink">{formatRupiah(order.total)}</p>
+          <p className="font-semibold text-ink max-md:text-lg">{formatRupiah(order.total)}</p>
         </div>
       </div>
 
       <div className="mt-3 border-t border-brown/10 pt-3 sm:flex sm:items-center sm:gap-2">
         <div className="mb-2 flex items-center justify-between sm:mb-0">
           <span className="text-xs text-ink/50">Status:</span>
-          {pending && (
-            <span className="text-xs text-ink/40 sm:hidden">menyimpan...</span>
-          )}
         </div>
         <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1">
           {STATUSES.map((s) => {
@@ -88,20 +89,18 @@ function OrderRow({ order }: { order: Order }) {
                 key={s}
                 onClick={() => changeStatus(s)}
                 disabled={pending || isCurrent}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition sm:py-1 ${
+                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition max-md:min-h-11 max-md:text-base sm:py-1 ${
                   isCurrent
                     ? activeStyle[s]
                     : "border border-brown/20 text-ink/50 hover:bg-cream-soft disabled:opacity-60"
                 }`}
               >
+                {pending && target === s && <Spinner className="h-4 w-4 md:h-3 md:w-3" />}
                 {statusLabel[s]}
               </button>
             );
           })}
         </div>
-        {pending && (
-          <span className="hidden text-xs text-ink/40 sm:inline">menyimpan...</span>
-        )}
       </div>
     </div>
   );
@@ -146,16 +145,13 @@ export default function OrderManager({ orders }: { orders: Order[] }) {
   return (
     <div>
       {/* Filter */}
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className={`mb-5 ${PILL_ROW}`}>
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => changeFilter(t.key)}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm transition ${
-              filter === t.key
-                ? "bg-ink text-cream"
-                : "border border-brown/20 text-ink/70 hover:bg-cream-soft"
-            }`}
+            aria-pressed={filter === t.key}
+            className={`${pillClass(filter === t.key)} ${filter === t.key ? "md:border-ink md:bg-ink md:text-cream" : ""}`}
           >
             {t.label} ({counts[t.key]})
           </button>
@@ -163,7 +159,7 @@ export default function OrderManager({ orders }: { orders: Order[] }) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <div className="admin-card p-10 text-center text-sm text-ink/50">
           Tidak ada pesanan pada kategori ini.
         </div>
       ) : (

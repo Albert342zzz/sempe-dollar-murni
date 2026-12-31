@@ -9,6 +9,7 @@ import MobileMenu from "./MobileMenu";
 import HamburgerButton from "./HamburgerButton";
 import UserMenu from "./UserMenu";
 import { useCart } from "@/context/CartContext";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { useIsAdmin } from "@/lib/use-is-admin";
 
 function NavLink({
@@ -75,7 +76,7 @@ export default function Header() {
           <div className="hidden h-full items-center md:flex">
             <nav className="flex items-center gap-10 pr-6">
               <NavLink href="/gallery">GALERI</NavLink>
-              {isAdmin === false && (
+              {ONLINE_ORDERS && isAdmin === false && (
                 <Link
                   href="/cart"
                   aria-label="Keranjang Saya"

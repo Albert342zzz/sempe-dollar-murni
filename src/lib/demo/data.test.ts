@@ -13,15 +13,32 @@ describe("buildDemoData", () => {
     expect(buildDemoData(NOW)).toEqual(data);
   });
 
-  it("has 12 monthly reports ending last month", () => {
-    expect(data.salesReports).toHaveLength(12);
-    const last = data.salesReports.at(-1)!;
-    expect([last.periodYear, last.periodMonth]).toEqual([2026, 11]);
-    expect(data.salesReports[0]).toMatchObject({ periodYear: 2025, periodMonth: 12 });
+  it("has 12 full months ending last month, plus the month in progress", () => {
+    expect(data.salesReports).toHaveLength(13);
+    const full = data.salesReports.slice(0, 12);
+    expect([full.at(-1)!.periodYear, full.at(-1)!.periodMonth]).toEqual([2026, 11]);
+    expect(full[0]).toMatchObject({ periodYear: 2025, periodMonth: 12 });
     for (const r of data.salesReports) {
       expect(r.totalAmount).toBe(r.records.reduce((s, x) => s + x.amount, 0));
       expect(r.validRows).toBe(r.records.length);
     }
+  });
+
+  it("enters the current month nota by nota, only for days before today", () => {
+    const current = data.salesReports.at(-1)!;
+    expect([current.periodYear, current.periodMonth]).toEqual([2026, 12]);
+    const days = new Set(current.receipts.map((r) => r.date));
+    expect([...days].sort()).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+    // every line belongs to a receipt and every receipt has at least one line
+    const used = new Set(current.records.map((r) => r.receipt));
+    expect(current.records.every((r) => r.receipt !== undefined)).toBe(true);
+    expect(used.size).toBe(current.receipts.length);
+    for (const r of current.receipts) expect(r.customer).toMatch(/Contoh/);
+  });
+
+  it("skips the in-progress month on the 1st", () => {
+    const reports = buildDemoData(new Date("2026-12-01T03:00:00Z")).salesReports;
+    expect(reports).toHaveLength(12);
   });
 
   it("never lets a material's stock go negative", () => {

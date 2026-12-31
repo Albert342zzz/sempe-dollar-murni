@@ -1,15 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { replayMovements, toMovement } from "@/lib/materials";
-import type { Ingredient, MaterialCost, RecipeData } from "@/lib/hpp";
+import { packOf, replayMovements, toMovement } from "@/lib/materials";
+import type { HppData, Ingredient } from "@/lib/hpp";
+import type { ProductionRun } from "@/lib/batch-profit";
 
-export type HppData = {
-  flavors: { id: string; name: string }[];
-  sizes: { id: number; label: string }[];
-  prices: { flavorId: string; sizeId: number; price: number }[];
-  materials: MaterialCost[];
-  recipes: RecipeData[];
-  packaging: { sizeId: number; items: Ingredient[] }[];
-};
+export type { HppData };
 
 const toIngredient = (i: {
   materialId: number;
@@ -23,7 +17,7 @@ const toIngredient = (i: {
 
 // Everything needed to compute HPP and shopping lists, as plain values.
 export async function loadHppData(): Promise<HppData> {
-  const [flavors, sizes, prices, materials, recipes] = await Promise.all([
+  const [flavors, sizes, prices, materials, recipes, tiers] = await Promise.all([
     prisma.flavor.findMany({
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
@@ -40,14 +34,21 @@ export async function loadHppData(): Promise<HppData> {
       include: { movements: true },
     }),
     prisma.recipe.findMany({ include: { items: { orderBy: { id: "asc" } } } }),
+    prisma.priceTier.findMany({
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, prices: { select: { flavorId: true, sizeId: true, price: true } } },
+    }),
   ]);
 
   return {
     flavors,
-    sizes: sizes.map((s) => ({ id: s.id, label: s.label })),
+    sizes: sizes.map((s) => ({ id: s.id, label: s.label, netGrams: s.netGrams })),
     prices,
+    tiers,
     materials: materials.map((m) => {
-      const { stock, avgPrice } = replayMovements(m.movements.map(toMovement));
+      const { stock, avgPrice, lastPrice, lastBuy, countedSince } = replayMovements(
+        m.movements.map(toMovement)
+      );
       return {
         id: m.id,
         name: m.name,
@@ -55,8 +56,12 @@ export async function loadHppData(): Promise<HppData> {
         category: m.category,
         archived: m.archived,
         avgPrice,
+        lastPrice,
+        lastBuy,
         stock,
+        countedSince,
         minStock: Number(m.minStock),
+        pack: packOf({ packName: m.packName, packSize: m.packSize === null ? null : Number(m.packSize) }),
       };
     }),
     recipes: recipes.map((r) => ({
@@ -70,4 +75,33 @@ export async function loadHppData(): Promise<HppData> {
       items: s.packaging.map(toIngredient),
     })),
   };
+}
+
+// Locked-in cost and packages of each production run since `since` (YYYY-MM-DD).
+export async function loadProductionCosts(since: string): Promise<ProductionRun[]> {
+  const runs = await prisma.production.findMany({
+    where: { date: { gte: new Date(`${since}T00:00:00Z`) } },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
+    select: {
+      date: true,
+      flavorId: true,
+      flavorName: true,
+      outputKg: true,
+      materialCost: true,
+      otherCost: true,
+      costComplete: true,
+      batches: true,
+      packed: { select: { sizeId: true, qty: true } },
+    },
+  });
+  return runs.map((r) => ({
+    date: r.date.toISOString().slice(0, 10),
+    flavorId: r.flavorId,
+    flavor: r.flavorName,
+    outputKg: Number(r.outputKg),
+    cost: r.materialCost + r.otherCost,
+    complete: r.costComplete,
+    batches: Number(r.batches),
+    packed: r.packed,
+  }));
 }

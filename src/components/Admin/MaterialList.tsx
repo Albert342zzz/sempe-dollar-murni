@@ -1,18 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { FiLayers, FiPlus, FiSearch, FiShoppingCart } from "react-icons/fi";
-import { formatRupiah } from "@/lib/flavors";
-import { formatDay, formatQty, type MaterialStatus } from "@/lib/materials";
 import {
-  MaterialModal,
-  MovementModal,
-  StatusBadge,
-  primaryButton,
-  secondaryButton,
-  type MaterialInfo,
-} from "./MaterialForms";
+  FiChevronRight,
+  FiArchive,
+  FiEdit2,
+  FiEye,
+  FiLayers,
+  FiPlus,
+  FiRotateCcw,
+  FiSearch,
+  FiShoppingCart,
+  FiTrash2,
+} from "react-icons/fi";
+import { formatRupiah } from "@/lib/flavors";
+import { deleteMaterial, setMaterialArchived } from "@/app/admin/materials/actions";
+import { formatDay, formatPacks, formatQty, packOf, type MaterialStatus } from "@/lib/materials";
+import { MaterialModal, MovementModal, StatusBadge, type MaterialInfo } from "./MaterialForms";
+import { buttonClass } from "@/components/Button";
+import { PILL_ROW, pillClass } from "@/components/Admin/ui/pills";
+import LinkSpinner from "@/components/LinkSpinner";
 
 export type MaterialRow = MaterialInfo & {
   stock: number;
@@ -20,6 +28,7 @@ export type MaterialRow = MaterialInfo & {
   status: MaterialStatus;
   lastBrand: string | null;
   lastPurchase: string | null;
+  hasHistory: boolean;
 };
 
 const FILTERS = [
@@ -47,6 +56,8 @@ export default function MaterialList({
   today: string;
 }) {
   const [modal, setModal] = useState<"add" | "buy" | null>(null);
+  const [editing, setEditing] = useState<MaterialRow | null>(null);
+  const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
 
@@ -60,16 +71,43 @@ export default function MaterialList({
   );
   const active = rows.filter((r) => !r.archived);
 
+  function run(action: () => Promise<{ ok: boolean; error?: string }>) {
+    startTransition(async () => {
+      try {
+        const res = await action();
+        if (!res.ok) window.alert(res.error ?? "Gagal.");
+      } catch {
+        window.alert("Koneksi bermasalah. Coba lagi.");
+      }
+    });
+  }
+
+  // Materials with stock history can't be deleted, only archived (or restored).
+  function remove(r: MaterialRow) {
+    if (r.archived) {
+      if (window.confirm(`Aktifkan lagi "${r.name}"?`)) {
+        run(() => setMaterialArchived(r.id, false));
+      }
+      return;
+    }
+    if (r.hasHistory) {
+      const msg = `"${r.name}" sudah punya riwayat stok, jadi tidak bisa dihapus. Arsipkan saja?`;
+      if (window.confirm(msg)) run(() => setMaterialArchived(r.id, true));
+      return;
+    }
+    if (window.confirm(`Hapus "${r.name}"?`)) run(() => deleteMaterial(r.id));
+  }
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setModal("add")} className={primaryButton}>
+      <div className="flex flex-wrap items-center gap-2 max-md:[&>button]:w-full">
+        <button onClick={() => setModal("add")} className={buttonClass()}>
           <FiPlus /> Tambah Bahan
         </button>
         <button
           onClick={() => setModal("buy")}
           disabled={active.length === 0}
-          className={secondaryButton}
+          className={buttonClass({ variant: "secondary" })}
         >
           <FiShoppingCart /> Catat Pembelian
         </button>
@@ -83,27 +121,25 @@ export default function MaterialList({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari bahan atau merek"
             aria-label="Cari bahan atau merek"
-            className="w-full rounded-lg border border-brown/20 bg-cream py-2 pl-9 pr-3 text-sm text-ink outline-none transition focus:border-terracotta"
+            className="w-full rounded-lg border border-brown/20 bg-cream py-2 pl-9 pr-3 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base transition focus:border-terracotta"
           />
         </div>
+        <div className={`${PILL_ROW} max-md:w-[calc(100%+2rem)]`}>
         {FILTERS.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
             aria-pressed={filter === f.key}
-            className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs transition ${
-              filter === f.key
-                ? "border-terracotta bg-terracotta text-white"
-                : "border-brown/20 text-ink/70 hover:bg-cream"
-            }`}
+            className={pillClass(filter === f.key, "sm")}
           >
             {f.label}
           </button>
         ))}
+        </div>
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <div className="admin-card p-10 text-center text-sm text-ink/50">
           <FiLayers className="mx-auto mb-3 text-3xl text-brown/40" />
           {rows.length === 0
             ? "Belum ada bahan. Mulai dengan Tambah Bahan."
@@ -112,47 +148,38 @@ export default function MaterialList({
       ) : (
         <>
         {/* Phones: one card per material */}
-        <ul className="space-y-2 md:hidden">
+        <ul className="admin-card divide-y divide-brown/10 md:hidden">
           {visible.map((r) => (
             <li key={r.id}>
               <Link
                 href={`/admin/materials/${r.id}`}
-                className="block rounded-2xl border border-brown/15 bg-cream p-4 transition active:bg-cream-soft"
+                className="flex min-h-16 items-center gap-3 px-4 py-3 transition active:bg-cream-soft"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-ink">{r.name}</p>
-                    <p className="text-xs text-ink/50">
-                      {r.category === "BAHAN" ? "Bahan" : "Kemasan"}
-                      {r.lastBrand && ` · ${r.lastBrand}`}
-                    </p>
-                  </div>
-                  <StatusBadge status={r.status} />
-                </div>
-                <div className="mt-3 flex items-end justify-between gap-3 text-sm">
-                  <div>
-                    <p className="text-lg font-semibold tabular-nums text-ink">
-                      {formatQty(r.stock)} {r.unit}
-                    </p>
-                    <p className="text-xs text-ink/50">
-                      Minimum {formatQty(r.minStock)} {r.unit}
-                    </p>
-                  </div>
-                  <div className="text-right text-xs text-ink/60">
-                    <p className="tabular-nums">
-                      {r.avgPrice === null
-                        ? "Belum ada harga"
-                        : `${formatRupiah(Math.round(r.avgPrice))}/${r.unit}`}
-                    </p>
-                    {r.lastPurchase && <p>Beli {formatDay(r.lastPurchase)}</p>}
-                  </div>
-                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base font-semibold text-ink">{r.name}</span>
+                  <span className="mt-0.5 block">
+                    <StatusBadge status={r.status} />
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-lg font-semibold tabular-nums text-ink">
+                    {formatQty(r.stock)} {r.unit}
+                  </span>
+                  {formatPacks(r.stock, r.unit, packOf(r)) && (
+                    <span className="block text-sm text-ink/60">{formatPacks(r.stock, r.unit, packOf(r))}</span>
+                  )}
+                </span>
+                <span className="text-xl text-ink/40">
+                  <LinkSpinner>
+                    <FiChevronRight aria-hidden />
+                  </LinkSpinner>
+                </span>
               </Link>
             </li>
           ))}
         </ul>
 
-        <div className="hidden overflow-x-auto rounded-2xl border border-brown/15 bg-cream md:block">
+        <div className="hidden overflow-x-auto admin-card md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-brown/10 text-xs uppercase tracking-wide text-ink/50">
               <tr>
@@ -163,6 +190,9 @@ export default function MaterialList({
                 <th className="px-4 py-3 text-right font-medium">Harga Rata-rata</th>
                 <th className="px-4 py-3 font-medium">Beli Terakhir</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 text-right font-medium">
+                  <span className="sr-only">Aksi</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -172,12 +202,7 @@ export default function MaterialList({
                   className="border-b border-brown/5 transition last:border-0 hover:bg-cream-soft"
                 >
                   <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/materials/${r.id}`}
-                      className="font-medium text-ink hover:text-terracotta hover:underline"
-                    >
-                      {r.name}
-                    </Link>
+                    <p className="font-medium text-ink">{r.name}</p>
                     <p className="text-xs text-ink/50">
                       {r.category === "BAHAN" ? "Bahan" : "Kemasan"}
                     </p>
@@ -185,6 +210,9 @@ export default function MaterialList({
                   <td className="px-4 py-3 text-ink/70">{r.lastBrand ?? "-"}</td>
                   <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">
                     {formatQty(r.stock)} {r.unit}
+                    {formatPacks(r.stock, r.unit, packOf(r)) && (
+                      <span className="block text-xs font-normal text-brown">{formatPacks(r.stock, r.unit, packOf(r))}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-ink/60">
                     {formatQty(r.minStock)}
@@ -200,6 +228,44 @@ export default function MaterialList({
                   <td className="px-4 py-3">
                     <StatusBadge status={r.status} />
                   </td>
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
+                    <Link
+                      href={`/admin/materials/${r.id}`}
+                      aria-label={`Lihat detail & riwayat ${r.name}`}
+                      title="Detail & riwayat stok"
+                      className="inline-flex rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-ink"
+                    >
+                      <FiEye />
+                    </Link>
+                    <button
+                      onClick={() => setEditing(r)}
+                      disabled={pending}
+                      aria-label={`Edit ${r.name}`}
+                      title="Edit"
+                      className="inline-flex cursor-pointer rounded-lg p-2 tap text-ink/50 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50"
+                    >
+                      <FiEdit2 />
+                    </button>
+                    <button
+                      onClick={() => remove(r)}
+                      disabled={pending}
+                      aria-label={
+                        r.archived
+                          ? `Aktifkan ${r.name}`
+                          : r.hasHistory
+                            ? `Arsipkan ${r.name}`
+                            : `Hapus ${r.name}`
+                      }
+                      title={r.archived ? "Aktifkan" : r.hasHistory ? "Arsipkan" : "Hapus"}
+                      className={`inline-flex cursor-pointer rounded-lg p-2 tap text-ink/50 transition disabled:opacity-50 ${
+                        r.archived || r.hasHistory
+                          ? "hover:bg-cream-soft hover:text-ink"
+                          : "hover:bg-red-50 hover:text-red-500"
+                      }`}
+                    >
+                      {r.archived ? <FiRotateCcw /> : r.hasHistory ? <FiArchive /> : <FiTrash2 />}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -209,6 +275,13 @@ export default function MaterialList({
       )}
 
       {modal === "add" && <MaterialModal onClose={() => setModal(null)} />}
+      {editing && (
+        <MaterialModal
+          material={editing}
+          unitLocked={editing.hasHistory}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {modal === "buy" && (
         <MovementModal
           type="BELI"

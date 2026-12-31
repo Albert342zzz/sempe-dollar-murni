@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { MdDragIndicator } from "react-icons/md";
@@ -21,6 +21,7 @@ import {
 } from "@/app/admin/gallery/actions";
 import Spinner from "@/components/Spinner";
 import Modal from "@/components/Modal";
+import { buttonClass } from "@/components/Button";
 
 type Img = { id: number; url: string; alt: string };
 
@@ -38,10 +39,12 @@ export default function GalleryManager({ images }: { images: Img[] }) {
   const [page, setPage] = useState(1);
   const [savingOrder, startOrderTransition] = useTransition();
 
-  // Sync with server data when it changes (after a refresh).
-  useEffect(() => {
+  // Take over the server's data when it changes (after a refresh).
+  const [synced, setSynced] = useState(images);
+  if (synced !== images) {
+    setSynced(images);
     setItems(images);
-  }, [images]);
+  }
 
   // Drag & drop state.
   const [dragId, setDragId] = useState<number | null>(null);
@@ -92,7 +95,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
       <AddForm onDone={refresh} />
 
       {items.length === 0 ? (
-        <p className="rounded-2xl border border-brown/15 bg-cream p-10 text-center text-sm text-ink/50">
+        <p className="admin-card p-10 text-center text-sm text-ink/50">
           Belum ada foto. Tambahkan foto pertama di atas.
         </p>
       ) : (
@@ -116,7 +119,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
                     setPageSize(opt.value);
                     setPage(1);
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-xs transition ${
+                  className={`rounded-lg px-2.5 py-1 text-xs transition max-md:min-h-11 max-md:min-w-11 ${
                     pageSize === opt.value
                       ? "bg-terracotta text-white"
                       : "border border-brown/20 text-ink/60 hover:bg-cream-soft"
@@ -141,7 +144,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
               <button
                 onClick={() => setPage(current - 1)}
                 disabled={current <= 1}
-                className="rounded-lg border border-brown/20 px-3 py-1.5 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-40"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
               >
                 Sebelumnya
               </button>
@@ -151,7 +154,7 @@ export default function GalleryManager({ images }: { images: Img[] }) {
               <button
                 onClick={() => setPage(current + 1)}
                 disabled={current >= totalPages}
-                className="rounded-lg border border-brown/20 px-3 py-1.5 text-sm text-ink/70 transition hover:bg-cream-soft disabled:opacity-40"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
               >
                 Berikutnya
               </button>
@@ -231,7 +234,7 @@ function Row({
         e.preventDefault();
         dnd.drop(img.id);
       }}
-      className={`flex items-center gap-3 rounded-xl border bg-cream px-3 py-2.5 transition ${
+      className={`flex items-center gap-3 rounded-xl border bg-cream px-3 py-2.5 max-md:rounded-2xl max-md:bg-white max-md:px-2 transition ${
         isDragging ? "opacity-40" : ""
       } ${isOver ? "border-terracotta ring-1 ring-terracotta/30" : "border-brown/15"}`}
     >
@@ -245,7 +248,7 @@ function Row({
         }}
         onDragEnd={dnd.end}
         aria-label="Geser untuk mengurutkan"
-        className="shrink-0 cursor-grab text-ink/30 transition hover:text-ink/60 active:cursor-grabbing"
+        className="shrink-0 cursor-grab max-md:hidden text-ink/30 transition hover:text-ink/60 active:cursor-grabbing"
       >
         <MdDragIndicator className="text-xl" />
       </button>
@@ -286,7 +289,7 @@ function Row({
               disabled={pending}
               title="Simpan"
               aria-label="Simpan"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-olive/15 text-olive transition hover:bg-olive/25"
+              className="flex h-8 w-8 max-md:h-11 max-md:w-10 max-md:text-lg items-center justify-center rounded-lg bg-olive/15 text-olive transition hover:bg-olive/25"
             >
               <FiCheck />
             </button>
@@ -295,7 +298,7 @@ function Row({
               disabled={pending}
               title="Batal"
               aria-label="Batal"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
+              className="flex h-8 w-8 max-md:h-11 max-md:w-10 max-md:text-lg items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
             >
               <FiX />
             </button>
@@ -314,7 +317,7 @@ function Row({
             <label
               title="Ganti foto"
               aria-label="Ganti foto"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
+              className="flex h-8 w-8 max-md:h-11 max-md:w-10 max-md:text-lg cursor-pointer items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
             >
               <FiRefreshCw />
               <input
@@ -332,7 +335,7 @@ function Row({
               disabled={pending}
               title="Edit deskripsi"
               aria-label="Edit deskripsi"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
+              className="flex h-8 w-8 max-md:h-11 max-md:w-10 max-md:text-lg items-center justify-center rounded-lg text-ink/50 transition hover:bg-cream-soft hover:text-ink"
             >
               <FiEdit2 />
             </button>
@@ -346,7 +349,7 @@ function Row({
               disabled={pending}
               title="Hapus"
               aria-label="Hapus"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/50 transition hover:bg-red-50 hover:text-red-500"
+              className="flex h-8 w-8 max-md:h-11 max-md:w-10 max-md:text-lg items-center justify-center rounded-lg text-ink/50 transition hover:bg-red-50 hover:text-red-500"
             >
               <FiTrash2 />
             </button>
@@ -416,7 +419,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm text-white transition hover:bg-brown"
+        className={buttonClass()}
       >
         <FiUploadCloud /> Tambah Foto
       </button>
@@ -459,7 +462,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
               onChange={(e) => setAlt(e.target.value)}
               placeholder="Deskripsi foto (opsional)"
               disabled={busy}
-              className="w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta"
+              className="w-full rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none max-md:min-h-13 max-md:rounded-xl max-md:text-base transition focus:border-terracotta"
             />
           </div>
 
@@ -489,14 +492,14 @@ function AddForm({ onDone }: { onDone: () => void }) {
           <div className="mt-6 flex justify-end gap-2">
             <button
               onClick={() => !busy && setOpen(false)}
-              className="rounded-lg border border-brown/20 px-4 py-2 text-sm text-ink/70 transition hover:bg-cream-soft"
+              className={buttonClass({ variant: "secondary" })}
             >
               Batal
             </button>
             <button
               onClick={submit}
               disabled={!file || busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2 text-sm text-white transition hover:bg-brown disabled:cursor-not-allowed disabled:opacity-50"
+              className={buttonClass()}
             >
               {busy && <Spinner className="h-4 w-4" />}
               {busy ? "Mengunggah…" : "Tambah"}

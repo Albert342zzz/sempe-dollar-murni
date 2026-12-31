@@ -1,13 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
+import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
+import { saveOnce } from "@/lib/save-once";
+import { loadHppData } from "@/lib/hpp-data";
+import { PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   MATERIAL_UNITS,
   formatDay,
   isIsoDate,
+  deepestShortage,
   replayMovements,
   toMovement,
   todayWib,
@@ -22,7 +29,44 @@ export type MaterialInput = {
   category: MaterialCategory;
   unit: string;
   minStock: number;
+  packName?: string; // "karung"
+  packSize?: number | null; // material units per pack
 };
+
+export type PurchaseImpact = {
+  name: string;
+  unit: string;
+  date: string;
+  before: number; // average unit price before the purchase
+  after: number; // unit price paid
+  change: number;
+  products: ProductImpact[];
+};
+
+// After a purchase: when its price moved notably, which products it affects.
+export async function purchaseImpact(materialId: number): Promise<PurchaseImpact | null> {
+  if (!(await isAdmin())) return null;
+  try {
+    const data = await loadHppData();
+    const m = data.materials.find((x) => x.id === materialId);
+    const b = m?.lastBuy;
+    if (!m || !b || b.before === null || b.before <= 0) return null;
+    const change = b.price / b.before - 1;
+    if (Math.abs(change) < PRICE_ALERT) return null;
+    return {
+      name: m.name,
+      unit: m.unit,
+      date: b.date,
+      before: b.before,
+      after: b.price,
+      change,
+      products: priceImpact(m.id, b.before, data),
+    };
+  } catch (e) {
+    console.error("[materials] impact", e);
+    return null;
+  }
+}
 
 export type OpeningStock = { qty: number; totalPrice: number | null };
 
@@ -34,6 +78,7 @@ export type MovementInput = {
   brand: string;
   supplier: string;
   note: string;
+  requestKey?: string; // new ones: the same for every try (lib/save-once.ts)
 };
 
 const DENIED: MaterialResult = { ok: false, error: "Tidak diizinkan." };
@@ -55,6 +100,13 @@ function fail(e: unknown): MaterialResult {
 function revalidate(id?: number) {
   revalidatePath("/admin/materials");
   if (id) revalidatePath(`/admin/materials/${id}`);
+  // Prices feed HPP, the shopping estimate and the dashboard alert.
+  revalidatePath("/admin/recipes");
+  revalidatePath("/admin/shopping");
+  revalidatePath("/admin");
+  revalidatePath("/admin/cashbook"); // purchases are spending in the cash book
+  // Keep the Google Sheets copies in step.
+  after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
 
 const validQty = (n: unknown): n is number =>
@@ -72,8 +124,28 @@ function checkMaterial(input: MaterialInput): string | null {
   if (!CATEGORIES.includes(input.category)) return "Kategori tidak valid.";
   if (!MATERIAL_UNITS.includes(input.unit)) return "Satuan tidak valid.";
   if (!validQty(input.minStock)) return "Stok minimum tidak valid.";
+  const packName = String(input.packName ?? "").trim();
+  const packSize = input.packSize ?? null;
+  if (packName.length > 20) return "Nama kemasan terlalu panjang.";
+  if (packName && (!validQty(packSize) || packSize < 0.001)) return `Isi per ${packName} harus lebih dari 0.`;
+  if (!packName && packSize) return "Isi nama kemasannya (mis. karung).";
   return null;
 }
+
+function packData(input: MaterialInput) {
+  const packName = String(input.packName ?? "").trim().toLowerCase();
+  return { packName, packSize: packName ? input.packSize ?? null : null };
+}
+
+// Usage made by a production run or a repack changes only together with it.
+async function fromProduction(id: number): Promise<boolean> {
+  const m = await prisma.materialMovement.findUnique({ where: { id }, select: { productionId: true, repackId: true } });
+  return !!(m?.productionId || m?.repackId);
+}
+const PRODUCTION_OWNED: MaterialResult = {
+  ok: false,
+  error: "Pemakaian ini tercatat otomatis. Ubah atau hapus lewat Catat Produksi atau Ubah kemasan di Stok Barang Jadi.",
+};
 
 function checkMovement(input: MovementInput): string | null {
   if (!TYPES.includes(input.type)) return "Jenis catatan tidak valid.";
@@ -95,31 +167,36 @@ function checkMovement(input: MovementInput): string | null {
 async function nameTaken(name: string, exceptId?: number) {
   return prisma.material.findFirst({
     where: {
-      name: { equals: name, mode: "insensitive" },
+      name: anyCase(name),
       ...(exceptId ? { id: { not: exceptId } } : {}),
     },
     select: { id: true },
   });
 }
 
-// Runs a ledger change while holding a lock on the material, then rejects it
-// if stock would be negative at any point in the timeline.
-async function changeLedger(
+// Makes a ledger change while holding a lock on the material, then rejects it
+// if stock would be negative at any point in the timeline. Packaging that is
+// short already may stay short: a purchase or count that helps must go through.
+async function changeLedgerIn(
+  tx: Prisma.TransactionClient,
   materialId: number,
   change: (tx: Prisma.TransactionClient) => Promise<unknown>
 ) {
-  await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
-    await change(tx);
-    const rows = await tx.materialMovement.findMany({ where: { materialId } });
-    const { negativeOn } = replayMovements(rows.map(toMovement));
-    if (negativeOn) {
-      throw new UserError(
-        `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
-      );
-    }
-  });
+  await tx.$queryRaw`SELECT id FROM "Material" WHERE id = ${materialId} FOR UPDATE`;
+  const ledger = async () => (await tx.materialMovement.findMany({ where: { materialId } })).map(toMovement);
+  const shortBefore = deepestShortage(await ledger());
+  await change(tx);
+  const rows = await ledger();
+  const { negativeOn } = replayMovements(rows);
+  if (negativeOn && deepestShortage(rows) > shortBefore) {
+    throw new UserError(
+      `Stok tidak cukup: sisa stok menjadi minus pada ${formatDay(negativeOn)}.`
+    );
+  }
 }
+
+const changeLedger = (materialId: number, change: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+  prisma.$transaction((tx) => changeLedgerIn(tx, materialId, change));
 
 function movementData(input: MovementInput) {
   const isBuy = input.type === "BELI";
@@ -157,6 +234,7 @@ export async function addMaterial(
         category: input.category,
         unit: input.unit,
         minStock: input.minStock,
+        ...packData(input),
         ...(opening
           ? {
               movements: {
@@ -213,6 +291,7 @@ export async function updateMaterial(
         category: input.category,
         unit: input.unit,
         minStock: input.minStock,
+        ...packData(input),
       },
     });
   } catch (e) {
@@ -268,9 +347,11 @@ export async function addMovement(
   const error = checkMovement(input);
   if (error) return { ok: false, error };
   try {
-    await changeLedger(materialId, (tx) =>
-      tx.materialMovement.create({ data: { materialId, ...movementData(input) } })
+    const data = { materialId, ...movementData(input) };
+    const saved = await saveOnce({ key: input.requestKey, action: "addMovement", content: data }, (tx) =>
+      changeLedgerIn(tx, materialId, () => tx.materialMovement.create({ data }))
     );
+    if (!saved.ok) return saved;
   } catch (e) {
     return fail(e);
   }
@@ -287,6 +368,7 @@ export async function updateMovement(
   const error = checkMovement(input);
   if (error) return { ok: false, error };
   try {
+    if (await fromProduction(id)) return PRODUCTION_OWNED;
     await changeLedger(materialId, (tx) =>
       tx.materialMovement.update({
         where: { id, materialId },
@@ -306,6 +388,7 @@ export async function deleteMovement(
 ): Promise<MaterialResult> {
   if (!(await isAdmin())) return DENIED;
   try {
+    if (await fromProduction(id)) return PRODUCTION_OWNED;
     await changeLedger(materialId, (tx) =>
       tx.materialMovement.delete({ where: { id, materialId } })
     );

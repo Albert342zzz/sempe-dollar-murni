@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { SUPABASE_LOGIN } from "@/lib/login-provider";
 import { createClient } from "@/lib/supabase/client";
 import { eloquia } from "@/lib/fonts";
 import {
@@ -14,6 +15,7 @@ import {
   sanitizePhone,
 } from "@/lib/validation";
 import Spinner from "@/components/Spinner";
+import { safePath } from "@/lib/safe-path";
 
 const inputClass =
   "w-full rounded-xl border border-brown/20 px-4 py-2.5 text-sm text-ink outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15";
@@ -21,7 +23,7 @@ const inputClass =
 function CompleteProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/";
+  const next = safePath(searchParams.get("next"));
 
   const [nickname, setNickname] = useState("");
   const [phone, setPhone] = useState("");
@@ -29,6 +31,7 @@ function CompleteProfileContent() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (!SUPABASE_LOGIN) return router.replace("/login");
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) router.replace("/login");
@@ -61,8 +64,10 @@ function CompleteProfileContent() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? "Gagal menyimpan profil.");
       }
+      const profile = await res.json().catch(() => null);
       void refreshAccount();
-      router.push(next);
+      // An invited admin goes straight to the admin.
+      router.push(profile?.role === "ADMIN" && next === "/" ? "/admin" : next);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan.");

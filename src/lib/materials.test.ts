@@ -98,3 +98,22 @@ describe("helpers", () => {
     expect(todayWib(new Date("2026-11-30T18:00:00Z"))).toBe("2026-12-01");
   });
 });
+
+describe("last purchase price", () => {
+  it("remembers the latest price and the average before it", () => {
+    const s = replayMovements([
+      mv("BELI", "2027-01-01", 20, 200000), // 10.000/kg
+      mv("PAKAI", "2027-01-05", 5),
+      mv("BELI", "2027-01-10", 10, 200000), // 20.000/kg
+    ]);
+    expect(s.lastPrice).toBe(20000);
+    expect(s.lastBuy).toEqual({ date: "2027-01-10", price: 20000, before: 10000 });
+    // 15 kg at 10.000 + 10 kg at 20.000 = 350.000 / 25 kg
+    expect(s.avgPrice).toBe(14000);
+  });
+
+  it("has no previous average on the first purchase", () => {
+    const s = replayMovements([mv("BELI", "2027-01-01", 5, 50000)]);
+    expect(s.lastBuy).toEqual({ date: "2027-01-01", price: 10000, before: null });
+  });
+});

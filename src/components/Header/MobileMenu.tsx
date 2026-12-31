@@ -16,6 +16,7 @@ import { BiLogIn } from "react-icons/bi";
 import { createClient } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/use-account";
 import { useCart } from "@/context/CartContext";
+import { ONLINE_ORDERS } from "@/lib/features";
 import { eloquia } from "@/lib/fonts";
 
 type Props = {
@@ -28,7 +29,7 @@ const navItems = [
   { icon: FiBox, label: "Produk", href: "/product" },
   { icon: FiPhone, label: "Kontak", href: "/contact" },
   { icon: FiImage, label: "Galeri", href: "/gallery" },
-  { icon: FiShoppingBag, label: "Keranjang", href: "/cart" },
+  ...(ONLINE_ORDERS ? [{ icon: FiShoppingBag, label: "Keranjang", href: "/cart" }] : []),
 ];
 
 export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
@@ -143,70 +144,73 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
           })}
         </nav>
 
-        {/* User / account section */}
-        <div className="border-t border-cream/10 p-3">
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
-            Akun
-          </p>
+        {/* User / account section. Without online orders only the admin signs
+            in (from the footer), so a guest sees nothing here. */}
+        {(ONLINE_ORDERS || account.status === "user") && (
+          <div className="border-t border-cream/10 p-3">
+            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
+              Akun
+            </p>
 
-          {account.status === "loading" ? (
-            <div className="mx-4 my-3 h-9 animate-pulse rounded-xl bg-cream/10" />
-          ) : account.status === "user" ? (
-            <>
-              {/* User info */}
-              <div className="mb-1 flex items-center gap-3 rounded-xl px-4 py-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta text-sm font-bold text-white">
-                  {account.displayName[0].toUpperCase()}
+            {account.status === "loading" ? (
+              <div className="mx-4 my-3 h-9 animate-pulse rounded-xl bg-cream/10" />
+            ) : account.status === "user" ? (
+              <>
+                {/* User info */}
+                <div className="mb-1 flex items-center gap-3 rounded-xl px-4 py-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta text-sm font-bold text-white">
+                    {account.displayName[0].toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-cream">
+                      {account.displayName}
+                    </p>
+                    <p className="truncate text-xs text-cream/40">{account.email}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-cream">
-                    {account.displayName}
-                  </p>
-                  <p className="truncate text-xs text-cream/40">{account.email}</p>
-                </div>
-              </div>
 
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={close}
-                  className="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-terracotta transition-all duration-200 hover:-translate-x-1 hover:bg-terracotta/15 active:scale-95 active:bg-terracotta/20"
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    onClick={close}
+                    className="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-terracotta transition-all duration-200 hover:-translate-x-1 hover:bg-terracotta/15 active:scale-95 active:bg-terracotta/20"
+                  >
+                    <FiGrid className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
+                    Dashboard Admin
+                  </Link>
+                )}
+
+                {ONLINE_ORDERS && !isAdmin && (
+                  <Link
+                    href="/my-orders"
+                    onClick={close}
+                    className="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm text-cream/60 transition-all duration-200 hover:-translate-x-1 hover:bg-cream/15 hover:text-cream active:scale-95 active:bg-cream/20 active:text-cream"
+                  >
+                    <FiShoppingBag className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
+                    Pesanan Saya
+                  </Link>
+                )}
+
+                <button
+                  onClick={logout}
+                  className="group flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm text-cream/60 transition-all duration-200 hover:-translate-x-1 hover:bg-red-500/10 hover:text-red-400 active:scale-95 active:bg-red-500/15 active:text-red-400"
                 >
-                  <FiGrid className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
-                  Dashboard Admin
-                </Link>
-              )}
-
-              {!isAdmin && (
-                <Link
-                  href="/my-orders"
-                  onClick={close}
-                  className="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm text-cream/60 transition-all duration-200 hover:-translate-x-1 hover:bg-cream/15 hover:text-cream active:scale-95 active:bg-cream/20 active:text-cream"
-                >
-                  <FiShoppingBag className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
-                  Pesanan Saya
-                </Link>
-              )}
-
-              <button
-                onClick={logout}
-                className="group flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm text-cream/60 transition-all duration-200 hover:-translate-x-1 hover:bg-red-500/10 hover:text-red-400 active:scale-95 active:bg-red-500/15 active:text-red-400"
+                  <FiLogOut className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
+                  Keluar
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                onClick={close}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-brown active:scale-95 active:opacity-90"
               >
-                <FiLogOut className="shrink-0 text-base transition-transform duration-200 group-hover:scale-110 group-active:scale-90" />
-                Keluar
-              </button>
-            </>
-          ) : (
-            <Link
-              href="/login"
-              onClick={close}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-brown active:scale-95 active:opacity-90"
-            >
-              <BiLogIn className="text-lg" />
-              Masuk / Daftar
-            </Link>
-          )}
-        </div>
+                <BiLogIn className="text-lg" />
+                Masuk / Daftar
+              </Link>
+            )}
+          </div>
+        )}
       </aside>
     </>
   );

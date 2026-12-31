@@ -15,15 +15,23 @@ export type Movement = {
   brand: string | null;
   supplier: string | null;
   note: string | null;
+  productionId?: number | null; // PAKAI made by a production run
+  repackId?: number | null; // PAKAI made by packing into another size
 };
 
 export type MovementResult = Movement & { delta: number; balance: number };
 
+// The latest priced purchase, with the average price just before it.
+export type LastBuy = { date: string; price: number; before: number | null };
+
 export type MaterialState = {
   stock: number;
   avgPrice: number | null; // per unit; null until a price is known
+  lastPrice: number | null; // per unit, from the latest priced purchase/opname
+  lastBuy: LastBuy | null;
   history: MovementResult[]; // oldest first
   negativeOn: string | null; // first date the stock would drop below zero
+  countedSince: string | null; // first purchase or opname; null: stock was never counted
 };
 
 export type MaterialStatus = "HABIS" | "MENIPIS" | "AMAN";
@@ -37,6 +45,8 @@ export function replayMovements(movements: Movement[]): MaterialState {
   const history: MovementResult[] = [];
   let stock = 0;
   let avgPrice: number | null = null;
+  let lastPrice: number | null = null;
+  let lastBuy: LastBuy | null = null;
   let negativeOn: string | null = null;
 
   for (const m of sorted) {
@@ -46,11 +56,13 @@ export function replayMovements(movements: Movement[]): MaterialState {
         // Stock without a known price is valued at this purchase's price.
         const base: number = avgPrice ?? m.totalPrice / m.qty;
         const held = Math.max(0, before);
+        lastPrice = m.totalPrice / m.qty;
+        lastBuy = { date: m.date, price: lastPrice, before: avgPrice };
         avgPrice = (held * base + m.totalPrice) / (held + m.qty);
       }
       stock = round3(before + m.qty);
     } else if (m.type === "OPNAME") {
-      if (m.totalPrice !== null && m.qty > 0) avgPrice = m.totalPrice / m.qty;
+      if (m.totalPrice !== null && m.qty > 0) avgPrice = lastPrice = m.totalPrice / m.qty;
       stock = m.qty;
     } else {
       stock = round3(before - m.qty);
@@ -59,8 +71,13 @@ export function replayMovements(movements: Movement[]): MaterialState {
     history.push({ ...m, delta: round3(stock - before), balance: stock });
   }
 
-  return { stock, avgPrice, history, negativeOn };
+  const countedSince = sorted.find((m) => m.type === "BELI" || m.type === "OPNAME")?.date ?? null;
+  return { stock, avgPrice, lastPrice, lastBuy, history, negativeOn, countedSince };
 }
+
+// The deepest the stock ever goes below zero, or 0. Packaging can be short
+// (see packagingUse), so a change is refused only when it makes this worse.
+export const deepestShortage = (movements: Movement[]) => Math.max(0, ...replayMovements(movements).history.map((h) => -h.balance));
 
 export function materialStatus(stock: number, minStock: number): MaterialStatus {
   if (stock <= 0) return "HABIS";
@@ -82,6 +99,33 @@ export function formatQty(n: number): string {
   return n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 }
 
+// ---- packs ("karung", "sak", "dus" ...) --------------------------------------
+
+export const PACK_NAMES = ["karung", "sak", "dus", "pak", "ball", "jerigen", "kaleng", "botol", "rol"];
+
+export type Pack = { name: string; size: number }; // `size` in the material's unit
+
+export function packOf(m: { packName: string; packSize: number | null }): Pack | null {
+  return m.packName && m.packSize && m.packSize > 0 ? { name: m.packName, size: m.packSize } : null;
+}
+
+const EPS = 1e-6;
+
+// A quantity in packs: "10 karung", "10 karung + 5 kg", or "0,5 karung" when
+// it is less than one pack. Null without a pack.
+export function formatPacks(qty: number, unit: string, pack: Pack | null): string | null {
+  if (!pack || qty <= 0) return null;
+  const whole = Math.floor(qty / pack.size + EPS);
+  const rest = Math.round((qty - whole * pack.size) * 1000) / 1000;
+  if (whole === 0) {
+    return `${(qty / pack.size).toLocaleString("id-ID", { maximumFractionDigits: 2 })} ${pack.name}`;
+  }
+  return rest > EPS ? `${whole} ${pack.name} + ${formatQty(rest)} ${unit}` : `${whole} ${pack.name}`;
+}
+
+// Whole packs to buy to get at least `qty`.
+export const packsToBuy = (qty: number, pack: Pack) => Math.ceil(qty / pack.size - EPS);
+
 export function formatDay(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", {
     day: "numeric",
@@ -101,6 +145,8 @@ export function toMovement(m: {
   brand: string | null;
   supplier: string | null;
   note: string | null;
+  productionId?: number | null;
+  repackId?: number | null;
 }): Movement {
   return {
     id: m.id,
@@ -111,5 +157,14 @@ export function toMovement(m: {
     brand: m.brand,
     supplier: m.supplier,
     note: m.note,
+    productionId: m.productionId ?? null,
+    repackId: m.repackId ?? null,
   };
+}
+
+// YYYY-MM-DD, `days` before `iso`.
+export function daysBefore(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 }

@@ -2,26 +2,11 @@ import Link from "next/link";
 import { FiPackage, FiFileText, FiUploadCloud } from "react-icons/fi";
 import { getProductionPlan, type PlanItem } from "@/lib/production-plan";
 import ProductionInsightButton from "@/components/Admin/ProductionInsightButton";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import { buttonClass } from "@/components/Button";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
-
-function StatCard({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
-    </div>
-  );
-}
 
 function PlanTable({
   title,
@@ -34,7 +19,7 @@ function PlanTable({
 }) {
   const max = Math.max(1, ...items.map((i) => i.recommended));
   return (
-    <div className="min-w-0 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+    <div className="min-w-0 admin-card p-4 sm:p-6">
       <h2 className="text-lg font-semibold text-ink">{title}</h2>
       <p className="mb-4 text-sm text-ink/50">
         Prakiraan jumlah untuk bulan depan (pcs)
@@ -101,15 +86,11 @@ export default async function ProductionPage() {
   const plan = await getProductionPlan();
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Rencana Produksi</h1>
-        <p className="text-sm text-ink/60">
-          Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung
-          dari tren penjualan.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Rencana Produksi"
+      description={<>Prakiraan kebutuhan produksi bulan depan per rasa &amp; ukuran, dihitung dari penjualan sebelumnya dan musim Lebaran.</>}
+      short="Perkiraan yang perlu dibuat bulan depan."
+    >
       {plan.monthCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-brown/25 bg-cream p-12 text-center">
           <FiFileText className="mx-auto text-4xl text-brown/50" />
@@ -119,7 +100,7 @@ export default async function ProductionPage() {
           </p>
           <Link
             href="/admin/reports"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-terracotta px-6 py-3 text-sm text-white transition hover:bg-brown"
+            className={buttonClass({ className: "mt-6" })}
           >
             <FiUploadCloud /> Unggah Laporan
           </Link>
@@ -127,7 +108,7 @@ export default async function ProductionPage() {
       ) : (
         <>
           {/* Stats */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+          <StatGrid className="md:grid-cols-3">
             <StatCard label="Rencana Untuk" value={plan.nextLabel ?? "—"} />
             <StatCard
               label="Total Disarankan"
@@ -142,20 +123,47 @@ export default async function ProductionPage() {
             />
             <StatCard
               label="Dasar Perhitungan"
-              value={plan.basis === "trend" ? "Tren" : "1 Bulan"}
+              value={plan.basis === "season" ? "Musim Lebaran" : plan.basis === "trend" ? "Tren" : "1 Bulan"}
               sub={
-                plan.basis === "trend"
+                plan.basis === "season"
+                  ? "Pola tahun-tahun sebelumnya"
+                  : plan.basis === "trend"
                   ? `Regresi ${plan.monthCount} bulan`
                   : "Mengikuti bulan terakhir"
               }
             />
-          </div>
+          </StatGrid>
 
           {plan.basis === "single-month" && (
             <p className="mt-4 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink/70">
               Baru ada 1 bulan data — angka ini mengikuti penjualan bulan terakhir.
               Rekomendasi akan makin akurat seiring bertambahnya laporan.
             </p>
+          )}
+
+          {plan.outlook.length > 1 && (
+            <section className="mt-6 admin-card">
+              <div className="p-4 sm:p-6">
+                <h2 className="text-lg font-semibold text-ink">Bulan-bulan ke depan</h2>
+                <p className="text-base text-ink/60 md:text-sm">Supaya stok bisa disiapkan dari sekarang.</p>
+              </div>
+              <ul className="divide-y divide-brown/10 border-t border-brown/10">
+                {plan.outlook.map((o) => (
+                  <li key={o.label} className="px-4 py-3 sm:px-6">
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-base">
+                      <span className="text-ink">{o.label}</span>
+                      <b className="tabular-nums text-ink">{o.qty.toLocaleString("id-ID")} pcs</b>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-brown/10" aria-hidden>
+                      <div
+                        className="h-full rounded-full bg-terracotta/70"
+                        style={{ width: `${(o.qty / Math.max(1, ...plan.outlook.map((x) => x.qty))) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {/* Plan tables */}
@@ -165,7 +173,7 @@ export default async function ProductionPage() {
           </div>
 
           {/* AI recommendation */}
-          <div className="mt-6 rounded-2xl border border-brown/15 bg-cream p-4 sm:p-6">
+          <div className="mt-6 admin-card p-4 sm:p-6">
             <div className="flex items-center gap-2">
               <FiPackage className="text-terracotta" />
               <h2 className="text-lg font-semibold text-ink">Rekomendasi AI</h2>
@@ -177,6 +185,6 @@ export default async function ProductionPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }

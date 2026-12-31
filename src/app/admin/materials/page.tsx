@@ -7,18 +7,10 @@ import {
   todayWib,
 } from "@/lib/materials";
 import MaterialList, { type MaterialRow } from "@/components/Admin/MaterialList";
+import StatCard, { StatGrid } from "@/components/Admin/StatCard";
+import AdminPage from "@/components/Admin/ui/AdminPage";
 
 export const dynamic = "force-dynamic";
-
-function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-brown/15 bg-cream p-4 sm:p-5">
-      <p className="text-sm text-ink/60">{label}</p>
-      <p className="mt-1 text-base font-semibold sm:mt-2 sm:text-2xl text-ink">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink/50">{sub}</p>}
-    </div>
-  );
-}
 
 export default async function MaterialsPage() {
   const materials = await prisma.material.findMany({
@@ -45,29 +37,29 @@ export default async function MaterialsPage() {
       unit: m.unit,
       minStock,
       archived: m.archived,
+      packName: m.packName,
+      packSize: m.packSize === null ? null : Number(m.packSize),
       stock,
       avgPrice,
       status: materialStatus(stock, minStock),
       lastBrand: purchases.find((p) => p.brand)?.brand ?? null,
       lastPurchase: purchases[0]?.date ?? null,
+      hasHistory: m.movements.length > 0,
     });
   }
 
   const active = rows.filter((r) => !r.archived);
-  const value = active.reduce((s, r) => s + r.stock * (r.avgPrice ?? 0), 0);
+  const value = active.reduce((s, r) => s + Math.max(0, r.stock) * (r.avgPrice ?? 0), 0);
   const unpriced = active.filter((r) => r.stock > 0 && r.avgPrice === null).length;
   const toBuy = active.filter((r) => r.status !== "AMAN").length;
 
   return (
-    <div className="p-4 sm:p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Bahan Baku</h1>
-        <p className="text-sm text-ink/60">
-          Pantau sisa stok, harga, dan pembelian bahan serta kemasan.
-        </p>
-      </div>
-
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <AdminPage
+      title="Bahan Baku"
+      description={<>Pantau sisa stok, harga, dan pembelian bahan serta kemasan.</>}
+      short="Sisa bahan dan kemasan di gudang."
+    >
+      <StatGrid className="mb-6 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Bahan" value={String(active.length)} />
         <StatCard
           label="Nilai Stok"
@@ -80,9 +72,9 @@ export default async function MaterialsPage() {
           sub="Stok menipis atau habis"
         />
         <StatCard label="Belanja Bulan Ini" value={formatRupiah(spent)} />
-      </div>
+      </StatGrid>
 
       <MaterialList rows={rows} today={today} />
-    </div>
+    </AdminPage>
   );
 }
