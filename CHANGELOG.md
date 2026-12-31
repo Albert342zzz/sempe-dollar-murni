@@ -11,6 +11,8 @@ What changed in each version that went to production. How versions work:
   has both as buttons, and an expense has its own short screen, where a material
   is picked from a list so its stock goes up too
 - Every date in the admin is picked with the same day, month and year wheels
+- The two photos of the box on the website no longer show a mark in the corner,
+  and load faster
 
 ## 1.0.7 — 2027-01-01
 

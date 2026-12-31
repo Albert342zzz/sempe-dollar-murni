@@ -42,7 +42,7 @@ export default function OwnerSection() {
         <Reveal delay={100} className="relative">
           <div className="group relative aspect-[4/3] overflow-hidden rounded-[2rem]">
             <Image
-              src="/images/slider/4.jpg"
+              src="/images/slider/box-wood.jpg"
               alt="Kemasan Sempe Dollar Murni"
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
