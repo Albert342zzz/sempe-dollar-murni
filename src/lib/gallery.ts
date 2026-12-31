@@ -19,6 +19,7 @@ export const galleryItems: GalleryItem[] = [
   { src: "/images/slider/2.jpg", alt: "Koleksi produk Sempe Dollar Murni" },
   { src: "/images/slider/3.jpg", alt: "Kemasan produk" },
   { src: "/images/heroProduct.webp", alt: "Varian rasa kue kering" },
-  { src: "/images/slider/box-wood.jpg", alt: "Produk unggulan" },
+  // The wide box-wood.jpg would show half a box in the square tiles.
+  { src: "/images/slider/box-wood-square.jpg", alt: "Produk unggulan" },
   { src: "/images/slider/box-marble.jpg", alt: "Kue kering pilihan" },
 ];
