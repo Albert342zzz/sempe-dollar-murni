@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { logoDataUri } from "@/lib/logo-image";
 
 export const alt = "Sempe Dollar Murni — Sempe renyah khas Temanggung";
 export const size = { width: 1200, height: 630 };
@@ -15,7 +16,9 @@ const badge = {
   fontWeight: 600,
 } as const;
 
-export default function OpengraphImage() {
+// The picture shown with a link to the website, e.g. in WhatsApp.
+export default async function OpengraphImage() {
+  const logo = await logoDataUri;
   return new ImageResponse(
     (
       <div
@@ -54,6 +57,15 @@ export default function OpengraphImage() {
           }}
         />
 
+        {/* eslint-disable-next-line @next/next/no-img-element -- next/image does not work in Satori */}
+        <img
+          src={logo}
+          alt=""
+          width={360}
+          height={360}
+          style={{ position: "absolute", right: 70, top: 143, borderRadius: 180, backgroundColor: "#fffdf9" }}
+        />
+
         {/* Content */}
         <div
           style={{
@@ -61,7 +73,7 @@ export default function OpengraphImage() {
             flexDirection: "column",
             flex: 1,
             justifyContent: "center",
-            padding: "0 90px",
+            padding: "0 90px 0 80px",
           }}
         >
           <div
@@ -78,14 +90,15 @@ export default function OpengraphImage() {
           <div
             style={{
               display: "flex",
-              fontSize: 84,
+              flexDirection: "column",
+              fontSize: 76,
               fontWeight: 800,
               marginTop: 14,
-              lineHeight: 1.05,
-              maxWidth: 900,
+              lineHeight: 1.1,
             }}
           >
-            Sempe Renyah Khas Temanggung
+            <div style={{ display: "flex" }}>Sempe Renyah</div>
+            <div style={{ display: "flex" }}>Khas Temanggung</div>
           </div>
           <div
             style={{
@@ -95,7 +108,7 @@ export default function OpengraphImage() {
               marginTop: 26,
             }}
           >
-            Beragam rasa · Bersertifikasi Halal MUI · Sejak 1986
+            Dibuat dengan resep keluarga sejak 1986
           </div>
           <div style={{ display: "flex", gap: 18, marginTop: 44 }}>
             <div style={badge}>Halal MUI</div>

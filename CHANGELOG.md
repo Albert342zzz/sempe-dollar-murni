@@ -14,8 +14,9 @@ What changed in each version that went to production. How versions work:
 - The two photos of the box on the website no longer show a mark in the corner,
   and load faster
 - The website's menu shows the new logo instead of the name. The installed app has
-  it as its icon and on its start screen. The admin menu and the invoice show it
-  too, and the browser tab has the cart from the logo
+  it as its icon and on its start screen. The admin menu, the invoice, the
+  login and error pages, the footer and the picture shown with a shared link have
+  it too, and the browser tab has the cart from the logo
 
 ## 1.0.7 — 2027-01-01
 

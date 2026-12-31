@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Wordmark from "@/components/Wordmark";
+import Logo from "@/components/Logo";
 import DemoLoginButton from "@/components/Auth/DemoLoginButton";
 import LoginForm from "@/components/Auth/LoginForm";
 import { eloquia } from "@/lib/fonts";
@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="w-full max-w-md rounded-3xl border border-brown/15 bg-cream p-8 shadow-sm md:p-10">
           <div className="text-center">
             <Link href="/" className="inline-block">
-              <Wordmark />
+              <Logo className="size-24" priority />
             </Link>
 
             <h1
