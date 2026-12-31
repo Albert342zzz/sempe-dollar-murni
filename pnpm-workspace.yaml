@@ -8,3 +8,10 @@ allowBuilds:
   protobufjs: true
   sharp: false # comes ready-made
   unrs-resolver: false # comes ready-made
+
+# Security fixes for packages that others pin to an older version. Remove a line
+# once `pnpm why <package>` shows its parent asks for a fixed one by itself.
+overrides:
+  effect@3: ^3.22.1 # prisma > @prisma/config
+  minimatch@10: ^11.0.31 # eslint-config-next > typescript-eslint
+  mysql2@3: ^3.27.0 # prisma
