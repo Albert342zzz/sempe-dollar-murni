@@ -50,24 +50,24 @@ export default function Header() {
     <>
       <header className="sticky top-0 z-30 h-20 w-full bg-cream text-sm tracking-widest text-ink shadow-md">
         {/* Nav area */}
-        <div className="flex h-full items-center justify-between px-4 md:pl-6 md:pr-0 lg:pl-10 xl:pl-24">
-          {/* Left nav: Tentang · Produk · Kontak */}
-          <nav className="hidden items-center gap-5 md:flex lg:gap-8 xl:gap-10">
+        <div className="flex h-full items-center justify-between px-4 md:pl-10 md:pr-0 lg:pl-24">
+          {/* Two links on each side of the name, with the same margins */}
+          <nav className="hidden items-center gap-5 md:flex lg:gap-10">
             <NavLink href="/about">TENTANG</NavLink>
             <NavLink href="/product">PRODUK</NavLink>
-            <NavLink href="/contact">KONTAK</NavLink>
           </nav>
 
           {/* Logo — always viewport-centered */}
           <div className="absolute left-1/2 -translate-x-1/2">
             <Link href="/">
-              <Wordmark className="text-xl md:text-lg lg:text-2xl xl:text-3xl" />
+              <Wordmark className="text-xl md:text-lg lg:text-3xl" />
             </Link>
           </div>
 
-          {/* Right side: Galeri · Cart · account box (consistent spacing) */}
+          {/* Right side: Kontak · Galeri · Cart · account box */}
           <div className="hidden h-full items-center md:flex">
-            <nav className="flex items-center gap-10 pr-6">
+            <nav className="flex items-center gap-5 pr-6 lg:gap-10">
+              <NavLink href="/contact">KONTAK</NavLink>
               <NavLink href="/gallery">GALERI</NavLink>
               {ONLINE_ORDERS && isAdmin === false && (
                 <Link
