@@ -9,7 +9,7 @@ import InvoiceImage from "@/components/Admin/invoice/InvoiceImage";
 export const runtime = "nodejs";
 
 // Plus Jakarta Sans (OFL, see src/assets/fonts/plus-jakarta-sans/OFL.txt).
-// The fonts don't depend on the request, so they are read once.
+// The fonts and the logo don't depend on the request, so they are read once.
 const FONT_DIR = join(process.cwd(), "src/assets/fonts/plus-jakarta-sans");
 const fonts = Promise.all(
   ([400, 600, 800] as const).map(async (weight) => ({
@@ -18,6 +18,10 @@ const fonts = Promise.all(
     weight,
     style: "normal" as const,
   })),
+);
+
+const logo = readFile(join(process.cwd(), "public/images/logo/dollar-wijen-murni.svg")).then(
+  (svg) => `data:image/svg+xml;base64,${svg.toString("base64")}`,
 );
 
 // GET /api/admin/sales/invoice/123?page=1 -> one A4 page of the receipt's
@@ -37,7 +41,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/admin/sales/invo
   if (!Number.isInteger(n) || !page) return new Response("Halaman tidak ada.", { status: 404 });
 
   try {
-    return new ImageResponse(<InvoiceImage data={data} page={page} />, {
+    return new ImageResponse(<InvoiceImage data={data} page={page} logo={await logo} />, {
       ...PAGE,
       fonts: await fonts,
       headers: {
