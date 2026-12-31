@@ -10,6 +10,8 @@ What changed in each version that went to production. How versions work:
 - "Catat" in the middle of the phone's bottom bar asks: sale or expense. The home
   has both as buttons, and an expense has its own short screen, where a material
   is picked from a list so its stock goes up too
+- "Nota tersimpan" stays on the screen after saving. A nota started from the
+  round button jumped back to the list before it could be sent
 - Every date in the admin is picked with the same day, month and year wheels
 - The two photos of the box on the website no longer show a mark in the corner,
   and load faster
