@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Wordmark from "@/components/Wordmark";
+import Logo from "@/components/Logo";
 import { FaGoogle } from "react-icons/fa";
 import { createClient } from "@/lib/supabase/client";
 import { eloquia } from "@/lib/fonts";
@@ -31,7 +31,7 @@ export default function RegisterPage() {
         <div className="w-full max-w-md rounded-3xl border border-brown/15 bg-cream p-8 shadow-sm md:p-10">
           <div className="text-center">
             <Link href="/" className="inline-block">
-              <Wordmark />
+              <Logo className="size-24" priority />
             </Link>
 
             <h1
