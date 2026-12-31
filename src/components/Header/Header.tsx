@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Wordmark from "@/components/Wordmark";
+import Logo from "@/components/Logo";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { BiShoppingBag } from "react-icons/bi";
@@ -59,8 +59,8 @@ export default function Header() {
 
           {/* Logo — always viewport-centered */}
           <div className="absolute left-1/2 -translate-x-1/2">
-            <Link href="/">
-              <Wordmark className="text-xl md:text-lg lg:text-3xl" />
+            <Link href="/" className="block">
+              <Logo className="size-[68px]" priority />
             </Link>
           </div>
 
