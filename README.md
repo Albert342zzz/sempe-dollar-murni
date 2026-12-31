@@ -217,7 +217,7 @@ The same repo runs a second deployment for showcasing the admin panel with **fak
 
 Demo‑only features need **both** `DEMO_MODE=true` and a marker that only the demo seed writes to the database, so they can never run against production data.
 
-**Workflow:** new features land on `demo` first, then get merged into `main` as a numbered version ([how releases work](./docs/releases.md), [changelog](./CHANGELOG.md)). Locally, `.env.dev` points at the demo database (safe to break; `pnpm dev`, Prisma and the scripts read it); production credentials stay in a gitignored `.env.prod`. Schema changes need a migration for each kind of database ([how](./docs/databases.md)): `pnpm db:deploy` applies them to the demo, and the production build (`pnpm build:hosting`) applies them to production.
+**Workflow:** new features land on `demo` first, then get merged into `main` as a numbered version ([how releases work](./docs/releases.md), [changelog](./CHANGELOG.md)). Locally, `.env.dev` points at the demo database (safe to break; `pnpm dev`, Prisma and the scripts read it); production credentials stay in a gitignored `.env.prod`. Schema changes need a migration for each kind of database ([how](./docs/databases.md)): `pnpm db:deploy` applies them to the demo, and the production build (`pnpm build`) applies them to production.
 
 ---
 

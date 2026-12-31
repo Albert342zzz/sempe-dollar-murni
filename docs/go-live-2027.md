@@ -74,7 +74,7 @@ hPanel → Websites → Add website → Web app → import from GitHub.
 | Branch | `main` |
 | Node.js | 22 or newer |
 | Package manager | pnpm (found by its lockfile) |
-| Build command | `build:hosting` (makes or updates the tables, then builds) |
+| Build command | `pnpm run build` (on MariaDB it makes or updates the tables, then builds) |
 
 Environment variables. Hostinger may fill in names from `.env.example`: remove
 the ones not in this table, the Supabase ones above all, because
