@@ -3,6 +3,10 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.5 — 2026-12-31
+
+- The website's menu is balanced: two links on each side of the name
+
 ## 1.0.4 — 2026-12-31
 
 - The website shows its own product instead of stand-in portraits, and leaves out
