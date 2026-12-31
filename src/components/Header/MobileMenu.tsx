@@ -144,8 +144,8 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
           })}
         </nav>
 
-        {/* User / account section. Without online orders only the admin signs
-            in (from the footer), so a guest sees nothing here. */}
+        {/* User / account section. Without online orders only the admins
+            sign in (at /login), so a guest sees nothing here. */}
         {(ONLINE_ORDERS || account.status === "user") && (
           <div className="border-t border-cream/10 p-3">
             <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
