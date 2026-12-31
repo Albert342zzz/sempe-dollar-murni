@@ -1,6 +1,6 @@
 {
   "name": "dollar-murni-web",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "scripts": {
     "dev": "node scripts/next.mjs dev",
@@ -29,9 +29,9 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@google/genai": "^2.10.0",
-    "@prisma/adapter-mariadb": "7.8.0",
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "jose": "^6.2.3",
@@ -55,10 +55,11 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "prisma": "^7.8.0",
+    "prisma": "7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vite": "^8.1.7",
+    "vitest": "^4.1.12"
   }
 }

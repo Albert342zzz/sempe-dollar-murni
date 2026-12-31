@@ -3,6 +3,11 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.0.7 — 2027-01-01
+
+- Security updates of the packages the app is built with, among them the
+  connection to the database
+
 ## 1.0.6 — 2026-12-31
 
 - The real website no longer shows a way to the admin: no link in the footer, a
