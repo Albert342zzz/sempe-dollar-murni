@@ -24,8 +24,10 @@ import {
   setAttendance,
   type AttendanceResult,
 } from "@/app/admin/attendance/actions";
+import { yearsAround } from "@/lib/sales-month";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
+import DatePicker from "@/components/DatePicker";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
@@ -128,13 +130,13 @@ export default function AttendanceBoard({
         <Link href={pageHref(shiftDay(date, -1))} aria-label="Hari sebelumnya" className={iconButton}>
           <FiChevronLeft className="h-5 w-5" />
         </Link>
-        <input
-          type="date"
-          aria-label="Tanggal"
+        <DatePicker
+          label="Tanggal"
           value={date}
           max={maxDate ?? undefined}
-          onChange={(e) => e.target.value && router.push(pageHref(e.target.value))}
-          className="min-h-11 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta"
+          {...yearsAround(date, today)}
+          onChange={(iso) => router.push(pageHref(iso))}
+          className="w-48"
         />
         {canNext ? (
           <Link href={pageHref(next)} aria-label="Hari berikutnya" className={iconButton}>
@@ -494,15 +496,7 @@ function EmployeeForm({
         </label>
         <label className="block min-w-0">
           <span className={labelClass}>Sampai tanggal</span>
-          <input
-            type="date"
-            required={hasOpening}
-            disabled={!hasOpening}
-            value={asOf}
-            max={maxDate ?? undefined}
-            onChange={(e) => setAsOf(e.target.value)}
-            className={inputClass}
-          />
+          <DatePicker label="Sampai tanggal" value={asOf} max={maxDate ?? undefined} {...yearsAround(asOf)} onChange={setAsOf} disabled={!hasOpening} />
         </label>
       </div>
       <p className="text-xs text-ink/60">
