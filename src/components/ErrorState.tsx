@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Wordmark from "@/components/Wordmark";
+import Logo from "@/components/Logo";
 import { FiHome, FiRotateCw } from "react-icons/fi";
 import { eloquia } from "@/lib/fonts";
 
@@ -20,11 +20,11 @@ export default function ErrorState({
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-cream-soft px-6 py-16 text-center">
       <Link href="/" className="inline-block">
-        <Wordmark className="text-3xl" />
+        <Logo className="size-28" priority />
       </Link>
 
       <p
-        className={`${eloquia.className} mt-10 text-7xl font-semibold text-terracotta md:text-8xl`}
+        className={`${eloquia.className} mt-8 text-7xl font-semibold text-terracotta md:text-8xl`}
       >
         {code}
       </p>

@@ -55,7 +55,7 @@ export const PAGE = { width: 1240, height: 1754 } as const;
 // so anything estimated too low would be cut off: text that may wrap is
 // counted on the generous side, and every page keeps some spare room.
 const H = {
-  header: 305, // first page: brand, address, title, number, date, divider
+  header: 311, // first page: brand, address, title, number, date, divider
   contHeader: 160, // later pages: short header and divider
   billTo: 152,
   billToExtraLine: 50, // a shop name too long for one line

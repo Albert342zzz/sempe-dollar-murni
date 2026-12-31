@@ -24,8 +24,10 @@ import {
   setAttendance,
   type AttendanceResult,
 } from "@/app/admin/attendance/actions";
+import { yearsAround } from "@/lib/sales-month";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
+import DatePicker from "@/components/DatePicker";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
@@ -128,13 +130,13 @@ export default function AttendanceBoard({
         <Link href={pageHref(shiftDay(date, -1))} aria-label="Hari sebelumnya" className={iconButton}>
           <FiChevronLeft className="h-5 w-5" />
         </Link>
-        <input
-          type="date"
-          aria-label="Tanggal"
+        <DatePicker
+          label="Tanggal"
           value={date}
           max={maxDate ?? undefined}
-          onChange={(e) => e.target.value && router.push(pageHref(e.target.value))}
-          className="min-h-11 rounded-lg border border-brown/20 bg-cream-soft px-3 py-2 text-sm text-ink outline-none transition focus:border-terracotta"
+          {...yearsAround(date, today)}
+          onChange={(iso) => router.push(pageHref(iso))}
+          className="w-48"
         />
         {canNext ? (
           <Link href={pageHref(next)} aria-label="Hari berikutnya" className={iconButton}>
@@ -153,7 +155,20 @@ export default function AttendanceBoard({
         )}
       </section>
 
-      <StatGrid className="md:grid-cols-2 lg:grid-cols-4">
+      {/* Phones: one short row, so the list stays close to the date above it. */}
+      <dl className="grid grid-cols-3 divide-x divide-brown/10 rounded-2xl border border-brown/10 bg-white py-2.5 text-center shadow-sm md:hidden">
+        {[
+          { label: "Masuk", n: masukToday, color: masukToday ? "text-olive" : "text-ink" },
+          { label: "Ijin", n: ijinToday, color: "text-ink" },
+          { label: "Belum diisi", n: open.length, color: open.length ? "text-red-600" : "text-ink" },
+        ].map((s) => (
+          <div key={s.label} className="flex flex-col-reverse">
+            <dt className="text-base leading-tight text-ink/70">{s.label}</dt>
+            <dd className={`text-2xl leading-tight font-bold tabular-nums ${s.color}`}>{s.n}</dd>
+          </div>
+        ))}
+      </dl>
+      <StatGrid className="max-md:hidden md:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Karyawan" value={`${active.length} orang`} />
         <StatCard label="Masuk" value={`${masukToday} orang`} tone={masukToday ? "up" : undefined} />
         <StatCard label="Ijin" value={`${ijinToday} orang`} />
@@ -164,7 +179,7 @@ export default function AttendanceBoard({
       <section className="admin-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brown/10 p-4">
           <div>
-            <h2 className="font-semibold text-ink">Karyawan</h2>
+            <h2 className="font-semibold text-ink max-md:text-lg">Karyawan</h2>
             <p className="text-xs text-ink/60">Angka di kiri = jumlah hari masuk sampai {shortDate(date)}.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -314,13 +329,13 @@ function EmployeeRow({
           <p className="truncate font-medium text-ink">{employee.name}</p>
           <p className="text-xs text-ink/50">
             {opening && <span>{opening}</span>}
-            {opening && count.ijin > 0 && " · "}
+            {opening && count.ijin > 0 && " "}
             {count.ijin > 0 && (
               <button
                 type="button"
                 onClick={() => setShowLeaves((v) => !v)}
                 aria-expanded={showLeaves}
-                className="text-ink/60 underline decoration-dotted underline-offset-2 hover:text-ink"
+                className="mt-1 inline-block rounded-full bg-terracotta/10 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-terracotta hover:bg-terracotta/20"
               >
                 {count.ijin}× ijin
               </button>
@@ -494,15 +509,7 @@ function EmployeeForm({
         </label>
         <label className="block min-w-0">
           <span className={labelClass}>Sampai tanggal</span>
-          <input
-            type="date"
-            required={hasOpening}
-            disabled={!hasOpening}
-            value={asOf}
-            max={maxDate ?? undefined}
-            onChange={(e) => setAsOf(e.target.value)}
-            className={inputClass}
-          />
+          <DatePicker label="Sampai tanggal" value={asOf} max={maxDate ?? undefined} {...yearsAround(asOf)} onChange={setAsOf} disabled={!hasOpening} />
         </label>
       </div>
       <p className="text-xs text-ink/60">

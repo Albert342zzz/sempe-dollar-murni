@@ -19,7 +19,7 @@ const USD_IDR = 16_500; // rough, only to give the dollars a feel
 
 const FEATURE_NAME: Record<Feature, string> = {
   assistant: "Asisten Admin",
-  "nota-photo": "Foto nota",
+  "nota-photo": "Scan Nota",
   chat: "Mbak Sempe (chat pelanggan)",
   recommend: "Rekomendasi rasa",
   insight: "Ringkasan laporan",
@@ -56,7 +56,7 @@ function TalkItem({ t }: { t: Talk }) {
             {when(t.createdAt)} · {failed ? PROBLEM[t.error ?? t.status] ?? "Gagal" : seconds(t.ms)}
           </span>
         </span>
-        <span className="mt-0.5 shrink-0 text-sm font-medium text-terracotta underline underline-offset-4">
+        <span className="shrink-0 rounded-full bg-terracotta/10 px-3 py-1 text-base font-medium text-terracotta md:text-sm">
           <span className="group-open:hidden">Lihat</span>
           <span className="hidden group-open:inline">Tutup</span>
         </span>

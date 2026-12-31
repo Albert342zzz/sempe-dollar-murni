@@ -317,7 +317,7 @@ function OpeningSection({
               <p className="font-medium text-ink">{s.title}</p>
               <p className="text-xs text-ink/60 [overflow-wrap:anywhere]">{s.text}</p>
               {s.href && s.link && (
-                <Link href={s.href} className="mt-1 inline-block text-xs font-medium text-terracotta underline-offset-2 hover:underline">
+                <Link href={s.href} className="mt-1 inline-block text-xs font-medium text-terracotta hover:text-brown">
                   {s.link} →
                 </Link>
               )}

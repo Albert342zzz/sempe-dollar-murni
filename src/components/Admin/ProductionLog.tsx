@@ -15,7 +15,7 @@ import { pillClass } from "@/components/Admin/ui/pills";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
-import { buttonClass } from "@/components/Button";
+import { buttonClass, textLink } from "@/components/Button";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
@@ -288,14 +288,14 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                   ) : (
                     "Berat hasil dikira-kira dari isian di atas."
                   )}{" "}
-                  <button type="button" onClick={() => setWeighed("")} className="min-h-11 font-medium text-terracotta underline md:min-h-0">
+                  <button type="button" onClick={() => setWeighed("")} className={buttonClass({ variant: "soft", size: "sm", className: "my-1" })}>
                     Isi berat sendiri
                   </button>
                 </>
               ) : (
                 <div className="space-y-1 py-1 sm:max-w-xs">
                   <KgInput label="Berat hasil (kg)" value={weighed} onChange={setWeighed} />
-                  <button type="button" onClick={() => setWeighed(null)} className="min-h-11 font-medium text-terracotta underline md:min-h-0">
+                  <button type="button" onClick={() => setWeighed(null)} className={buttonClass({ variant: "soft", size: "sm" })}>
                     Pakai perkiraan saja
                   </button>
                 </div>
@@ -310,7 +310,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
             {recipe && recipe.items.length === 0 && (
               <p className="mt-4 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-brown">
                 Rasa {recipe.name} belum punya resep. Produksi tetap bisa disimpan, tapi bahannya tidak dipotong dari stok.{" "}
-                <Link href="/admin/recipes" className="font-medium underline">
+                <Link href="/admin/recipes" className={textLink}>
                   Isi resepnya
                 </Link>
               </p>
@@ -415,7 +415,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                       const m = materialMap.get(u.materialId);
                       return (
                         <li key={u.materialId} className="flex justify-between gap-3 px-4 py-2">
-                          <Link href={`/admin/materials/${u.materialId}`} className="min-w-0 truncate text-ink hover:text-terracotta hover:underline">
+                          <Link href={`/admin/materials/${u.materialId}`} className="min-w-0 truncate text-ink hover:text-terracotta">
                             {m?.name ?? "Bahan"}
                           </Link>
                           <span className="shrink-0 tabular-nums text-ink/70">{m ? qtyWithPacks(u.qty, m.unit, m.pack) : formatQty(u.qty)}</span>

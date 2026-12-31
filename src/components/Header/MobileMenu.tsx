@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/use-account";
 import { useCart } from "@/context/CartContext";
 import { ONLINE_ORDERS } from "@/lib/features";
-import { eloquia } from "@/lib/fonts";
+import Logo from "@/components/Logo";
 
 type Props = {
   menuOpen: boolean;
@@ -83,15 +83,7 @@ export default function MobileMenu({ menuOpen, setMenuOpen }: Props) {
       >
         {/* Brand header */}
         <div className="relative flex items-center gap-3 px-5 py-5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-terracotta text-sm font-bold text-white shadow-sm">
-            SD
-          </div>
-          <div>
-            <p className={`${eloquia.className} text-[15px] leading-tight text-cream`}>
-              Sempe Dollar
-            </p>
-            <p className="text-[11px] leading-none text-cream/40">Menu Utama</p>
-          </div>
+          <Logo className="size-16 rounded-full bg-cream" />
           <button
             onClick={close}
             aria-label="Tutup menu"

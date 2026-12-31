@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AdminPage from "@/components/Admin/ui/AdminPage";
+import { textLink } from "@/components/Button";
 import SeasonPlanForm from "@/components/Admin/SeasonPlanForm";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import { formatRupiah } from "@/lib/flavors";
@@ -156,7 +157,7 @@ export default async function SeasonPage() {
             {shopping.noRecipe.length > 0 && (
               <li className="px-4 py-3 text-base text-ink/70 sm:px-5">
                 Belum terhitung karena resepnya kosong: {shopping.noRecipe.map((id) => name.get(id) ?? id).join(", ")}.{" "}
-                <Link href="/admin/recipes" className="font-medium text-terracotta underline">
+                <Link href="/admin/recipes" className={textLink}>
                   Isi resep
                 </Link>
               </li>

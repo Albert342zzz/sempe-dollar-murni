@@ -6,7 +6,7 @@ import { monthReports } from "@/lib/sales-entries";
 import { customerKey } from "@/lib/sales-customers";
 import SalesEntryManager, { type Receipt, type ReceiptLine } from "@/components/Admin/SalesEntryManager";
 import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
-import NotaMobile from "@/components/Admin/NotaMobile";
+import NotaScreen from "@/components/Admin/NotaScreen";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
 import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
@@ -149,10 +149,9 @@ export default async function SalesEntryPage({
       {/* Phones and tablets: the simple screen, made for older users. */}
       <div className="lg:hidden">
         <h1 className="sr-only">Nota Penjualan</h1>
-        <NotaMobile
-          // ?baru=<token> (the bottom bar's round button): a fresh screen with a new nota.
-          key={`${ym.year}-${ym.month}-${params.baru ?? ""}`}
-          startNew={!!params.baru}
+        <NotaScreen
+          // ?baru=<token> ("Catat" → Penjualan): a fresh screen with a new nota.
+          token={String(params.baru ?? "")}
           year={ym.year}
           month={ym.month}
           receipts={receipts}

@@ -3,10 +3,12 @@ import { FaWhatsapp, FaInstagram, FaFacebookF } from "react-icons/fa";
 import { MdEmail, MdLocationOn, MdAccessTime } from "react-icons/md";
 import { BiStore } from "react-icons/bi";
 import { FiChevronRight } from "react-icons/fi";
+import Logo from "@/components/Logo";
 import WhatsAppLink from "@/components/WhatsAppLink";
 import { contact, waLink } from "@/lib/contact";
 import { eloquia } from "@/lib/fonts";
 import { isDemoMode } from "@/lib/demo/guard";
+import { todayWib } from "@/lib/materials";
 
 const menuLinks = [
   { label: "Tentang", href: "/about" },
@@ -33,7 +35,7 @@ function ColHeading({ children }: { children: React.ReactNode }) {
 }
 
 export default function Footer() {
-  const year = new Date().getFullYear();
+  const year = todayWib().slice(0, 4); // the servers run on UTC, 7 hours behind
 
   return (
     <footer className="relative bg-ink text-cream/70">
@@ -43,6 +45,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 md:grid-cols-[1.4fr_0.8fr_1.4fr]">
         {/* Brand */}
         <div>
+          <Logo className="mb-4 size-20 rounded-full bg-cream" />
           <h2 className={`${eloquia.className} text-2xl text-cream`}>
             Sempe Dollar Murni
           </h2>

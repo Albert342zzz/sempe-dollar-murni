@@ -40,25 +40,11 @@ function Money({ value, size = 28, weight = 600, color = C.ink }: { value: numbe
   return <div style={{ display: "flex", fontSize: size, fontWeight: weight, color }}>{rupiahText(value)}</div>;
 }
 
-function Monogram({ size }: { size: number }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        width: size,
-        height: size,
-        borderRadius: size / 4,
-        background: C.terracotta,
-        color: "#fff",
-        fontSize: size * 0.4,
-        fontWeight: 800,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      SD
-    </div>
-  );
+// The round logo, one SVG that the image route reads and
+// gives as a data URI.
+function LogoMark({ src, size }: { src: string; size: number }) {
+  // eslint-disable-next-line @next/next/no-img-element -- next/image does not work in Satori
+  return <img src={src} alt="" width={size} height={size} />;
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
@@ -71,18 +57,18 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 // Page 1: brand, address and contact on the left, title and number on the right.
-function FullHeader({ d }: { d: InvoiceData }) {
+function FullHeader({ d, logo }: { d: InvoiceData; logo: string }) {
   return (
     <div style={{ ...row, justifyContent: "space-between", alignItems: "flex-start" }}>
       <div style={{ ...col, width: 640 }}>
         <div style={{ ...row, alignItems: "center" }}>
-          <Monogram size={84} />
+          <LogoMark src={logo} size={104} />
           <div style={{ ...col, marginLeft: 22 }}>
             <div style={{ display: "flex", fontSize: 38, fontWeight: 800, color: C.ink }}>Sempe Dollar Murni</div>
             <div style={{ display: "flex", fontSize: 22, color: C.brown, marginTop: 2 }}>Kue Sempe · Temanggung</div>
           </div>
         </div>
-        <div style={{ ...col, marginTop: 26, fontSize: 21, color: C.muted, lineHeight: 1.45 }}>
+        <div style={{ ...col, marginTop: 14, fontSize: 21, color: C.muted, lineHeight: 1.45 }}>
           <div style={{ display: "flex" }}>{contact.address}</div>
           <div style={{ display: "flex", marginTop: 6 }}>WhatsApp {contact.whatsappDisplay}</div>
         </div>
@@ -104,11 +90,11 @@ function FullHeader({ d }: { d: InvoiceData }) {
 const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
 // Later pages: one line that says whose invoice this is.
-function ShortHeader({ d }: { d: InvoiceData }) {
+function ShortHeader({ d, logo }: { d: InvoiceData; logo: string }) {
   return (
     <div style={{ ...row, justifyContent: "space-between", alignItems: "center" }}>
       <div style={{ ...row, alignItems: "center", width: 700 }}>
-        <Monogram size={56} />
+        <LogoMark src={logo} size={68} />
         <div style={{ ...col, marginLeft: 16 }}>
           <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>Sempe Dollar Murni</div>
           <div style={{ display: "flex", fontSize: 21, color: C.muted }}>{`Kepada ${short(d.customer || "Pembeli", 44)}`}</div>
@@ -274,13 +260,13 @@ function Closing({ d, hasTable }: { d: InvoiceData; hasTable: boolean }) {
   );
 }
 
-export default function InvoiceImage({ data: d, page: p }: { data: InvoiceData; page: InvoicePage }) {
+export default function InvoiceImage({ data: d, page: p, logo }: { data: InvoiceData; page: InvoicePage; logo: string }) {
   return (
     <div style={{ ...col, width: PAGE.width, height: PAGE.height, background: C.paper, color: C.ink, fontFamily: "Jakarta" }}>
       <div style={{ display: "flex", height: 14, background: C.terracotta }} />
 
       <div style={{ ...col, flexGrow: 1, padding: `48px ${PAD}px 0` }}>
-        {p.first ? <FullHeader d={d} /> : <ShortHeader d={d} />}
+        {p.first ? <FullHeader d={d} logo={logo} /> : <ShortHeader d={d} logo={logo} />}
         <div style={{ display: "flex", height: 2, background: C.line, marginTop: p.first ? 36 : 28 }} />
 
         {p.first && (

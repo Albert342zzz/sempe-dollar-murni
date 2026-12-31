@@ -1,21 +1,23 @@
 "use client";
 
-// "< Jum, 25 Des 2026 >" on the phone's brown band: arrows for the day before
-// and after, and tapping the date itself opens the phone's date picker.
+// "< Jumat, 25 Des 2026 >", a light card on the phone's brown band: arrows for
+// the day before and after, and tapping the date itself opens the day, month and year wheels.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { FiCalendar, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiCalendar, FiChevronLeft, FiChevronRight, FiRotateCcw } from "react-icons/fi";
+import DatePicker from "@/components/DatePicker";
 import LinkSpinner from "@/components/LinkSpinner";
 import Spinner from "@/components/Spinner";
+import { yearsAround } from "@/lib/sales-month";
 
 const DAY = 86_400_000;
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const label = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const href = (iso: string) => `/admin/attendance?d=${iso}`;
-const ARROW = "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl text-cream active:bg-cream/20";
+const ARROW = "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl text-terracotta active:bg-brown/10";
 
 export default function DayNav({ date, today, maxDate }: { date: string; today: string; maxDate: string | null }) {
   const router = useRouter();
@@ -23,28 +25,27 @@ export default function DayNav({ date, today, maxDate }: { date: string; today: 
   const next = shift(date, 1);
   return (
     <>
-      <nav aria-label="Pilih hari" className="flex items-center justify-between gap-1 rounded-2xl bg-cream/10 ring-1 ring-cream/15">
+      <nav aria-label="Pilih hari" className="flex items-center justify-between gap-1 rounded-2xl bg-cream-soft p-1 shadow-lg shadow-ink/20">
         <Link href={href(shift(date, -1))} aria-label="Hari sebelumnya" className={ARROW}>
           <LinkSpinner>
             <FiChevronLeft />
           </LinkSpinner>
         </Link>
-        <label className="relative flex min-h-12 flex-1 items-center justify-center gap-2 text-lg font-semibold text-cream">
-          {pending ? <Spinner className="h-5 w-5" /> : <FiCalendar aria-hidden />}
-          {label(date)}
-          <input
-            type="date"
-            aria-label="Pilih tanggal"
-            value={date}
-            max={maxDate ?? undefined}
-            onChange={(e) => {
-              const picked = e.target.value;
-              if (picked) start(() => router.push(href(picked)));
-            }}
-            onClick={(e) => e.currentTarget.showPicker?.()}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
-        </label>
+        <DatePicker
+          label="Pilih tanggal"
+          value={date}
+          max={maxDate ?? undefined}
+          {...yearsAround(date, today)}
+          onChange={(iso) => start(() => router.push(href(iso)))}
+          className="flex-1"
+          buttonClassName="flex min-h-14 w-full flex-col items-center justify-center rounded-2xl text-ink active:bg-brown/10"
+        >
+          <span className="flex items-center gap-1.5 text-base leading-tight font-semibold text-terracotta">
+            {pending ? <Spinner className="h-4 w-4" /> : <FiCalendar aria-hidden />}
+            {date === today ? "Hari ini" : date === shift(today, -1) ? "Kemarin" : "Tanggal"}
+          </span>
+          <span className="text-lg leading-snug font-bold">{label(date)}</span>
+        </DatePicker>
         {!maxDate || next <= maxDate ? (
           <Link href={href(next)} aria-label="Hari berikutnya" className={ARROW}>
             <LinkSpinner>
@@ -58,8 +59,11 @@ export default function DayNav({ date, today, maxDate }: { date: string; today: 
         )}
       </nav>
       {date !== today && (
-        <Link href={href(today)} className="mt-2 flex min-h-11 items-center justify-center gap-2 text-base font-semibold text-cream underline underline-offset-4">
-          Kembali ke hari ini <LinkSpinner />
+        <Link href={href(today)} className="mx-auto mt-3 flex min-h-11 w-fit items-center gap-2 rounded-full bg-cream/15 px-5 text-base font-semibold text-cream ring-1 ring-cream/25 transition active:bg-cream/25">
+          <LinkSpinner className="h-4 w-4">
+            <FiRotateCcw aria-hidden />
+          </LinkSpinner>
+          Kembali ke hari ini
         </Link>
       )}
     </>

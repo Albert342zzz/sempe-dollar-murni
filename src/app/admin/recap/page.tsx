@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FiArrowRight } from "react-icons/fi";
 import { ALLOW_FUTURE_ENTRY, currentYearMonth, maxEntryDate } from "@/lib/sales-month";
+import { textLink } from "@/components/Button";
 import { startedMonths, type YearView } from "@/lib/history";
 import { cashViews, debtViews, hppViews, materialViews, salesViews } from "@/lib/history-data";
 import LinkSpinner from "@/components/LinkSpinner";
@@ -84,7 +85,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
       {views.length === 0 ? (
         <div className="admin-card p-10 text-center text-sm text-ink/60">
           {tab.empty.text}{" "}
-          <Link href={tab.empty.href} className="font-medium text-terracotta underline">
+          <Link href={tab.empty.href} className={textLink}>
             {tab.empty.link}
           </Link>
         </div>

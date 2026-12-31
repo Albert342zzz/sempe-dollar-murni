@@ -3,6 +3,27 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.1.0 — 2027-01-01
+
+- A new nota on the phone starts tidier: date and shop on one card, the date
+  picked with wheels, and "Scan Nota" at the bottom, in reach of the thumb
+- "Catat" in the middle of the phone's bottom bar asks: sale or expense. The home
+  has both as buttons, and an expense has its own short screen, where a material
+  is picked from a list so its stock goes up too
+- "Nota tersimpan" stays on the screen after saving. A nota started from the
+  round button jumped back to the list before it could be sent
+- On the phone the day, month or year of a page stands out as a light card, and in
+  Absensi the employees follow right below it
+- Small actions are tinted buttons instead of underlined text
+- The year in the footer follows the date in Indonesia
+- Every date in the admin is picked with the same day, month and year wheels
+- The two photos of the box on the website no longer show a mark in the corner,
+  and load faster
+- The website's menu shows the new logo instead of the name. The installed app has
+  it as its icon and on its start screen. The admin menu, the invoice, the
+  login and error pages, the footer and the picture shown with a shared link have
+  it too, and the browser tab has the cart from the logo
+
 ## 1.0.7 — 2027-01-01
 
 - Security updates of the packages the app is built with, among them the

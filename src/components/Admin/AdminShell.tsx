@@ -4,6 +4,7 @@ import { Suspense, use, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { FiChevronLeft } from "react-icons/fi";
 import AdminSidebar from "./AdminSidebar";
+import Logo from "@/components/Logo";
 import MobileTabBar, { isTabRoot } from "./MobileTabBar";
 import { upHref } from "./admin-nav";
 import LogoutButton from "./LogoutButton";
@@ -29,6 +30,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/season": "Rencana Lebaran",
   "/admin/production-log": "Catat Produksi",
   "/admin/cashbook": "Buku Kas",
+  "/admin/cashbook/new": "Catat Pengeluaran",
   "/admin/accounts": "Kas",
   "/admin/profit": "Laba Rugi",
   "/admin/recap": "Rekap Tahunan",
@@ -97,8 +99,8 @@ export default function AdminShell({
             in the bottom bar (MobileTabBar) and on the home. */}
         <div className={`fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-ink px-4 md:hidden ${pathname === "/admin" ? "" : "shadow-lg"}`}>
           {isTabRoot(pathname) ? (
-            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-terracotta text-xs font-bold text-white">
-              SD
+            <span aria-hidden className="shrink-0">
+              <Logo className="size-10 rounded-full bg-cream" priority />
             </span>
           ) : (
             <button

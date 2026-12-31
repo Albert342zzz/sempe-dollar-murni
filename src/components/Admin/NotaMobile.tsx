@@ -6,13 +6,14 @@
 // catalog → check and pay in the summary → send the receipt by WhatsApp.
 
 import SempeRings from "./ui/SempeRings";
+import { DateRow, ENTRY_BAR, ENTRY_CARD, EntryHeader } from "./ui/EntryScreen";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FiAlertTriangle, FiCamera, FiCheck, FiChevronLeft, FiChevronRight, FiMinus, FiPlus, FiRotateCcw, FiSearch } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { formatRupiah } from "@/lib/flavors";
 import { todayWib } from "@/lib/materials";
-import { defaultEntryDate, isDateInMonth, maxEntryDate, monthOf, monthRange } from "@/lib/sales-month";
+import { defaultEntryDate, isDateInMonth, maxEntryDate, monthOf, monthRange, yearsAround } from "@/lib/sales-month";
 import {
   debtFor,
   draftFromLines,
@@ -38,6 +39,7 @@ import { sendNotaPhoto } from "@/lib/nota-photo/send";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
 import PaymentForm, { PaymentList } from "@/components/Admin/PaymentForm";
 import type { Receipt } from "@/components/Admin/SalesEntryManager";
+import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
@@ -59,8 +61,8 @@ type Props = {
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
   initialDate?: string;
-  photoOn?: boolean; // "Foto nota penjualan": the AI fills in the form
-  startNew?: boolean; // open a new nota right away (the bottom bar's round button)
+  photoOn?: boolean; // "Scan Nota": the AI fills in the form from a photo
+  startNew?: boolean; // open a new nota right away ("Catat" → Penjualan)
 };
 
 type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
@@ -77,7 +79,6 @@ const bigSecondary = buttonClass({ variant: "secondary", size: "lg" });
 const bigInput =
   "min-h-14 w-full rounded-2xl border-2 border-brown/25 bg-cream-soft px-4 text-xl text-ink outline-none focus:border-terracotta";
 const card = "admin-card p-4";
-const linkButton = "min-h-12 shrink-0 rounded-xl text-lg font-semibold text-terracotta underline underline-offset-4";
 
 const sum = (items: { amount: number }[]) => items.reduce((s, x) => s + x.amount, 0);
 const paidOf = (r: Receipt) => r.payments.reduce((s, p) => s + p.amount, 0);
@@ -289,16 +290,7 @@ export default function NotaMobile(props: Props) {
           </button>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Pilih tanggal</span>
-            <input
-              type="date"
-              value={day}
-              max={maxDate ?? undefined}
-              onChange={(e) => openDay(e.target.value)}
-              className="min-h-12 w-full rounded-xl border-2 border-brown/20 bg-cream-soft px-3 text-lg text-ink"
-            />
-          </label>
+          <DatePicker label="Pilih tanggal" value={day} onChange={openDay} max={maxDate ?? undefined} {...yearsAround(day, today)} className="flex-1" />
           {day !== today && (
             <button type="button" onClick={() => openDay(today)} className="min-h-12 shrink-0 rounded-xl border-2 border-brown/25 bg-cream-soft px-4 text-base font-semibold text-ink">
               Hari ini
@@ -602,7 +594,7 @@ function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue
       <button
         type="button"
         onClick={() => window.confirm("Hapus nota yang belum selesai ini?") && onDrop()}
-        className={`${linkButton} mt-1 w-full`}
+        className={buttonClass({ variant: "soft", size: "lg", className: "mt-2" })}
       >
         Hapus
       </button>
@@ -649,7 +641,6 @@ function NotaForm({
   const [stage, setStage] = useState<"shop" | "items">(editing || draft ? "items" : "shop");
   const [sheetKeys, setSheetKeys] = useState<string[] | null>(null);
   const [date, setDate] = useState(startDate);
-  const [changingDate, setChangingDate] = useState(false);
   const [customer, setCustomer] = useState(editing?.customer ?? draft?.customer ?? "");
   const [items, setItems] = useState<DraftItems>(() => (editing && draftFromLines(editing.lines, flavorIds, sizes)) || (draft ? repriced(draft.items, draft.customer) : {}));
   const [size, setSize] = useState<string | null>(null);
@@ -853,59 +844,46 @@ function NotaForm({
   }
 
   const dateLine = (
-    <div>
-      <p className="text-base font-medium text-ink/70">Tanggal</p>
-      <p className="text-xl font-semibold text-ink">{longDate(date)}</p>
-      {changingDate ? (
-        <input
-          type="date"
-          aria-label="Tanggal nota"
-          value={date}
-          min={range?.first}
-          max={dateMax}
-          onChange={(e) => {
-            if (!e.target.value) return;
-            setDate(e.target.value);
-            checked("date");
-          }}
-          className={`${bigInput} mt-3`}
-        />
-      ) : (
-        <button type="button" onClick={() => setChangingDate(true)} className={`${linkButton} mt-1`}>
-          Ganti tanggal
-        </button>
-      )}
-    </div>
+    <DateRow
+      label="Tanggal nota"
+      value={date}
+      min={range?.first}
+      max={dateMax}
+      onChange={(iso) => {
+        setDate(iso);
+        checked("date");
+      }}
+    />
   );
 
   // ---- step 1: which shop -----------------------------------------------------------
   if (stage === "shop") {
     const backToItems = !!editing || totals.qty > 0;
     return (
-      <div className="space-y-4 pb-4" data-hide-tabbar>
-        <section className={card}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-2xl font-semibold text-ink">{editing ? "Ganti toko" : "Nota baru"}</p>
-            {backToItems ? (
-              <button type="button" onClick={() => setStage("items")} className={linkButton}>
-                Kembali
-              </button>
-            ) : (
-              <button type="button" onClick={cancel} className={linkButton}>
-                Batal
-              </button>
-            )}
-          </div>
+      <div className="group pb-4" data-hide-tabbar>
+        <EntryHeader title={backToItems ? "Ganti toko" : "Nota baru"} back={backToItems} onLeave={backToItems ? () => setStage("items") : cancel} />
+
+        <section className={ENTRY_CARD}>
           {dateLine}
+          <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
+          <button
+            type="button"
+            onClick={() => chooseShop("", null)}
+            className="mt-2 -mb-2 flex min-h-12 w-full items-center justify-center gap-1 rounded-xl text-lg font-semibold text-ink/75 transition active:bg-cream-soft"
+          >
+            Lanjut tanpa nama toko <FiChevronRight aria-hidden />
+          </button>
         </section>
 
-        {!backToItems && draftCard}
+        {!backToItems && draftCard && <div className="mt-4">{draftCard}</div>}
 
+        {/* At the bottom, in reach of the thumb. Out of the way while the list of shops is open. */}
         {photoOn && !backToItems && (
-          <div className="space-y-2">
-            <label className={buttonClass({ variant: "secondary", size: "lg", className: reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-terracotta" })}>
+          <div className={`${ENTRY_BAR} group-has-[#nota-shop-list]:hidden`}>
+            <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
+            <label className={buttonClass({ size: "lg", className: `min-h-16 text-xl shadow-lg ${ reading || !ready ? "pointer-events-none opacity-70" : "focus-within:border-ink"}` })}>
               {reading ? <Spinner className="h-5 w-5" /> : <FiCamera className="text-2xl" />}
-              {reading ? "Membaca foto…" : "Foto nota penjualan"}
+              {reading ? "Membaca foto…" : "Scan Nota"}
               <input
                 type="file"
                 accept="image/*"
@@ -918,15 +896,8 @@ function NotaForm({
                 }}
               />
             </label>
-            <div role="status">{error && <p className="rounded-xl bg-rose-50 p-3 text-lg font-medium text-rose-800">{error}</p>}</div>
           </div>
         )}
-
-        <ShopSearch shopLasts={shopLasts} customers={customers} onPick={(name) => chooseShop(name, null)} />
-
-        <button type="button" onClick={() => chooseShop("", null)} className={bigSecondary}>
-          Lanjut tanpa nama toko
-        </button>
       </div>
     );
   }
@@ -959,7 +930,7 @@ function NotaForm({
               setStage("shop");
               toTop();
             }}
-            className={linkButton}
+            className={buttonClass({ variant: "secondary", size: "sm", className: "mt-2 rounded-full px-4" })}
           >
             Ganti toko
           </button>
@@ -1206,7 +1177,7 @@ function PhotoCompare({ url }: { url: string | null }) {
         <button type="button" onClick={() => setLarge(!large)} aria-expanded={large} className="mt-3 block w-full overflow-hidden rounded-xl border-2 border-brown/20 bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element -- a local photo, never uploaded for display */}
           <img src={url} alt="Foto nota penjualan" className={large ? "w-full" : "h-44 w-full object-cover object-center"} />
-          <span className="block py-2 text-center text-lg font-semibold text-terracotta underline underline-offset-4">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
+          <span className="block bg-terracotta/10 py-2.5 text-center text-lg font-semibold text-terracotta">{large ? "Kecilkan foto" : "Besarkan foto"}</span>
         </button>
       )}
     </section>
@@ -1235,8 +1206,8 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
   const row = "flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left text-xl text-ink active:bg-cream [overflow-wrap:anywhere]";
 
   return (
-    <div ref={boxRef} className="relative">
-      <label htmlFor="nota-shop" className="mb-1 block px-1 text-lg font-semibold text-ink">
+    <div ref={boxRef} className="relative mt-4">
+      <label htmlFor="nota-shop" className="mb-1.5 block px-1 text-lg font-semibold text-ink">
         Untuk toko mana?
       </label>
       <div className="relative">
@@ -1257,8 +1228,8 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
             setOpen(true);
           }}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          placeholder="Ketuk untuk pilih atau cari toko"
-          className={`${bigInput} pl-12`}
+          placeholder="Pilih atau cari toko"
+          className="min-h-16 w-full rounded-2xl border border-brown/15 bg-cream-soft pr-4 pl-12 text-lg text-ink outline-none placeholder:text-ink/50 focus:border-terracotta focus-visible:outline-0!"
         />
       </div>
       {open && (
@@ -1435,12 +1406,12 @@ function ItemRow({
         </div>
       </div>
       {qty > 0 ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 text-base text-ink/80 [overflow-wrap:anywhere]">
             Subtotal <span className="font-semibold text-ink tabular-nums">{formatRupiah(qty * price)}</span>
           </span>
           {!editingPrice && (
-            <button type="button" onClick={() => setEditingPrice(true)} className="min-h-10 px-1 text-base font-medium text-terracotta underline underline-offset-4">
+            <button type="button" onClick={() => setEditingPrice(true)} className={buttonClass({ variant: "secondary", size: "sm" })}>
               Ubah harga
             </button>
           )}

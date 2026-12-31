@@ -9,7 +9,8 @@
 //   sm           — small buttons inside cards, rows and toolbars. Still a 44px
 //                  touch target on phones, compact from `sm` up.
 // Variants: primary (filled), secondary (outline), danger (filled red: confirm a
-// delete), dangerOutline (red outline: the button that starts a delete).
+// delete), dangerOutline (red outline: the button that starts a delete), soft
+// (tinted: a small extra action next to the main one). Never underlined text.
 // A primary and a secondary of the same size are exactly the same height.
 // Extra classes in `className` win over the defaults (tailwind-merge).
 
@@ -17,7 +18,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { twMerge } from "tailwind-merge";
 import Spinner from "@/components/Spinner";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "dangerOutline";
+export type ButtonVariant = "primary" | "secondary" | "danger" | "dangerOutline" | "soft";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
@@ -34,7 +35,11 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: "border-brown/25 bg-cream-soft text-ink hover:bg-cream",
   danger: "border-transparent bg-red-600 text-white shadow-sm hover:bg-red-700",
   dangerOutline: "border-red-300 bg-white/60 text-red-700 hover:bg-red-50",
+  soft: "border-transparent bg-terracotta/10 text-terracotta hover:bg-terracotta/20",
 };
+
+// A link inside a sentence: bold, coloured, with a small "›" instead of a line.
+export const textLink = "font-semibold text-terracotta transition hover:text-brown after:ml-0.5 after:content-['›']";
 
 export function buttonClass({
   variant = "primary",

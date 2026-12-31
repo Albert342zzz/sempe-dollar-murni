@@ -27,10 +27,10 @@ const nextConfig: NextConfig = {
     // anything (router.refresh / revalidatePath) clears these copies.
     staleTimes: { dynamic: 30 },
   },
-  // The invoice image route reads its fonts from disk at runtime; make sure
-  // they are shipped with that function on Vercel.
+  // The invoice image route reads its fonts and the logo from disk at runtime;
+  // make sure they are shipped with that function on Vercel.
   outputFileTracingIncludes: {
-    "/api/admin/sales/invoice/*": ["src/assets/fonts/plus-jakarta-sans/*.woff"],
+    "/api/admin/sales/invoice/*": ["src/assets/fonts/plus-jakarta-sans/*.woff", "public/images/logo/dollar-wijen-murni.svg"],
   },
   images: {
     // Allow all local images (as by default) but with any query string —

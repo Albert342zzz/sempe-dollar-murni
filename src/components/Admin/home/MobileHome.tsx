@@ -1,10 +1,11 @@
 // The phone's home (/admin on small screens), laid out like a bank app: a
-// greeting and the big balance card on a themed background, then the
-// round shortcuts. The full sales dashboard is one tap away ("Dashboard").
+// greeting and the big balance card on a themed background, then the two
+// things recorded most (sale, expense) and the round shortcuts. The full sales dashboard is one tap away ("Dashboard").
 
 import { currentAccount } from "@/lib/admin-account";
 import { loadHomeSummary } from "@/lib/home-data";
 import { longDate } from "@/lib/nota";
+import RecordChoices from "@/components/Admin/RecordChoices";
 import SempeRings from "@/components/Admin/ui/SempeRings";
 import { BalanceCard, HomeShortcuts, ReminderBanner } from "./HomeParts";
 
@@ -27,6 +28,9 @@ export default async function MobileHome() {
       </div>
 
       <div className="relative -mt-6 space-y-5 rounded-t-3xl bg-cream-soft px-4 pt-6">
+        <section aria-label="Catat">
+          <RecordChoices side />
+        </section>
         <ReminderBanner />
         <section aria-labelledby="home-menu">
           <h2 id="home-menu" className="mb-3 text-xl font-semibold text-ink">

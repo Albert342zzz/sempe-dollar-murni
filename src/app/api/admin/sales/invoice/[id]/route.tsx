@@ -4,6 +4,7 @@ import { ImageResponse } from "next/og";
 import { isAdmin } from "@/lib/require-admin";
 import { loadInvoice } from "@/lib/invoice-data";
 import { PAGE, invoiceFileName, paginate } from "@/lib/invoice";
+import { logoDataUri } from "@/lib/logo-image";
 import InvoiceImage from "@/components/Admin/invoice/InvoiceImage";
 
 export const runtime = "nodejs";
@@ -37,7 +38,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/admin/sales/invo
   if (!Number.isInteger(n) || !page) return new Response("Halaman tidak ada.", { status: 404 });
 
   try {
-    return new ImageResponse(<InvoiceImage data={data} page={page} />, {
+    return new ImageResponse(<InvoiceImage data={data} page={page} logo={await logoDataUri} />, {
       ...PAGE,
       fonts: await fonts,
       headers: {

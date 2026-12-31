@@ -34,6 +34,8 @@ export default function GlobalError({
           fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
         }}
       >
+        {/* eslint-disable-next-line @next/next/no-img-element -- as plain as possible: the layout just failed */}
+        <img src="/images/logo/dollar-wijen-murni.svg" alt="Sempe Dollar Murni" width={112} height={112} />
         <p style={{ fontSize: "4rem", fontWeight: 600, color: "#a64b2a", margin: 0 }}>
           500
         </p>
