@@ -58,7 +58,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
           AUTH_SECRET: dummy-ci-secret-0123456789abcdef0123456789ab
-          NEXT_PUBLIC_SITE_URL: https://sempedollarmurni.com
+          NEXT_PUBLIC_SITE_URL: https://example.com
 
   # The same saves and calculations on every database the app can run on, with
   # made-up data. The results must be equal (docs/databases.md).
