@@ -1,7 +1,7 @@
 "use client";
 
 // How to put the admin on the phone's home screen (it is installable, see
-// public/app.webmanifest). Hidden once it runs installed.
+// lib/pwa-app.ts). Hidden once it runs installed.
 
 import { useSyncExternalStore } from "react";
 import { FiSmartphone } from "react-icons/fi";
@@ -19,7 +19,7 @@ const isStandalone = () =>
 const noSubscribe = () => () => {};
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-export default function InstallHint() {
+export default function InstallHint({ appName }: { appName: string }) {
   const installed = useSyncExternalStore(subscribeStandalone, isStandalone, () => true);
   const ios = useSyncExternalStore(noSubscribe, isIos, () => false);
   if (installed) return null;
@@ -32,7 +32,7 @@ export default function InstallHint() {
           {ios
             ? "Di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas), lalu pilih “Tambahkan ke Layar Utama”."
             : "Ketuk menu browser (titik tiga ⋮ di pojok), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”."}{" "}
-          Setelah itu admin bisa dibuka langsung dari ikon “Sempe Admin”.
+          Setelah itu admin bisa dibuka langsung dari ikon “{appName}”.
         </p>
       </div>
     </section>
