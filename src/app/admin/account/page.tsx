@@ -7,6 +7,7 @@ import InstallHint from "@/components/Admin/InstallHint";
 import LogoutButton from "@/components/Admin/LogoutButton";
 import { currentAccount } from "@/lib/admin-account";
 import { isDemoMode } from "@/lib/demo/guard";
+import { installedApp } from "@/lib/pwa-app";
 import { appVersion } from "@/lib/version";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function AccountPage() {
       }
     >
       <div className="mx-auto max-w-lg space-y-5">
-      <InstallHint />
+      <InstallHint appName={installedApp(isDemoMode()).name} />
       <BackupCard demo={isDemoMode()} />
 
       <div className="space-y-3">

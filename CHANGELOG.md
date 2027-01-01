@@ -3,6 +3,15 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.1.1 — 2027-01-01
+
+- The installed demo has its own icon (the logo in white on red) and is called
+  "Sempe Demo", so it can't be confused with the real app. The real app keeps
+  its name and icon
+- A new nota on the phone always shows every flavor and size. Those without a
+  price were hidden as soon as another one had a price; now they say "belum ada
+  harga" and the price can be typed in the nota
+
 ## 1.1.0 — 2027-01-01
 
 - A new nota on the phone starts tidier: date and shop on one card, the date
