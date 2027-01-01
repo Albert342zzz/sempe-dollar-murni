@@ -35,3 +35,7 @@ ORDER BY s.`pos`;
 INSERT INTO `FlavorPrice` (`flavorId`, `sizeId`, `price`)
 SELECT f.`id`, s.`id`, 0 FROM `Flavor` f CROSS JOIN `Size` s
 WHERE NOT EXISTS (SELECT 1 FROM `FlavorPrice` x WHERE x.`flavorId` = f.`id` AND x.`sizeId` = s.`id`);
+
+-- INSERT ... SELECT skips ids here; continue after the last one, as PostgreSQL does.
+ALTER TABLE `Size` AUTO_INCREMENT = 1;
+ALTER TABLE `FlavorPrice` AUTO_INCREMENT = 1;
