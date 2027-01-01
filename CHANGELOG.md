@@ -3,7 +3,7 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
-## 1.1.1 — in progress
+## 1.1.1 — 2027-01-01
 
 - The installed demo has its own icon (the logo in white on red) and is called
   "Sempe Demo", so it can't be confused with the real app. The real app keeps
