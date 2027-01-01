@@ -5,9 +5,9 @@ What changed in each version that went to production. How versions work:
 
 ## 1.1.1 — in progress
 
-- The installed demo has its own icon (red, with a yellow "DEMO" band) and is
-  called "Sempe Demo", so it can't be confused with the real app. The real app
-  keeps its name and icon
+- The installed demo has its own icon (the logo in white on red) and is called
+  "Sempe Demo", so it can't be confused with the real app. The real app keeps
+  its name and icon
 
 ## 1.1.0 — 2027-01-01
 
