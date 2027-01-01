@@ -3,6 +3,12 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.2.0 — 2027-01-01
+
+- A whole price list can be pasted at once on the Produk page, for the general
+  prices and for the price groups together. It is shown before it is saved, and
+  sizes and groups that don't exist yet are added
+
 ## 1.1.2 — 2027-01-01
 
 - A new database starts with the ten flavors and eight sizes, so a nota can be
