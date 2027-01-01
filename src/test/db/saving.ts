@@ -12,7 +12,7 @@ import { moveCategory, saveCategory, saveExpense } from "@/app/admin/cashbook/ac
 import { reorderGalleryImages } from "@/app/admin/gallery/actions";
 import { addMaterial, addMovement, deleteMaterial } from "@/app/admin/materials/actions";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
-import { createPriceTier, deletePriceTier, saveTierPrices, updateFlavorPrices } from "@/app/admin/products/actions";
+import { createPriceTier, deletePriceTier, savePricePaste, saveTierPrices, updateFlavorPrices } from "@/app/admin/products/actions";
 import { savePackaging, saveRecipe } from "@/app/admin/recipes/actions";
 import { deleteReceipt, saveReceipt, type ReceiptInput } from "@/app/admin/sales/actions";
 import { addPayment, deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, saveOpeningDebt } from "@/app/admin/sales/ledger-actions";
@@ -271,6 +271,31 @@ describe("prices, cash and people", () => {
     expect((await saveTierPrices(tier.id!, [{ flavorId: "tidak-ada", sizeId: size["500gr"], price: 25_000 }])).ok).toBe(false);
     expect(await prisma.tierPrice.count({ where: { tierId: tier.id } })).toBe(1); // the refused save changed nothing
     expect(await deletePriceTier(tier.id!)).toMatchObject(ok);
+  });
+
+  it("saves a pasted price list, and nothing of one with a mistake", async () => {
+    const list = `Harga Eceran\nRasa | 500 gr | Stoples Uji\nKeju, Kopi | 31.000 | 12.000\n\nHarga Grosir Uji\nRasa | 500gr\nKeju | 29.000`;
+    const flavors = await prisma.flavor.count();
+    const other = await prisma.flavorPrice.findFirstOrThrow({ where: { flavorId: "keju", sizeId: size["250gr"] } });
+    expect((await savePricePaste(`${list}\nVanila | 9.000`)).ok).toBe(false);
+    expect(await prisma.size.count({ where: { label: "Stoples Uji" } })).toBe(0);
+
+    expect(await savePricePaste(list)).toMatchObject(ok);
+    const added = await prisma.size.findUniqueOrThrow({ where: { label: "Stoples Uji" }, include: { prices: true } });
+    expect(added.price).toBe(12_000);
+    expect(added.prices.length).toBe(flavors); // every flavor can be priced on the page
+    expect(added.prices.filter((p) => p.price === 12_000).map((p) => p.flavorId).sort()).toEqual(["keju", "kopi"]);
+    expect((await prisma.flavorPrice.findFirstOrThrow({ where: { flavorId: "keju", sizeId: size["500gr"] } })).price).toBe(31_000);
+    expect((await prisma.flavorPrice.findFirstOrThrow({ where: { flavorId: "keju", sizeId: size["250gr"] } })).price).toBe(other.price);
+
+    // Again, in other capitals: the same size and group, a new price only.
+    expect(await savePricePaste("Harga GROSIR uji\nRasa | stoples uji\nKeju | 11.000")).toMatchObject(ok);
+    const tier = await prisma.priceTier.findFirstOrThrow({ where: { name: "Grosir Uji" }, include: { prices: { orderBy: { price: "asc" } } } });
+    expect(tier.prices.map((p) => p.price)).toEqual([11_000, 29_000]);
+    expect(await prisma.priceLog.count({ where: { listName: "Grosir Uji" } })).toBe(2);
+
+    expect(await deletePriceTier(tier.id)).toMatchObject(ok);
+    await prisma.size.delete({ where: { id: added.id } });
   });
 
   it("writes the cash book and the kas", async () => {

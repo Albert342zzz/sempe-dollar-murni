@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { Fragment, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FiEdit2, FiPlus, FiSave, FiTrash2, FiX } from "react-icons/fi";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/app/admin/products/actions";
 import { GENERAL_TIER_LABEL, TIER_NAME_MAX } from "@/lib/price-tiers";
 import { inputClass } from "./MaterialForms";
+import PricePaste from "./PricePaste";
 import { buttonClass } from "@/components/Button";
 import Spinner from "@/components/Spinner";
 import { pillClass } from "@/components/Admin/ui/pills";
@@ -64,6 +65,7 @@ export default function PriceBook({
   const router = useRouter();
   const [tab, setTab] = useState<number | "general">("general");
   const [adding, setAdding] = useState(false);
+  const [pastes, setPastes] = useState(0); // a pasted list starts the forms again with the new prices
   const active = tab === "general" ? undefined : tiers.find((t) => t.id === tab);
   const shownTab = active ? active.id : "general";
 
@@ -74,6 +76,8 @@ export default function PriceBook({
         Toko bisa punya harga berbeda: masukkan toko ke golongan (misalnya Kulakan) di menu Penjualan → Toko. Urutan
         harga di nota: harga khusus toko → harga golongannya → harga umum.
       </p>
+
+      <PricePaste flavors={flavors} sizes={sizes} generalPrices={generalPrices} tiers={tiers} onSaved={() => setPastes((n) => n + 1)} />
 
       <div className="mb-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="Golongan harga">
         <button type="button" role="tab" aria-selected={shownTab === "general"} onClick={() => setTab("general")} className={tabClass(shownTab === "general")}>
@@ -107,9 +111,9 @@ export default function PriceBook({
       )}
 
       {active ? (
-        <TierPanel key={active.id} tier={active} flavors={flavors} sizes={sizes} generalPrices={generalPrices} onRemoved={() => setTab("general")} />
+        <TierPanel key={`${active.id}-${pastes}`} tier={active} flavors={flavors} sizes={sizes} generalPrices={generalPrices} onRemoved={() => setTab("general")} />
       ) : (
-        general
+        <Fragment key={pastes}>{general}</Fragment>
       )}
     </div>
   );
