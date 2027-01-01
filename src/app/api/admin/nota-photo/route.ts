@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   try {
     const [flavors, sizes] = await Promise.all([
       prisma.flavor.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
-      prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
+      prisma.size.findMany({ select: { label: true }, orderBy: [{ price: "asc" }, { id: "asc" }] }),
     ]);
     started = Date.now();
     const r = await readNotaPhoto(jpeg, {

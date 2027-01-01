@@ -3,6 +3,12 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.1.2 — 2027-01-01
+
+- A new database starts with the ten flavors and eight sizes, so a nota can be
+  written at once. Prices start empty: fill them in on the Produk page or type
+  them in the nota
+
 ## 1.1.1 — 2027-01-01
 
 - The installed demo has its own icon (the logo in white on red) and is called

@@ -12,7 +12,7 @@ const HISTORY_LIMIT = 1000;
 export default async function AdminProductsPage() {
   const [flavorRows, sizeRows, flavorPriceRows, tierRows, history] = await Promise.all([
     prisma.flavor.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.size.findMany({ orderBy: { price: "asc" } }),
+    prisma.size.findMany({ orderBy: [{ price: "asc" }, { id: "asc" }] }),
     prisma.flavorPrice.findMany(),
     prisma.priceTier.findMany({
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
