@@ -1,6 +1,6 @@
 // The iPhone shows its own start image while the installed app opens, and only
 // one that matches the screen exactly. Android makes its start screen from the
-// icons in public/app.webmanifest. Portrait only, like the app itself.
+// icons in lib/pwa-app.ts. Portrait only, like the app itself.
 // Width and height in CSS pixels, then the pixel ratio.
 const IPHONES = [
   [375, 667, 2], // SE, 8

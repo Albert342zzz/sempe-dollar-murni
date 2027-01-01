@@ -2,18 +2,22 @@ import type { Metadata, Viewport } from "next";
 import AdminShell from "@/components/Admin/AdminShell";
 import { isDemoMode } from "@/lib/demo/guard";
 import { currentAccount, sessionAccount } from "@/lib/admin-account";
+import { installedApp } from "@/lib/pwa-app";
 import { splashImages } from "@/lib/pwa-splash";
 import { appVersion } from "@/lib/version";
 import { assistantProvider } from "@/lib/assistant/agent";
 import { ASSISTANT_SUGGESTIONS, PROVIDER_NAME } from "@/lib/assistant/suggestions";
 
+const app = installedApp(isDemoMode());
+
 export const metadata: Metadata = {
   title: "Admin - Sempe Dollar Murni",
   description: "Panel admin Sempe Dollar Murni.",
-  // Installable to the phone's home screen as "Sempe Admin" (public/app.webmanifest).
+  // Installable to the phone's home screen as "Sempe Admin", or
+  // "Sempe Demo" on the demo (lib/pwa-app.ts).
   manifest: "/app.webmanifest",
-  appleWebApp: { capable: true, title: "Sempe Admin", statusBarStyle: "default", startupImage: splashImages },
-  icons: { apple: "/pwa/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: app.name, statusBarStyle: "default", startupImage: splashImages },
+  icons: { apple: `${app.icons}/apple-touch-icon.png` },
 };
 
 // The status bar takes the top bar's colour; "cover" lets the bottom bar keep
