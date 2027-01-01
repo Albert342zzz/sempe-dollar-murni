@@ -57,6 +57,14 @@ export function draftTotals(items: DraftItems): { amount: number; qty: number } 
   return { amount, qty };
 }
 
+// The sizes to pick from on the phone: every size of the catalog, also while it
+// has no price yet (a size that disappears looks like lost data). Packagings
+// that are only sold, like "FBM", show up once they are used: priced or picked.
+export function sizeTabs(sizes: string[], catalogSizes: string[], used: (size: string) => boolean): string[] {
+  const tabs = sizes.filter((s) => catalogSizes.includes(s) || used(s));
+  return tabs.length ? tabs : sizes;
+}
+
 // How the receipt is paid at the sale. The unpaid part becomes piutang.
 export type PayMode = "LUNAS" | "BELUM" | "SEBAGIAN";
 

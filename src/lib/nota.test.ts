@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, initials, receiptText, shopKey, shopList, waLink, waPhone, findTwinReceipt, duplicateQuestion } from "./nota";
+import { debtFor, draftFromLines, draftTotals, linesFromDraft, payModeOf, initials, receiptText, shopKey, shopList, sizeTabs, waLink, waPhone, findTwinReceipt, duplicateQuestion } from "./nota";
 
 const flavorIds = ["original", "keju"];
 const sizes = ["250 gr", "500 gr"];
@@ -98,5 +98,20 @@ describe("twin receipts", () => {
       "Nota 2027-01-003 untuk Toko Contoh di tanggal ini dengan total Rp 150.000 sudah tercatat. Simpan lagi sebagai nota baru?",
     );
     expect(duplicateQuestion("", " ", 5_000)).toContain("Sebuah nota untuk pembeli tanpa nama");
+  });
+});
+
+describe("size tabs", () => {
+  const all = ["250 gr", "500 gr", "FBM"];
+  const catalog = ["250 gr", "500 gr"];
+
+  it("keeps every size of the catalog when only one has a price", () => {
+    expect(sizeTabs(all, catalog, (s) => s === "250 gr")).toEqual(catalog);
+    expect(sizeTabs(all, catalog, () => false)).toEqual(catalog);
+  });
+
+  it("adds a packaging that is only sold once it is used", () => {
+    expect(sizeTabs(all, catalog, (s) => s === "FBM")).toEqual(all);
+    expect(sizeTabs(["FBM"], [], () => false)).toEqual(["FBM"]);
   });
 });

@@ -27,6 +27,7 @@ import {
   receiptText,
   shopKey,
   shopList,
+  sizeTabs,
   waLink,
   type DraftItems,
   type PayMode,
@@ -53,6 +54,7 @@ type Props = {
   receipts: Receipt[];
   flavors: Flavor[];
   sizes: string[];
+  catalogSizes: string[]; // the sizes of Produk, without packagings that are only sold
   prices: Record<string, number>; // "flavorId|size" -> price
   customers: string[];
   customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price (group + special)
@@ -111,6 +113,7 @@ export default function NotaMobile(props: Props) {
     receipts,
     flavors,
     sizes,
+    catalogSizes,
     prices,
     customers,
     customerPrices,
@@ -161,7 +164,7 @@ export default function NotaMobile(props: Props) {
     return customerPrices[shopKey(shop)]?.[k] ?? prices[k] ?? 0;
   };
   const phoneOf = (shop: string) => shopPhones[shopKey(shop)] ?? null;
-  const catalog = { flavors, sizes, priceOf, customers, customerPrices, priceNotes, shopLasts, photoOn, today };
+  const catalog = { flavors, sizes, catalogSizes, priceOf, customers, customerPrices, priceNotes, shopLasts, photoOn, today };
 
   // A new nota left unfinished on this phone (see lib/nota-draft).
   const stored = useSyncExternalStore(subscribeDraft, storedDraft, () => null);
@@ -569,6 +572,7 @@ function NotaDetail({
 type Catalog = {
   flavors: Flavor[];
   sizes: string[];
+  catalogSizes: string[];
   priceOf: (flavorId: string, size: string, shop: string) => number;
   customers: string[];
   customerPrices: Record<string, Record<string, number>>;
@@ -623,7 +627,7 @@ function NotaForm({
   onCancel: () => void;
   onSaved: (saved: Saved) => void;
 }) {
-  const { flavors, sizes, priceOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
+  const { flavors, sizes, catalogSizes, priceOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
   const flavorIds = flavors.map((f) => f.id);
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
@@ -905,11 +909,8 @@ function NotaForm({
   // ---- step 2: the catalog -----------------------------------------------------------
   const qtyOf = (k: string) => Number(items[k]?.qty) || 0;
   const sizePcs = (s: string) => flavorIds.reduce((n, id) => n + qtyOf(itemKey(id, s)), 0);
-  const pricedSizes = sizes.filter((s) => sizePcs(s) > 0 || flavorIds.some((id) => priceOf(id, s, customer) > 0));
-  const tabs = pricedSizes.length ? pricedSizes : sizes;
+  const tabs = sizeTabs(sizes, catalogSizes, (s) => sizePcs(s) > 0 || flavorIds.some((id) => priceOf(id, s, customer) > 0));
   const active = size && tabs.includes(size) ? size : tabs.find((s) => sizePcs(s) > 0) ?? tabs[0];
-  const pricedFlavors = flavors.filter((f) => itemKey(f.id, active) in items || priceOf(f.id, active, customer) > 0);
-  const tiles = pricedFlavors.length ? pricedFlavors : flavors;
   const last = editing ? null : lastOf(customer);
 
   return (
@@ -971,7 +972,7 @@ function NotaForm({
       </div>
 
       <div role="tabpanel" aria-label={`Rasa ukuran ${active}`} className="grid gap-2 sm:grid-cols-2">
-        {tiles.map((f) => {
+        {flavors.map((f) => {
           const k = itemKey(f.id, active);
           return (
             <FlavorTile
