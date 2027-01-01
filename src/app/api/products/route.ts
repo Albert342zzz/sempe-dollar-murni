@@ -6,7 +6,7 @@ import type { PriceMap } from "@/lib/prices";
 export async function GET() {
   const [flavors, sizes, flavorPrices] = await Promise.all([
     prisma.flavor.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.size.findMany({ orderBy: { price: "asc" } }),
+    prisma.size.findMany({ orderBy: [{ price: "asc" }, { id: "asc" }] }),
     prisma.flavorPrice.findMany({ include: { size: true } }),
   ]);
 

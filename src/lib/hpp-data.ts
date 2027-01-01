@@ -23,7 +23,7 @@ export async function loadHppData(): Promise<HppData> {
       select: { id: true, name: true },
     }),
     prisma.size.findMany({
-      orderBy: { price: "asc" },
+      orderBy: [{ price: "asc" }, { id: "asc" }],
       include: { packaging: { orderBy: { id: "asc" } } },
     }),
     prisma.flavorPrice.findMany({

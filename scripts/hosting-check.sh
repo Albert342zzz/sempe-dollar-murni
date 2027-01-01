@@ -33,6 +33,12 @@ for page in / /product /gallery /about /contact /login /opengraph-image; do
   echo "$code $page ($(wc -c </tmp/page) bytes)"
   [ "$code" = 200 ]
 done
+# The migrations also fill in the flavors and sizes, without prices.
+curl -fs http://127.0.0.1:3100/api/products | node -e '
+  const p = JSON.parse(require("fs").readFileSync(0, "utf8"));
+  const prices = Object.values(p.prices).flatMap(Object.values);
+  console.log(p.flavors.map((f) => f.name).join(", "), "|", p.sizes.map((s) => s.label).join(", "), "|", prices.length, "prices");
+  if (p.flavors.length !== 10 || p.sizes.length !== 8 || prices.length !== 80 || prices.some(Boolean)) process.exit(1);'
 # Not signed in: to the login page, and no data.
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/admin)" = 307 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/admin/reminders)" = 401 ]
