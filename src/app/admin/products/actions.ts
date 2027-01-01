@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { logPrices } from "@/lib/price-log";
+import { parsePricePaste } from "@/lib/price-paste";
 import { cleanTierName, GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 
 export type ActionState = { ok: boolean; error?: string };
@@ -242,6 +243,63 @@ export async function saveTierPrices(tierId: number, prices: TierPriceInput[]): 
   } catch (e) {
     console.error("[tier prices]", e);
     return { ok: false, error: "Gagal menyimpan. Pastikan golongan, rasa dan ukurannya masih ada." };
+  }
+  revalidatePrices();
+  return { ok: true };
+}
+
+// A whole price list pasted as text (lib/price-paste.ts). Only the prices in
+// the text change; sizes and groups that don't exist yet are added.
+export async function savePricePaste(text: string): Promise<ActionState> {
+  if (!(await isAdmin())) return { ok: false, error: "Tidak diizinkan." };
+  try {
+    const error = await prisma.$transaction(
+      async (tx) => {
+        // Locked, so two saves can't mix and the history has the right old price.
+        await tx.$queryRaw`SELECT id FROM "FlavorPrice" ORDER BY id FOR UPDATE`;
+        const [flavors, sizes] = await Promise.all([tx.flavor.findMany(), tx.size.findMany()]);
+        const { lists, newSizes, problems } = parsePricePaste(String(text ?? ""), flavors, sizes);
+        if (problems.length) return problems[0];
+        if (!lists.length) return "Belum ada harga yang ditempel.";
+
+        const sizeIds = new Map(sizes.map((s) => [s.label, s.id]));
+        for (const label of newSizes) {
+          const own = lists.flatMap((l) => l.prices).filter((p) => p.sizeLabel === label).map((p) => p.price);
+          // The default price also puts the size in its place in the lists.
+          const size = await tx.size.create({ data: { label, price: own.length ? Math.min(...own) : 0 } });
+          sizeIds.set(label, size.id);
+          // The Produk page changes prices that exist, so every flavor gets a row.
+          await tx.flavorPrice.createMany({ data: flavors.map((f) => ({ flavorId: f.id, sizeId: size.id, price: 0 })) });
+        }
+
+        for (const list of lists) {
+          const rows = list.prices.map((p) => ({ flavorId: p.flavorId, sizeId: sizeIds.get(p.sizeLabel)!, price: p.price }));
+          const pasted = new Set(rows.map((r) => `${r.flavorId}|${r.sizeId}`));
+          const inPaste = (r: { flavorId: string; sizeId: number }) => pasted.has(`${r.flavorId}|${r.sizeId}`);
+          if (list.name === null) {
+            const before = (await tx.flavorPrice.findMany()).filter(inPaste);
+            await tx.flavorPrice.deleteMany({ where: { id: { in: before.map((r) => r.id) } } });
+            await tx.flavorPrice.createMany({ data: rows });
+            await logPrices(tx, "UMUM", GENERAL_TIER_LABEL, before, rows);
+            continue;
+          }
+          const found = await tx.priceTier.findFirst({ where: { name: anyCase(list.name) } });
+          const last = found ? null : await tx.priceTier.aggregate({ _max: { sortOrder: true } });
+          const tier = found ?? (await tx.priceTier.create({ data: { name: list.name, sortOrder: (last?._max.sortOrder ?? 0) + 1 } }));
+          await tx.$queryRaw`SELECT id FROM "PriceTier" WHERE id = ${tier.id} FOR UPDATE`;
+          const before = (await tx.tierPrice.findMany({ where: { tierId: tier.id } })).filter(inPaste);
+          await tx.tierPrice.deleteMany({ where: { id: { in: before.map((r) => r.id) } } });
+          await tx.tierPrice.createMany({ data: rows.map((r) => ({ tierId: tier.id, ...r })) });
+          await logPrices(tx, "GOLONGAN", tier.name, before, rows);
+        }
+        return null;
+      },
+      { timeout: 20_000 }
+    );
+    if (error) return { ok: false, error };
+  } catch (e) {
+    console.error("[price paste]", e);
+    return { ok: false, error: "Gagal menyimpan. Coba lagi." };
   }
   revalidatePrices();
   return { ok: true };
