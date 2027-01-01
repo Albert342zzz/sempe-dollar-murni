@@ -157,6 +157,7 @@ export default async function SalesEntryPage({
           receipts={receipts}
           flavors={flavors}
           sizes={sizeLabels}
+          catalogSizes={sizes.map((s) => s.label)}
           prices={priceMap}
           customers={customers.map((c) => c.name)}
           customerPrices={customerPrices}
