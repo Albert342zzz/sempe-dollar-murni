@@ -33,7 +33,7 @@ export default async function SalesEntryPage({
 
   const [flavors, sizes, prices, reports, customers, sheet, tiers, recent] = await Promise.all([
     prisma.flavor.findMany({ select: { id: true, name: true, accent: true }, orderBy: { createdAt: "asc" } }),
-    prisma.size.findMany({ select: { label: true }, orderBy: { price: "asc" } }),
+    prisma.size.findMany({ select: { label: true }, orderBy: [{ price: "asc" }, { id: "asc" }] }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, price: true, size: { select: { label: true } } } }),
     monthReports(ym),
     prisma.salesCustomer.findMany({

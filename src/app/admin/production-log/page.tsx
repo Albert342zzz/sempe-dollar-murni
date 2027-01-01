@@ -29,7 +29,7 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.recipe.findMany({ include: { items: { orderBy: { id: "asc" } } } }),
     prisma.material.findMany({ include: { movements: true }, orderBy: { name: "asc" } }),
-    prisma.size.findMany({ select: { id: true, label: true, netGrams: true, packaging: { orderBy: { id: "asc" } } }, orderBy: { price: "asc" } }),
+    prisma.size.findMany({ select: { id: true, label: true, netGrams: true, packaging: { orderBy: { id: "asc" } } }, orderBy: [{ price: "asc" }, { id: "asc" }] }),
     loadLeftovers(today),
     prisma.production.findMany({
       where: { date: { gte: from, lt: to } },

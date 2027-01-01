@@ -21,7 +21,7 @@ export default async function CustomersPage() {
     prisma.salesOpeningDebt.findMany({ select: { customerId: true, amount: true, payments: { select: { amount: true } } } }),
     prisma.salesReceipt.count({ where: { customerId: null, customer: { not: "" } } }),
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
-    prisma.size.findMany({ select: { id: true, label: true }, orderBy: { price: "asc" } }),
+    prisma.size.findMany({ select: { id: true, label: true }, orderBy: [{ price: "asc" }, { id: "asc" }] }),
     prisma.flavorPrice.findMany({ select: { flavorId: true, sizeId: true, price: true } }),
     prisma.customerPrice.findMany({ select: { customerId: true, flavorId: true, sizeId: true, price: true } }),
     prisma.priceTier.findMany({
