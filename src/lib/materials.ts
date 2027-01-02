@@ -75,8 +75,8 @@ export function replayMovements(movements: Movement[]): MaterialState {
   return { stock, avgPrice, lastPrice, lastBuy, history, negativeOn, countedSince };
 }
 
-// The deepest the stock ever goes below zero, or 0. Packaging can be short
-// (see packagingUse), so a change is refused only when it makes this worse.
+// The deepest the stock ever goes below zero, or 0. Production can make
+// a material short, so a change is refused only when it makes this worse.
 export const deepestShortage = (movements: Movement[]) => Math.max(0, ...replayMovements(movements).history.map((h) => -h.balance));
 
 export function materialStatus(stock: number, minStock: number): MaterialStatus {

@@ -28,6 +28,7 @@ import { parseOpening } from "@/lib/opening/schema";
 import { receiptStamp } from "@/lib/nota";
 import { leftoverNow } from "@/lib/packing-data";
 import { loadFlows } from "@/lib/kas-data";
+import { replayMovements, toMovement } from "@/lib/materials";
 import { loadProfitYear } from "@/lib/profit-data";
 import { loadStockLedger } from "@/lib/product-stock-data";
 import { replaceMonth } from "@/lib/sales-entries";
@@ -223,7 +224,7 @@ describe("receipts and piutang", () => {
 describe("stock and production", () => {
   const buy = { type: "BELI" as const, brand: "", supplier: "", note: "" };
 
-  it("never lets the stock go below zero, also with two phones at once", async () => {
+  it("never lets a typed usage take the stock below zero, also with two phones at once", async () => {
     expect(await addMaterial({ name: "Tepung Uji", category: "BAHAN", unit: "kg", minStock: 1.5 }, null)).toMatchObject(ok);
     expect((await addMaterial({ name: "tepung UJI", category: "BAHAN", unit: "kg", minStock: 0 }, null)).ok).toBe(false);
     const { id } = await prisma.material.findUniqueOrThrow({ where: { name: "Tepung Uji" } });
@@ -234,6 +235,27 @@ describe("stock and production", () => {
     const rows = await prisma.materialMovement.findMany({ where: { materialId: id }, orderBy: { id: "asc" } });
     expect(rows.map((r) => r.qty.toString())).toEqual(["10.125", "6.05"]);
     expect((await deleteMaterial(id)).ok).toBe(false); // it has a history
+  });
+
+  it("records a production without enough ingredients, and the purchase after it", async () => {
+    expect(await addMaterial({ name: "Gula Uji", category: "BAHAN", unit: "kg", minStock: 0 }, null)).toMatchObject(ok);
+    const { id } = await prisma.material.findUniqueOrThrow({ where: { name: "Gula Uji" } });
+    const stock = async () => replayMovements((await prisma.materialMovement.findMany({ where: { materialId: id } })).map(toMovement)).stock;
+    expect(await saveRecipe("keju", { yieldKg: 1, otherCost: 0, items: [{ materialId: id, qty: 2, unit: "kg" }] })).toMatchObject(ok);
+    const run = { date: TODAY, flavorId: "keju", batches: 3, packed: [], leftoverKg: 0.5, leftoverUsedKg: 0, outputKg: null };
+    expect(await saveProduction(run)).toMatchObject(ok); // never bought
+    expect(await stock()).toBe(-6);
+    const made = await prisma.production.findFirstOrThrow({ orderBy: { id: "desc" } });
+    expect(made).toMatchObject({ materialCost: 0, costComplete: false });
+    // Less than what is short: the purchase is saved all the same.
+    expect(await addMovement(id, { ...buy, date: TODAY, qty: 4, totalPrice: 40_000 })).toMatchObject(ok);
+    expect(await stock()).toBe(-2);
+    // Saving the run again takes the price that is known now.
+    expect(await saveProduction({ ...run, id: made.id, batches: 4 })).toMatchObject(ok);
+    expect(await stock()).toBe(-4);
+    expect(await prisma.production.findUniqueOrThrow({ where: { id: made.id } })).toMatchObject({ materialCost: 80_000, costComplete: true });
+    expect(await deleteProduction(made.id)).toMatchObject(ok);
+    expect(await stock()).toBe(4);
   });
 
   it("records a production, a repack and a weighing, and undoes them", async () => {
@@ -248,7 +270,6 @@ describe("stock and production", () => {
     expect(made).toMatchObject({ materialCost: 20_000, otherCost: 10_000, costComplete: true, packed: [{ qty: 10 }] });
     expect(made.movements.map((m) => Number(m.qty)).sort()).toEqual([0.1, 2]);
     expect((await leftoverNow()).get("wijen")).toBeCloseTo(before + 0.35, 3);
-    expect((await saveProduction({ ...run, batches: 9 })).ok).toBe(false); // not enough flour
     expect(await saveProduction({ ...run, id: made.id, batches: 1 })).toMatchObject(ok);
 
     expect(await saveRepack({ date: TODAY, flavorId: "wijen", from: [{ sizeId: size["500gr"], qty: 2 }], to: [{ sizeId: size["250gr"], qty: 3 }], leftoverUsedKg: 0, leftoverKg: 0.2, note: "uji" })).toMatchObject(ok);
