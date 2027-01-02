@@ -17,6 +17,7 @@ import {
   setMaterialArchived,
 } from "@/app/admin/materials/actions";
 import { formatRupiah } from "@/lib/flavors";
+import { isWeight } from "@/lib/hpp";
 import Link from "next/link";
 import {
   formatDay,
@@ -162,6 +163,7 @@ export default function MaterialDetail({
           <dl className="space-y-1 border-t border-brown/10 px-5 py-3 text-base">
             {[
               ["Stok minimum", `${formatQty(material.minStock)} ${unit}`],
+              ...(material.pieceGrams ? [[`Berat 1 ${isWeight(unit) ? "pcs" : unit}`, `± ${formatQty(material.pieceGrams)} gram`]] : []),
               ["Harga rata-rata", avgPrice === null ? "Belum ada" : `${formatRupiah(Math.round(avgPrice))}/${unit}`],
               ["Nilai stok", avgPrice === null ? "-" : formatRupiah(Math.round(Math.max(0, stock) * avgPrice))],
             ].map(([label, value]) => (
@@ -194,6 +196,7 @@ export default function MaterialDetail({
             <>
               {formatQty(material.minStock)} {unit}
               {pack && <span className="block text-sm font-normal text-ink/60">1 {pack.name} = {formatQty(pack.size)} {unit}</span>}
+              {material.pieceGrams && <span className="block text-sm font-normal text-ink/60">1 {isWeight(unit) ? "pcs" : unit} ± {formatQty(material.pieceGrams)} gram</span>}
             </>
           }
         />

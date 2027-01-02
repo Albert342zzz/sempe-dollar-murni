@@ -9,7 +9,7 @@ import SheetSyncPanel from "@/components/Admin/SheetSyncPanel";
 import NotaScreen from "@/components/Admin/NotaScreen";
 import { isSheetsConfigured, serviceAccountEmail, spreadsheetUrl } from "@/lib/google-sheets";
 import { isDemoMode } from "@/lib/demo/guard";
-import { priceNote, shopPriceList, type PriceList } from "@/lib/price-tiers";
+import { priceNote, shopPriceList, type PriceList, type ShopTags } from "@/lib/price-tiers";
 import { waPhone, type ShopLast } from "@/lib/nota";
 import { todayWib } from "@/lib/materials";
 import { isPhotoReadingOn } from "@/lib/nota-photo/config";
@@ -113,11 +113,16 @@ export default async function SalesEntryPage({
   const tierById = new Map(tiers.map((t) => [t.id, { name: t.name, list: toList(t.prices) }]));
   const customerPrices: Record<string, PriceList> = {};
   const priceNotes: Record<string, string> = {};
+  const shopTags: Record<string, ShopTags> = {};
   for (const c of customers) {
     const tier = c.tierId ? tierById.get(c.tierId) : undefined;
-    const list = shopPriceList(tier?.list, toList(c.prices));
+    const special = toList(c.prices);
+    const list = shopPriceList(tier?.list, special);
     const note = priceNote(tier ? tier.name : null, c.prices.length);
-    if (list) customerPrices[customerKey(c.name)] = list;
+    if (list) {
+      customerPrices[customerKey(c.name)] = list;
+      shopTags[customerKey(c.name)] = { special, tier: tier ?? null };
+    }
     if (note) priceNotes[customerKey(c.name)] = note;
   }
 
@@ -162,6 +167,7 @@ export default async function SalesEntryPage({
           customers={customers.map((c) => c.name)}
           customerPrices={customerPrices}
           priceNotes={priceNotes}
+          shopTags={shopTags}
           photoOn={isPhotoReadingOn()}
           shopLasts={shopLasts}
           shopPhones={shopPhones}
@@ -190,6 +196,7 @@ export default async function SalesEntryPage({
         customers={customers.map((c) => c.name)}
         customerPrices={customerPrices}
         priceNotes={priceNotes}
+        shopTags={shopTags}
         reportId={reports[0]?.id ?? null}
         extraReports={Math.max(0, reports.length - 1)}
         autoSync={!!sheet && isSheetsConfigured()}

@@ -27,6 +27,16 @@ export function shopPriceList(tier?: PriceList, special?: PriceList): PriceList 
   return { ...tier, ...special };
 }
 
+// Why a price isn't the general one, for the tag next to it: "harga khusus" or
+// "harga Kulakan". Null for a general price and for one typed by hand.
+export type ShopTags = { special: PriceList; tier: { name: string; list: PriceList } | null };
+
+export function priceTag(key: string, price: number, shop?: ShopTags): string | null {
+  const special = shop?.special[key];
+  if (special !== undefined) return special === price ? "harga khusus" : null;
+  return shop?.tier && shop.tier.list[key] === price ? `harga ${shop.tier.name}` : null;
+}
+
 // What a receipt form tells the user about the shop's prices.
 export function priceNote(tierName: string | null, specialCount: number): string | null {
   const special = specialCount > 0 ? `${specialCount} harga khusus` : "";
