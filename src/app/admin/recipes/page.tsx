@@ -1,7 +1,8 @@
 import { loadCostHistory } from "@/lib/archive/costs-data";
 import { loadHppData, loadProductionCosts } from "@/lib/hpp-data";
 import { daysBefore, todayWib } from "@/lib/materials";
-import { nameKey } from "@/lib/cashbook";
+import { nameKey, WAGE_KEY } from "@/lib/cashbook";
+import { isWageName } from "@/lib/wage-cost";
 import { prisma } from "@/lib/prisma";
 import RecipeManager from "@/components/Admin/RecipeManager";
 
@@ -9,18 +10,19 @@ export const dynamic = "force-dynamic";
 
 const HINT_DAYS = 30;
 
-// What was spent on the business in the last days, per name ("gas", "Upah
-// karyawan"), to fill in a shared cost from what it really cost.
+// What was spent on the business in the last days, per name ("gas"), to fill in
+// a shared cost from what it really cost. Without wages: those come from Absensi.
 async function costHints(today: string) {
   const since = new Date(`${daysBefore(today, HINT_DAYS)}T00:00:00Z`);
   const [expenses, materials, made] = await Promise.all([
-    prisma.expense.findMany({ where: { date: { gte: since }, category: { group: "USAHA" } }, select: { name: true, amount: true }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
+    prisma.expense.findMany({ where: { date: { gte: since }, category: { group: "USAHA" } }, select: { name: true, amount: true, category: { select: { key: true } } }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
     prisma.material.findMany({ select: { name: true } }),
     prisma.production.aggregate({ where: { date: { gte: since } }, _sum: { batches: true } }),
   ]);
   const ingredients = new Set(materials.map((m) => nameKey(m.name)));
   const spent = new Map<string, { name: string; amount: number }>();
   for (const e of expenses) {
+    if (e.category.key === WAGE_KEY || isWageName(e.name)) continue;
     const key = nameKey(e.name);
     if (!ingredients.has(key)) spent.set(key, { name: spent.get(key)?.name ?? e.name, amount: (spent.get(key)?.amount ?? 0) + e.amount });
   }

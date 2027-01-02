@@ -1,15 +1,19 @@
 "use client";
 
 // "Gas, Upah, dll.": what a recipe costs besides its ingredients, the same for
-// every flavor. Each one is an amount and how many recipes it lasts for.
+// every flavor. Each one is an amount and how many recipes it lasts for. Wages
+// are not typed here: they come from Absensi (lib/wage-cost).
 
 import { useState } from "react";
+import Link from "next/link";
 import { FiEdit2, FiPlus, FiTrash2, FiZap } from "react-icons/fi";
 import { deleteSharedCost, saveSharedCost } from "@/app/admin/recipes/actions";
 import { formatRupiah } from "@/lib/flavors";
 import { perBatch, sharedPerBatch, type SharedCost } from "@/lib/hpp";
 import { formatQty } from "@/lib/materials";
-import Button from "@/components/Button";
+import { shortDate } from "@/lib/attendance";
+import { WAGE_COST_DAYS, isWageName } from "@/lib/wage-cost";
+import Button, { textLink } from "@/components/Button";
 import Modal from "@/components/Modal";
 import { Field, Footer, inputClass, useSave } from "./MaterialForms";
 import { pillClass } from "./ui/pills";
@@ -17,13 +21,15 @@ import { pillClass } from "./ui/pills";
 export type CostHint = { name: string; amount: number };
 type Hints = { days: number; batches: number; spent: CostHint[] };
 
-const NAMES = ["Gas", "Upah karyawan", "Listrik", "Air"];
+const NAMES = ["Gas", "Listrik", "Air"];
 const rp = (n: number) => formatRupiah(Math.round(n));
 
 export default function SharedCosts({ costs, hints }: { costs: SharedCost[]; hints: Hints }) {
   const [editing, setEditing] = useState<SharedCost | "new" | null>(null);
   const { pending, error, save } = useSave(() => {});
   const total = sharedPerBatch(costs);
+  const wages = costs.find((c) => c.wages)?.wages;
+  const typed = costs.filter((c) => !c.wages);
 
   return (
     <div className="space-y-4">
@@ -33,11 +39,30 @@ export default function SharedCosts({ costs, hints }: { costs: SharedCost[]; hin
           <p className="text-3xl font-bold text-ink tabular-nums md:text-2xl">{rp(total)}</p>
           <p className="mt-1 text-base text-ink/60 md:text-sm">Otomatis ikut di HPP semua rasa dan di Catat Produksi.</p>
         </div>
-        {costs.length === 0 ? (
-          <p className="p-4 text-base text-ink/70">Belum ada. Tambahkan misalnya gas dan upah karyawan, supaya HPP-nya tidak terlalu rendah.</p>
+        <div className="border-b border-brown/10 px-4 py-3">
+          <p className="text-lg font-semibold text-ink md:text-base">Upah karyawan</p>
+          {wages ? (
+            <>
+              <p className="text-base text-ink/70 tabular-nums md:text-sm">
+                {rp(wages.amount)} untuk {formatQty(wages.batches)} resep, {wages.from === wages.to ? shortDate(wages.from) : `${shortDate(wages.from)} – ${shortDate(wages.to)}`}
+              </p>
+              <p className="text-base font-semibold text-ink tabular-nums md:text-sm">= {rp(wages.amount / wages.batches)} per resep</p>
+            </>
+          ) : (
+            <p className="text-base text-ink/70 md:text-sm">Belum bisa dihitung. Mulai terhitung sehari setelah Absensi (dengan gaji per hari) dan Catat Produksi sama-sama diisi.</p>
+          )}
+          <p className="mt-1 text-base text-ink/60 md:text-sm">
+            Otomatis dari Absensi dan Catat Produksi, {WAGE_COST_DAYS} hari terakhir. Tidak perlu diisi di sini.
+          </p>
+          <Link href="/admin/attendance" className={`${textLink} inline-flex min-h-11 items-center text-base md:text-sm`}>
+            Buka Absensi
+          </Link>
+        </div>
+        {typed.length === 0 ? (
+          <p className="p-4 text-base text-ink/70">Belum ada biaya lain. Tambahkan misalnya gas dan listrik, supaya HPP-nya tidak terlalu rendah.</p>
         ) : (
           <ul className="divide-y divide-brown/10">
-            {costs.map((c) => (
+            {typed.map((c) => (
               <li key={c.id} className="flex items-center gap-2 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-lg font-semibold text-ink [overflow-wrap:anywhere] md:text-base">{c.name}</p>
@@ -45,10 +70,13 @@ export default function SharedCosts({ costs, hints }: { costs: SharedCost[]; hin
                     {rp(c.amount)} untuk {formatQty(c.batches)} resep
                   </p>
                   <p className="text-base font-semibold text-ink tabular-nums md:text-sm">= {rp(perBatch(c))} per resep</p>
+                  {isWageName(c.name) && <p className="text-base text-ink/60 md:text-sm">Isian lama, dipakai sampai hitungan dari Absensi ada.</p>}
                 </div>
-                <button type="button" onClick={() => setEditing(c)} aria-label={`Ubah ${c.name}`} className="tap rounded-lg p-3 text-lg text-ink/60 hover:bg-cream-soft hover:text-ink">
-                  <FiEdit2 />
-                </button>
+                {!isWageName(c.name) && (
+                  <button type="button" onClick={() => setEditing(c)} aria-label={`Ubah ${c.name}`} className="tap rounded-lg p-3 text-lg text-ink/60 hover:bg-cream-soft hover:text-ink">
+                    <FiEdit2 />
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={pending}
@@ -71,7 +99,7 @@ export default function SharedCosts({ costs, hints }: { costs: SharedCost[]; hin
       </section>
       <p className="px-1 text-base text-ink/60 md:text-sm">Ini hanya untuk menghitung HPP. Uang keluarnya tetap dicatat di Buku Kas, jadi tidak terhitung dua kali di Laba Rugi.</p>
 
-      {editing && <CostModal cost={editing === "new" ? undefined : editing} used={costs.map((c) => c.name.toLowerCase())} hints={hints} onClose={() => setEditing(null)} />}
+      {editing && <CostModal cost={editing === "new" ? undefined : editing} used={typed.map((c) => c.name.toLowerCase())} hints={hints} onClose={() => setEditing(null)} />}
     </div>
   );
 }

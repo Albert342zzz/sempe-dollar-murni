@@ -1,5 +1,5 @@
 import ExpenseMobile from "@/components/Admin/ExpenseMobile";
-import { sortCategories, suggestions } from "@/lib/cashbook";
+import { entryCategories, sortCategories, suggestions } from "@/lib/cashbook";
 import { todayWib } from "@/lib/materials";
 import { prisma } from "@/lib/prisma";
 import { isDateInMonth, maxEntryDate, monthOf } from "@/lib/sales-month";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ baru?: string | string[]; d?: string | string[] }> }) {
   const { baru, d } = await searchParams;
   const [categories, recent, materials] = await Promise.all([
-    prisma.expenseCategory.findMany({ where: { archived: false } }),
+    prisma.expenseCategory.findMany(),
     prisma.expense.findMany({
       orderBy: [{ date: "desc" }, { id: "desc" }],
       take: 500,
@@ -26,7 +26,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
       <h1 className="sr-only">Catat Pengeluaran</h1>
       <ExpenseMobile
         key={String(baru ?? "")}
-        categories={sortCategories(categories)}
+        categories={entryCategories(sortCategories(categories))}
         suggestions={suggestions(recent)}
         materials={materials}
         defaultDate={asked}
