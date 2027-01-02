@@ -41,7 +41,7 @@ import { batchProfits, type ProductionRun } from "@/lib/batch-profit";
 import BatchProfitTab from "./BatchProfitTab";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
-import SharedCosts, { type CostHint } from "./SharedCosts";
+import SharedCosts, { type CostHint, type GasSetup } from "./SharedCosts";
 
 // The chart library is big; only the history tab needs it.
 const HppTrendChart = dynamic(() => import("./charts/HppCharts").then((m) => m.HppTrendChart), {
@@ -110,6 +110,7 @@ export default function RecipeManager({
   profitDays,
   profitSince,
   costHints,
+  gas,
   startTab,
 }: {
   data: HppData;
@@ -118,7 +119,8 @@ export default function RecipeManager({
   alertSince: string; // price changes on or after this date are flagged
   profitDays: number; // "Laba per Resep" looks at the runs of the last days
   profitSince: string;
-  costHints: { days: number; batches: number; spent: CostHint[] }; // what the cash book says about gas, wages, …
+  costHints: { days: number; batches: number; spent: CostHint[] }; // what the cash book says about electricity, …
+  gas: GasSetup;
   startTab?: string; // ?tab=costs
 }) {
   const router = useRouter();
@@ -637,7 +639,7 @@ export default function RecipeManager({
         </div>
       )}
 
-      {tab === "costs" && <SharedCosts costs={data.sharedCosts ?? []} hints={costHints} />}
+      {tab === "costs" && <SharedCosts costs={data.sharedCosts ?? []} hints={costHints} gas={gas} />}
 
       {tab === "history" && (
         <>

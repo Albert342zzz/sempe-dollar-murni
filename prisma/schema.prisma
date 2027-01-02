@@ -403,9 +403,12 @@ model RecipeItem {
 // What a batch costs besides its ingredients, the same for every flavor: gas,
 // wages, electricity. `amount` is paid once per `batches` recipes ("one gas
 // bottle of Rp 22.000 lasts 4 recipes"). Added to each recipe's own otherCost.
+// The row keyed "GAS" holds only how many recipes one bottle lasts: its amount
+// stays 0, the price is the latest purchase in the cash book (lib/gas-cost).
 model SharedCost {
   id        Int      @id @default(autoincrement())
   name      String
+  key       String?  @unique // fixed meaning for the code: "GAS"
   amount    Int
   batches   Decimal  @db.Decimal(10, 3)
   createdAt DateTime @default(now())

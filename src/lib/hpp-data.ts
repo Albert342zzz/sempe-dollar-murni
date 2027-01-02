@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { daysBefore, packOf, replayMovements, todayWib, toMovement } from "@/lib/materials";
 import { sharedPerBatch, type HppData, type Ingredient, type SharedCost } from "@/lib/hpp";
 import type { ProductionRun } from "@/lib/batch-profit";
+import { MATERIAL_KEY } from "@/lib/cashbook";
+import { GAS_KEY, GAS_NAME, bottlePrice, withGas, type GasPrice } from "@/lib/gas-cost";
 import { WAGE_COST_DAYS, wageCost, withWages, type WageCost } from "@/lib/wage-cost";
 
 export type { HppData };
@@ -38,10 +40,38 @@ async function loadWageCost(): Promise<WageCost | null> {
   );
 }
 
-// Gas, electricity, … as typed, and the wages from Absensi.
+// The latest purchase of gas that says how many bottles it was. Expense.name is
+// compared exactly on MySQL, so the ways it was written before are listed.
+export async function loadGasPrice(): Promise<GasPrice | null> {
+  const e = await prisma.expense.findFirst({
+    where: {
+      category: { key: MATERIAL_KEY },
+      name: { in: [GAS_NAME, GAS_NAME.toLowerCase(), GAS_NAME.toUpperCase()] },
+      OR: [{ qty: { gt: 0 } }, { unitPrice: { gt: 0 } }],
+    },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    select: { date: true, qty: true, unitPrice: true, amount: true },
+  });
+  const price = e && bottlePrice({ qty: e.qty === null ? null : Number(e.qty), unitPrice: e.unitPrice, amount: e.amount });
+  return e && price ? { price, date: iso(e.date) } : null;
+}
+
+// How many recipes one bottle of gas lasts; null until it is filled in.
+export async function loadGasBatches(): Promise<number | null> {
+  const row = await prisma.sharedCost.findUnique({ where: { key: GAS_KEY }, select: { batches: true } });
+  return row && Number(row.batches);
+}
+
+// Electricity, … as typed, the gas at its latest price, and the wages from Absensi.
 export async function loadSharedCosts(): Promise<SharedCost[]> {
-  const [rows, wages] = await Promise.all([prisma.sharedCost.findMany({ orderBy: { id: "asc" } }), loadWageCost()]);
-  return withWages(rows.map((c) => ({ id: c.id, name: c.name, amount: c.amount, batches: Number(c.batches) })), wages);
+  const [rows, gasPrice, gasBatches, wages] = await Promise.all([
+    prisma.sharedCost.findMany({ where: { key: null }, orderBy: { id: "asc" } }),
+    loadGasPrice(),
+    loadGasBatches(),
+    loadWageCost(),
+  ]);
+  const typed = rows.map((c) => ({ id: c.id, name: c.name, amount: c.amount, batches: Number(c.batches) }));
+  return withWages(withGas(typed, gasPrice, gasBatches), wages);
 }
 
 const toIngredient = (i: {

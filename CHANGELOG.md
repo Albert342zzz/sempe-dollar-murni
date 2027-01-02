@@ -10,6 +10,12 @@ What changed in each version that went to production. How versions work:
 - The HPP takes the wages from Absensi: what the days worked in the last 30 days
   cost, divided by the recipes made in that time. Wages typed under "Gas, Upah,
   dll." count until there is enough to calculate with, never both
+- Gas is its own choice under "Bahan Baku & Produksi", with the number of
+  bottles. The HPP takes the price per bottle from the latest purchase; only how
+  many recipes one bottle lasts is filled in, once. Gas typed under "Gas, Upah,
+  dll." counts until both are known, never both
+- "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
+  isn't mixed up with the category "Lain-lain"
 
 ## 1.3.0 — 2027-01-02
 
