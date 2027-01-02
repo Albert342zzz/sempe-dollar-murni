@@ -19,6 +19,7 @@ import {
 } from "@/lib/cashbook";
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
+import HppTag, { NotInHpp } from "./HppTag";
 import { inputClass } from "./MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
@@ -194,13 +195,14 @@ export default function CashEntryForm({
             type="button"
             onClick={() => setCategoryId(c.id)}
             aria-pressed={categoryId === c.id}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition max-md:min-h-12 max-md:rounded-2xl max-md:border-2 max-md:text-base max-md:leading-tight max-md:font-medium ${
+            className={`${c.key === MATERIAL_KEY ? "inline-flex flex-wrap items-center justify-center gap-1.5 max-md:col-span-2" : ""} cursor-pointer rounded-full border px-3 py-1 text-xs transition max-md:min-h-12 max-md:rounded-2xl max-md:border-2 max-md:text-base max-md:leading-tight max-md:font-medium ${
               categoryId === c.id
                 ? "border-terracotta bg-terracotta text-white"
                 : "border-brown/20 text-ink/70 hover:bg-cream-soft"
             }`}
           >
             {c.name}
+            {c.key === MATERIAL_KEY && <HppTag on={categoryId === c.id} />}
           </button>
         ))}
       </div>
@@ -318,6 +320,8 @@ export default function CashEntryForm({
           </span>
         </label>
       )}
+
+      {isMaterialCategory && name.trim() && !material && !gas && !materials.some((m) => nameKey(m.name) === nameKey(name)) && <NotInHpp />}
 
       {error && (
         <p role="alert" className="text-sm text-terracotta">

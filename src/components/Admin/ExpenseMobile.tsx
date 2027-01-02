@@ -11,6 +11,7 @@ import { FiCheck, FiPlus } from "react-icons/fi";
 import { saveExpense } from "@/app/admin/cashbook/actions";
 import { addMovement } from "@/app/admin/materials/actions";
 import type { StockMaterial } from "@/components/Admin/CashEntryForm";
+import HppTag, { NotInHpp } from "@/components/Admin/HppTag";
 import { DateRow, ENTRY_BAR, ENTRY_CARD, EntryHeader } from "@/components/Admin/ui/EntryScreen";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
@@ -176,6 +177,7 @@ export default function ExpenseMobile({
           <div className="grid grid-cols-2 gap-2">
             {categories.map((c) => {
               const on = c.id === categoryId;
+              const hpp = c.key === MATERIAL_KEY; // on a row of its own, with the tag
               return (
                 <button
                   key={c.id}
@@ -183,11 +185,12 @@ export default function ExpenseMobile({
                   role="radio"
                   aria-checked={on}
                   onClick={() => choose(c.id)}
-                  className={`min-h-14 rounded-2xl border px-2 py-1.5 text-base leading-tight font-medium transition [overflow-wrap:anywhere] ${
+                  className={`${hpp ? "col-span-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" : ""} min-h-14 rounded-2xl border px-2 py-1.5 text-base leading-tight font-medium transition [overflow-wrap:anywhere] ${
                     on ? "border-ink bg-ink text-cream" : "border-brown/15 bg-cream-soft text-ink active:bg-cream"
                   }`}
                 >
                   {c.name}
+                  {hpp && <HppTag on={on} />}
                 </button>
               );
             })}
@@ -240,6 +243,8 @@ export default function ExpenseMobile({
             )}
           </div>
         )}
+
+        {fromStock && typeName && !gas && <NotInHpp />}
 
         {(material || gas || typeName) && (
           <>
