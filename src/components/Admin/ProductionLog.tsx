@@ -7,7 +7,7 @@ import { FiAlertTriangle, FiChevronDown, FiEdit2, FiSave, FiTrash2, FiX } from "
 import { formatRupiah } from "@/lib/flavors";
 import { formatDay, formatQty } from "@/lib/materials";
 import { batchUsage, formatBatches, packagingUse, shortages, type StockMaterial } from "@/lib/production";
-import type { Ingredient, SizeInfo } from "@/lib/hpp";
+import { perBatch, sharedPerBatch, type Ingredient, type SharedCost, type SizeInfo } from "@/lib/hpp";
 import { estimateOutput, leftoverAt, packedKg, packedText, parseKg, type LeftoverRow, type Packed } from "@/lib/packing";
 import { fromPacked, KgInput, PackInputs, toPacked, type PackValues } from "@/components/Admin/PackInputs";
 import { PackagingUsage, qtyWithPacks, UsageRows } from "@/components/Admin/UsageList";
@@ -21,7 +21,7 @@ import DatePicker from "@/components/DatePicker";
 import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
 
-export type RecipeOption = { flavorId: string; name: string; otherCost: number; items: Ingredient[] };
+export type RecipeOption = { flavorId: string; name: string; ownCost: number; items: Ingredient[] };
 
 export type ProductionRow = {
   id: number;
@@ -48,6 +48,7 @@ type Props = {
   sizes: SizeInfo[];
   packaging: { sizeId: number; items: Ingredient[] }[]; // for one package
   leftovers: LeftoverRow[];
+  sharedCosts: SharedCost[]; // gas, wages, …
   runs: ProductionRow[];
 };
 
@@ -57,7 +58,7 @@ const QUICK = [1, 2, 3, 4];
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 
-export default function ProductionLog({ month, today, recipes, materials, sizes, packaging, leftovers, runs }: Props) {
+export default function ProductionLog({ month, today, recipes, materials, sizes, packaging, leftovers, sharedCosts, runs }: Props) {
   const router = useRouter();
   const materialMap = useMemo(() => new Map(materials.map((m) => [m.id, m])), [materials]);
   const sizeLabel = useMemo(() => new Map(sizes.map((s) => [s.id, s.label])), [sizes]);
@@ -96,7 +97,11 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
   const usage = recipe && n > 0 ? batchUsage(recipe.items, n, materialMap, giveBack) : null;
   const short = usage ? shortages(usage.rows) : [];
   const wrapping = packagingUse(packed, packagingBySize, materialMap, date, giveBack);
-  const otherCost = recipe ? Math.round(recipe.otherCost * n) : 0;
+  const otherCost = recipe ? Math.round((recipe.ownCost + sharedPerBatch(sharedCosts)) * n) : 0;
+  const otherLines = [
+    ...sharedCosts.map((c) => ({ label: c.name, amount: Math.round(perBatch(c) * n) })),
+    ...(recipe?.ownCost ? [{ label: `Biaya lain ${recipe.name}`, amount: Math.round(recipe.ownCost * n) }] : []),
+  ];
   const totalCost = (usage?.materialCost ?? 0) + otherCost;
   const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length;
 
@@ -324,16 +329,32 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                   <p className="text-xs text-ink/60">{formatBatches(n)}× resep</p>
                 </div>
                 <UsageRows rows={usage.rows} />
-                <div className="flex flex-wrap justify-between gap-2 border-t border-brown/10 bg-cream-soft px-3 py-2 text-xs text-ink/70">
-                  <span>
-                    Bahan {formatRupiah(usage.materialCost)}
-                    {!usage.costComplete && " (ada bahan tanpa harga)"} + lain-lain {formatRupiah(otherCost)}
-                  </span>
-                  <span className="font-semibold text-ink">
-                    {formatRupiah(totalCost)}
-                    {outputKg > 0 && <span className="font-normal text-ink/60"> · {formatRupiah(Math.round(totalCost / outputKg))}/kg</span>}
-                  </span>
+              </div>
+            )}
+
+            {/* What this run costs: ingredients, then gas, wages, … */}
+            {usage && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-brown/10">
+                <div className="flex items-center justify-between gap-2 bg-cream-soft px-3 py-2">
+                  <p className="text-base font-medium text-ink md:text-sm">Biaya produksi ini</p>
+                  <Link href="/admin/recipes?tab=costs" className={`${textLink} inline-flex min-h-11 items-center text-base md:min-h-0 md:text-sm`}>
+                    Atur biaya
+                  </Link>
                 </div>
+                <dl className="space-y-1.5 px-3 py-2.5 text-base text-ink/80 tabular-nums md:text-sm">
+                  {[{ label: usage.costComplete ? "Bahan" : "Bahan (ada yang belum punya harga)", amount: usage.materialCost }, ...otherLines].map((c, i) => (
+                    <div key={i} className="flex justify-between gap-3">
+                      <dt className="min-w-0 [overflow-wrap:anywhere]">{c.label}</dt>
+                      <dd className="shrink-0">{formatRupiah(c.amount)}</dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between gap-3 border-t border-brown/10 pt-1.5 font-semibold text-ink">
+                    <dt>Jumlah</dt>
+                    <dd className="shrink-0">{formatRupiah(totalCost)}</dd>
+                  </div>
+                </dl>
+                {otherLines.length === 0 && <p className="px-3 pb-3 text-base text-ink/60 md:text-sm">Gas, upah, dan listrik belum dihitung.</p>}
+                {outputKg > 0 && <p className="border-t border-brown/10 bg-cream-soft px-3 py-2 text-base text-ink/70 md:text-sm">{formatRupiah(Math.round(totalCost / outputKg))} per kg, belum termasuk kemasan</p>}
               </div>
             )}
             {usage?.problems.map((p) => (
@@ -415,6 +436,10 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                 </div>
                 {open && (
                   <ul className="divide-y divide-brown/10 border-t border-brown/10 text-sm">
+                    <li className="flex justify-between gap-3 px-4 py-2 text-ink/70 tabular-nums">
+                      <span>Bahan {formatRupiah(r.materialCost)}</span>
+                      <span>Gas, upah, dll. {formatRupiah(r.otherCost)}</span>
+                    </li>
                     {r.used.map((u) => {
                       const m = materialMap.get(u.materialId);
                       return (

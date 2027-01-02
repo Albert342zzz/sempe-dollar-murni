@@ -3,7 +3,7 @@
 // number of recipes ("resep"). This works out how far along that is, the pace
 // still needed, and what has to be bought.
 
-import { convertQty, toShoppingRows, type MaterialCost, type RecipeData, type ShoppingRow } from "@/lib/hpp";
+import { inStockUnit, toShoppingRows, type MaterialCost, type RecipeData, type ShoppingRow } from "@/lib/hpp";
 
 // 1 Syawal as celebrated in Indonesia. Dates after 2026 are calculated ahead
 // and can move a day when the government announces them; the plan stores its own.
@@ -111,7 +111,7 @@ export function seasonShopping(
     }
     for (const item of recipe.items) {
       const m = materials.get(item.materialId);
-      const base = m ? convertQty(item.qty, item.unit, m.unit) : null;
+      const base = m ? inStockUnit(item.qty, item.unit, m) : null;
       if (base !== null) needs.set(item.materialId, (needs.get(item.materialId) ?? 0) + base * f.left);
     }
   }

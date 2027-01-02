@@ -53,7 +53,7 @@ export type DemoSalesReport = {
   validRows: number;
   aiSummary: string;
   records: ParsedRecord[];
-  receipts: ParsedReceipt[]; // empty for the older monthly reports
+  receipts: ParsedReceipt[];
 };
 
 export type DemoOrder = {
@@ -73,6 +73,7 @@ export type DemoMaterial = {
   category: "BAHAN" | "KEMASAN";
   unit: string;
   minStock: number;
+  pieceGrams?: number; // see inStockUnit
   movements: DemoMovement[];
 };
 
@@ -149,8 +150,10 @@ function buildSales(rng: Rng, today: string): DemoSalesReport[] {
       totalQty: agg.totalQty,
       validRows: agg.validRows,
       aiSummary: templateInsight(agg, label),
-      records,
-      receipts: [],
+      // One monthly order per shop, on the 1st like sales without a date, so
+      // the stock and cash of the demo stay as they were.
+      records: records.map((r, k) => ({ ...r, receipt: SHOP_SHARE[(k * 7 + m * 3) % SHOP_SHARE.length] })),
+      receipts: SHOPS.map((customer) => ({ date: `${y}-${String(m).padStart(2, "0")}-01`, customer })),
     });
   });
 
@@ -203,6 +206,9 @@ const SHOPS = [
   "Toko Contoh Makmur", "Warung Contoh Bu Sri", "Oleh-oleh Contoh Jaya", "Toko Contoh Sentosa",
   "Kios Contoh Pasar", "Reseller Contoh Andi", "Toko Contoh Berkah", "Minimarket Contoh",
 ];
+
+// Which shop (index in SHOPS) buys: some much more than others.
+const SHOP_SHARE = [0, 3, 2, 0, 6, 1, 0, 4, 2, 5, 0, 3, 7, 2, 1, 6, 0];
 
 // ---------------------------------------------------------------- people
 
@@ -276,6 +282,7 @@ type MaterialSpec = {
   supplier: string;
   plan?: "low" | "out"; // low = skip the latest purchase; out = never restocked
   whole?: boolean; // counted in whole units
+  pieceGrams?: number;
 };
 
 const SUP_BAHAN = "Toko Bahan Kue Sumber Rejeki (contoh)";
@@ -302,6 +309,8 @@ const MATERIALS: MaterialSpec[] = [
   { name: "Plastik Inner 3kg", category: "KEMASAN", unit: "pcs", price: 1500, weekly: 12, brand: "PE 40x60", supplier: SUP_KEMAS, whole: true },
   { name: "Karton 3kg", category: "KEMASAN", unit: "pcs", price: 5000, weekly: 7, brand: "Karton cokelat", supplier: SUP_KEMAS, whole: true },
   { name: "Kaleng 3kg", category: "KEMASAN", unit: "pcs", price: 15000, weekly: 5, brand: "Kaleng kerupuk", supplier: SUP_KEMAS, whole: true, plan: "out" },
+  // Bought and counted per piece, but the recipe says kg.
+  { name: "Kelapa", category: "BAHAN", unit: "pcs", price: 9000, weekly: 20, brand: "Pasar Temanggung", supplier: SUP_BAHAN, whole: true, pieceGrams: 400 },
 ];
 
 const OPENING_DAY = -90;
@@ -351,7 +360,7 @@ function buildMaterial(rng: Rng, today: string, spec: MaterialSpec): DemoMateria
 
   // Thresholds tuned so the list shows a mix of Aman / Menipis / Habis.
   const minStock = spec.plan ? Math.max(q(stock * 1.4), q(spec.weekly * 2)) : q(spec.weekly * 1.5);
-  return { name: spec.name, category: spec.category, unit: spec.unit, minStock, movements };
+  return { name: spec.name, category: spec.category, unit: spec.unit, minStock, pieceGrams: spec.pieceGrams, movements };
 }
 
 // ---------------------------------------------------------------- recipes
@@ -370,7 +379,7 @@ const FLAVOR_EXTRAS: Record<string, { material: string; qty: number; unit: strin
   pisang: [{ material: "Perisa Pisang", qty: 60, unit: "ml" }],
   keju: [{ material: "Keju Bubuk", qty: 600, unit: "gram" }],
   durian: [{ material: "Perisa Durian", qty: 60, unit: "ml" }],
-  cocopandan: [{ material: "Perisa Cocopandan", qty: 50, unit: "ml" }],
+  cocopandan: [{ material: "Perisa Cocopandan", qty: 50, unit: "ml" }, { material: "Kelapa", qty: 1.2, unit: "kg" }],
   cokelat: [{ material: "Cokelat Bubuk", qty: 700, unit: "gram" }],
   brownies: [{ material: "Cokelat Bubuk", qty: 900, unit: "gram" }],
   kopi: [{ material: "Kopi Bubuk", qty: 500, unit: "gram" }],
@@ -382,7 +391,7 @@ function buildRecipes(): DemoRecipe[] {
   return flavors.map((f) => ({
     flavorId: f.id,
     yieldKg: 10,
-    otherCost: 60000,
+    otherCost: 0, // gas and wages are shared costs, see seed.ts
     items: [...BASE_RECIPE, ...(FLAVOR_EXTRAS[f.id] ?? [])],
   }));
 }

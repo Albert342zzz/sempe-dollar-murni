@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildDemoData } from "./data";
 import { materialStatus, replayMovements } from "@/lib/materials";
-import { convertQty } from "@/lib/hpp";
+import { inStockUnit } from "@/lib/hpp";
 import { flavors, sizes } from "@/lib/flavors";
 
 const NOW = new Date("2026-12-07T03:00:00Z");
@@ -59,12 +59,12 @@ describe("buildDemoData", () => {
   });
 
   it("only references known materials, flavors and sizes with convertible units", () => {
-    const units = new Map(data.materials.map((m) => [m.name, m.unit]));
+    const units = new Map(data.materials.map((m) => [m.name, m]));
     expect(data.recipes.map((r) => r.flavorId).sort()).toEqual(flavors.map((f) => f.id).sort());
     for (const item of [...data.recipes.flatMap((r) => r.items), ...data.packaging]) {
       const unit = units.get(item.material);
       expect(unit, item.material).toBeDefined();
-      expect(convertQty(item.qty, item.unit, unit!), item.material).not.toBeNull();
+      expect(inStockUnit(item.qty, item.unit, unit!), item.material).not.toBeNull();
     }
     for (const p of data.packaging) expect(sizes).toContain(p.sizeLabel);
   });

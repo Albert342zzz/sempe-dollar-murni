@@ -4,6 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import type { SpecialChange } from "@/lib/special-prices";
 import { logPrices } from "@/lib/price-log";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
@@ -248,16 +249,17 @@ export async function deleteCustomer(id: number): Promise<LedgerState> {
 
 // ---- special prices per shop ("harga khusus") --------------------------------
 
-export type CustomerPriceInput = { flavorId: string; sizeId: number; price: number };
+export type CustomerPriceInput = SpecialChange;
 
-// Replaces the shop's whole special price list.
+// Only the given prices change (null = back to the normal price), so two admins
+// working on the same shop do not undo each other.
 export async function saveCustomerPrices(customerId: number, prices: CustomerPriceInput[]): Promise<LedgerState> {
   if (!(await isAdmin())) return denied;
   const id = Number(customerId);
   const list = Array.isArray(prices) ? prices : [];
   if (list.length > 2000) return { ok: false, error: "Terlalu banyak harga." };
   for (const p of list) {
-    if (!Number.isInteger(p.price) || p.price < 0 || p.price > 2_000_000_000) {
+    if (p.price !== null && (!Number.isInteger(p.price) || p.price < 0 || p.price > 2_000_000_000)) {
       return { ok: false, error: "Ada harga yang tidak valid." };
     }
   }
@@ -274,9 +276,12 @@ export async function saveCustomerPrices(customerId: number, prices: CustomerPri
     await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "SalesCustomer" WHERE id = ${id} FOR UPDATE`;
       const before = await tx.customerPrice.findMany({ where: { customerId: id } });
-      const after = rows.map((p) => ({ customerId: id, flavorId: String(p.flavorId), sizeId: Number(p.sizeId), price: p.price }));
-      await tx.customerPrice.deleteMany({ where: { customerId: id } });
-      await tx.customerPrice.createMany({ data: after });
+      const changed = rows.map((p) => ({ customerId: id, flavorId: String(p.flavorId), sizeId: Number(p.sizeId), price: p.price }));
+      const isChanged = (b: { flavorId: string; sizeId: number }) => changed.some((c) => c.flavorId === b.flavorId && c.sizeId === b.sizeId);
+      const set = changed.flatMap((c) => (c.price === null ? [] : [{ ...c, price: c.price }]));
+      const after = [...before.filter((b) => !isChanged(b)), ...set];
+      if (changed.length) await tx.customerPrice.deleteMany({ where: { customerId: id, OR: changed.map(({ flavorId, sizeId }) => ({ flavorId, sizeId })) } });
+      await tx.customerPrice.createMany({ data: set });
       await logPrices(tx, "TOKO", shop.name, before, after);
     });
   } catch (e) {

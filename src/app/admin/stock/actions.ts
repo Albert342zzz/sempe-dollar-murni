@@ -162,7 +162,7 @@ export async function saveRepack(input: RepackInput): Promise<StockResult> {
       const stock = new Map<number, StockMaterial>(
         materials.map((m) => {
           const { stock, avgPrice, countedSince } = replayMovements(m.movements.map(toMovement));
-          return [m.id, { id: m.id, name: m.name, unit: m.unit, stock, avgPrice, pack: null, countedSince }];
+          return [m.id, { id: m.id, name: m.name, unit: m.unit, stock, avgPrice, pack: null, pieceGrams: m.pieceGrams === null ? null : Number(m.pieceGrams), countedSince }];
         }),
       );
       const { rows } = packagingUse(to, packaging, stock, input.date);

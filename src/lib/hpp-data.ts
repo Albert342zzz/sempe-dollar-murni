@@ -1,9 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { packOf, replayMovements, toMovement } from "@/lib/materials";
-import type { HppData, Ingredient } from "@/lib/hpp";
+import { sharedPerBatch, type HppData, type Ingredient, type SharedCost } from "@/lib/hpp";
 import type { ProductionRun } from "@/lib/batch-profit";
 
 export type { HppData };
+
+export async function loadSharedCosts(): Promise<SharedCost[]> {
+  const rows = await prisma.sharedCost.findMany({ orderBy: { id: "asc" } });
+  return rows.map((c) => ({ id: c.id, name: c.name, amount: c.amount, batches: Number(c.batches) }));
+}
 
 const toIngredient = (i: {
   materialId: number;
@@ -17,7 +22,7 @@ const toIngredient = (i: {
 
 // Everything needed to compute HPP and shopping lists, as plain values.
 export async function loadHppData(): Promise<HppData> {
-  const [flavors, sizes, prices, materials, recipes, tiers] = await Promise.all([
+  const [flavors, sizes, prices, materials, recipes, tiers, sharedCosts] = await Promise.all([
     prisma.flavor.findMany({
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
@@ -38,7 +43,9 @@ export async function loadHppData(): Promise<HppData> {
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       select: { id: true, name: true, prices: { select: { flavorId: true, sizeId: true, price: true } } },
     }),
+    loadSharedCosts(),
   ]);
+  const shared = sharedPerBatch(sharedCosts);
 
   return {
     flavors,
@@ -61,15 +68,18 @@ export async function loadHppData(): Promise<HppData> {
         stock,
         countedSince,
         minStock: Number(m.minStock),
+        pieceGrams: m.pieceGrams === null ? null : Number(m.pieceGrams),
         pack: packOf({ packName: m.packName, packSize: m.packSize === null ? null : Number(m.packSize) }),
       };
     }),
     recipes: recipes.map((r) => ({
       flavorId: r.flavorId,
       yieldKg: Number(r.yieldKg),
-      otherCost: r.otherCost,
+      otherCost: Math.round(r.otherCost + shared),
+      ownCost: r.otherCost,
       items: r.items.map(toIngredient),
     })),
+    sharedCosts,
     packaging: sizes.map((s) => ({
       sizeId: s.id,
       items: s.packaging.map(toIngredient),

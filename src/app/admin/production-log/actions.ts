@@ -9,6 +9,8 @@ import { isAdmin } from "@/lib/require-admin";
 import { saveOnce } from "@/lib/save-once";
 import { isIsoDate, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import { batchUsage, checkBatches, formatBatches, packagingUse, type StockMaterial } from "@/lib/production";
+import { loadSharedCosts } from "@/lib/hpp-data";
+import { sharedPerBatch } from "@/lib/hpp";
 import { checkPacked, estimateOutput, leftoverRows, packedKg, validKg, type Packed } from "@/lib/packing";
 
 export type ProductionResult = { ok: boolean; error?: string };
@@ -61,9 +63,10 @@ export async function saveProduction(input: ProductionInput): Promise<Production
   if (weighed !== null && !(Number.isFinite(weighed) && weighed >= 0 && weighed <= 1_000_000)) return { ok: false, error: "Berat hasil tidak valid." };
   if (!packed.length && !leftoverKg && weighed === null) return { ok: false, error: "Isi hasil kemasan atau sisanya dulu." };
 
-  const [flavor, sizes] = await Promise.all([
+  const [flavor, sizes, sharedCosts] = await Promise.all([
     prisma.flavor.findUnique({ where: { id: String(input.flavorId) }, select: { id: true, name: true, recipe: { include: { items: true } } } }),
     prisma.size.findMany({ select: { id: true, label: true, netGrams: true, packaging: { orderBy: { id: "asc" } } } }),
+    loadSharedCosts(),
   ]);
   if (!flavor) return { ok: false, error: "Rasa tidak ditemukan." };
   if (packed.some((p) => !sizes.some((s) => s.id === p.sizeId))) return { ok: false, error: "Ukuran tidak ditemukan. Muat ulang halaman." };
@@ -105,7 +108,7 @@ export async function saveProduction(input: ProductionInput): Promise<Production
           materials.map((m) => {
             const upToDate = m.movements.map(toMovement).filter((mv) => mv.date <= date);
             const { stock, avgPrice, countedSince } = replayMovements(upToDate);
-            return [m.id, { id: m.id, name: m.name, unit: m.unit, stock, avgPrice, pack: null, countedSince }];
+            return [m.id, { id: m.id, name: m.name, unit: m.unit, stock, avgPrice, pack: null, pieceGrams: m.pieceGrams === null ? null : Number(m.pieceGrams), countedSince }];
           })
         );
         const usage = batchUsage(items, batches, stock);
@@ -121,7 +124,7 @@ export async function saveProduction(input: ProductionInput): Promise<Production
           outputKg,
           materialCost: usage.materialCost,
           costComplete: items.length > 0 && usage.costComplete,
-          otherCost: Math.round((recipe?.otherCost ?? 0) * batches),
+          otherCost: Math.round(((recipe?.otherCost ?? 0) + sharedPerBatch(sharedCosts)) * batches),
           note,
         };
         const run = old ? await tx.production.update({ where: { id: old.id }, data }) : await tx.production.create({ data });

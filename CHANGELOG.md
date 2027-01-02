@@ -3,6 +3,28 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.3.0 — 2027-01-02
+
+- Employees have a daily wage. Absensi adds up days worked × wage, and "Bayar
+  upah" pays the chosen people and writes the expense in Buku Kas by itself. A
+  day can't be paid twice, and a payment can be cancelled. "Rekap Upah" shows
+  the totals per month and since the first day
+- Gas, wages, electricity and the like count in the HPP of every flavor and in
+  Catat Produksi: enter the amount and how many recipes it lasts for, or take it
+  from the last 30 days of Buku Kas
+- A material counted per piece can be used by weight in a recipe (coconut: stock
+  in pcs, recipe in kg), and the other way round, once the average weight of one
+  piece is filled in
+- Special prices of a shop: only the ones it has are listed, and a new one asks
+  for the size, the flavors and the price. No more wide table on the phone
+- A nota shows "harga khusus", or the price group, next to a price that is not
+  the general one. The shop doesn't see it on the invoice
+- "Omset per Toko": sales per shop for a month or a year, and per shop the
+  months, what it buys and its latest notas
+- A shop's name is always shown in full, on more lines when it is long
+- Open admin pages update themselves within seconds when another admin saves
+  something. A nota that someone else changed meanwhile is not overwritten
+
 ## 1.2.1 — 2027-01-02
 
 - Catat Produksi can be saved when an ingredient is short. Its stock goes below

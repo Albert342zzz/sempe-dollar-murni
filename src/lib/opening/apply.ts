@@ -72,10 +72,10 @@ export async function applyOpening(tx: Prisma.TransactionClient, data: Opening, 
       problems.push(`materials: "${m.name}" is kept in ${old.unit} in the web, but in ${m.unit} in the file`);
       continue;
     }
-    const text = (v: { category: string; unit: string; minStock: number; packName: string; packSize: number | null }) =>
-      `${v.category}, ${v.unit}, min ${v.minStock}${v.packName ? `, ${v.packName} ${v.packSize}` : ""}`;
-    const next = { category: m.category, unit: m.unit, minStock: m.minStock, packName: m.packName ?? "", packSize: m.packSize ?? null };
-    const before = old ? text({ ...old, minStock: Number(old.minStock), packSize: old.packSize === null ? null : Number(old.packSize) }) : null;
+    const text = (v: { category: string; unit: string; minStock: number; packName: string; packSize: number | null; pieceGrams: number | null }) =>
+      `${v.category}, ${v.unit}, min ${v.minStock}${v.packName ? `, ${v.packName} ${v.packSize}` : ""}${v.pieceGrams ? `, ${v.pieceGrams} g a piece` : ""}`;
+    const next = { category: m.category, unit: m.unit, minStock: m.minStock, packName: m.packName ?? "", packSize: m.packSize ?? null, pieceGrams: m.pieceGrams ?? null };
+    const before = old ? text({ ...old, minStock: Number(old.minStock), packSize: old.packSize === null ? null : Number(old.packSize), pieceGrams: old.pieceGrams === null ? null : Number(old.pieceGrams) }) : null;
     await put("materials", m.name, before, text(next), async () => {
       const row = old ? await tx.material.update({ where: { id: old.id }, data: next }) : await tx.material.create({ data: { name: m.name, ...next } });
       materials.set(nameKey(m.name), row);

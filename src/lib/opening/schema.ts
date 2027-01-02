@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 import { MATERIAL_UNITS, PACK_NAMES, isIsoDate } from "@/lib/materials";
-import { convertQty } from "@/lib/hpp";
+import { inStockUnit } from "@/lib/hpp";
 import { customerKey } from "@/lib/customer-key";
 
 const MAX_INT = 2_000_000_000; // fits a Postgres integer
@@ -35,6 +35,7 @@ export const openingSchema = z.strictObject({
         minStock: qty.default(0),
         packName: z.string().refine((p) => PACK_NAMES.includes(p), `must be one of ${PACK_NAMES.join(", ")}`).optional(),
         packSize: qty.positive().optional(),
+        pieceGrams: qty.positive().optional(), // what one piece weighs, see inStockUnit
         stock: qty.optional(), // counted on countDate, in `unit`
         price: z.number().positive().max(MAX_INT).optional(), // per `unit`
       }),
@@ -115,7 +116,7 @@ function brokenReferences(d: Opening): string[] {
   for (const r of [...d.recipes, ...d.packaging]) {
     for (const i of r.items) {
       const m = materials.get(nameKey(i.material));
-      if (m && convertQty(i.qty, i.unit, m.unit) === null) {
+      if (m && inStockUnit(i.qty, i.unit, m) === null) {
         out.push(`${"flavor" in r ? r.flavor : r.size}: ${i.material} is kept in ${m.unit}, not ${i.unit}`);
       }
     }

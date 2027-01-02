@@ -1,7 +1,7 @@
 // Production runs: how much of each material a run of N recipes ("3x resep")
 // takes out of stock. Pure, shared by the form preview and the server.
 
-import { convertQty, type Ingredient } from "@/lib/hpp";
+import { inStockUnit, type Ingredient } from "@/lib/hpp";
 import type { Pack } from "@/lib/materials";
 import type { Packed } from "@/lib/packing";
 
@@ -12,6 +12,7 @@ export type StockMaterial = {
   stock: number;
   avgPrice: number | null; // per unit
   pack: Pack | null;
+  pieceGrams?: number | null; // see inStockUnit
   countedSince?: string | null; // see replayMovements
 };
 
@@ -47,7 +48,7 @@ export function batchUsage(
       problems.push("Ada bahan resep yang sudah tidak ada.");
       continue;
     }
-    const perBatch = convertQty(item.qty, item.unit, m.unit);
+    const perBatch = inStockUnit(item.qty, item.unit, m);
     if (perBatch === null) {
       problems.push(`Satuan ${m.name} di resep (${item.unit}) tidak cocok dengan stoknya (${m.unit}).`);
       continue;
@@ -81,7 +82,7 @@ export function packagingUse(
     if (!items.length) unsetSizes.push(p.sizeId);
     for (const item of items) {
       const m = materials.get(item.materialId);
-      const each = m ? convertQty(item.qty, item.unit, m.unit) : null;
+      const each = m ? inStockUnit(item.qty, item.unit, m) : null;
       if (!m || each === null) continue;
       if (!m.countedSince || m.countedSince > date) uncounted.add(m.name);
       else needs.set(m.id, (needs.get(m.id) ?? 0) + each * p.qty);

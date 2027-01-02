@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { Reminder } from "@/lib/reminders";
+import { CHANGED_EVENT } from "@/components/Admin/LiveRefresh";
 
 type Ctx = {
   reminders: Reminder[];
@@ -56,9 +57,11 @@ export default function RemindersProvider({ children }: { children: React.ReactN
   useEffect(() => {
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
+    window.addEventListener(CHANGED_EVENT, onFocus);
     const timer = window.setInterval(onFocus, REFRESH_MS);
     return () => {
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(CHANGED_EVENT, onFocus);
       window.clearInterval(timer);
     };
   }, [refresh]);

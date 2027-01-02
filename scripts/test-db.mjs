@@ -24,7 +24,9 @@ for (const s of servers) {
 
 const work = process.env.DB_KEEP_DIR ?? mkdtempSync(join(tmpdir(), "test-db-"));
 const name = `sempe_test_${process.pid}`;
-const run = (command, env) => spawnSync(command, { shell: true, stdio: "inherit", env: { ...process.env, ...env } }).status === 0;
+// Windows: with the drive letter in lower case ("d:") vitest doesn't find the modules to mock.
+const cwd = process.cwd().replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+const run = (command, env) => spawnSync(command, { cwd, shell: true, stdio: "inherit", env: { ...process.env, ...env } }).status === 0;
 
 // Before the run (`create`) and after it. Prisma makes the MySQL database itself.
 async function resetDatabase(server, create) {
