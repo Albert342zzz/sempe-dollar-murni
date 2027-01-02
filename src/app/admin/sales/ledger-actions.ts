@@ -120,7 +120,7 @@ export async function saveOpeningDebt(input: OpeningDebtInput): Promise<LedgerSt
   const year = Number(input.year);
   if (!isValidYearMonth(year, 1)) return { ok: false, error: "Tahun tidak valid." };
   const customerId = await customerIdFor(String(input.customer ?? ""));
-  if (!customerId) return { ok: false, error: "Isi nama toko." };
+  if (!customerId) return { ok: false, error: "Isi nama toko atau pemiliknya." };
   const amount = Number(input.amount);
   if (!Number.isInteger(amount) || amount < 1 || amount > 10_000_000_000) return { ok: false, error: "Nominal harus angka bulat lebih dari 0." };
   const date = String(input.date ?? "").trim();
@@ -175,7 +175,7 @@ export type CustomerInput = { id?: number; name: string; contact?: string; note?
 export async function saveCustomer(input: CustomerInput): Promise<LedgerState> {
   if (!(await isAdmin())) return denied;
   const name = cleanCustomerName(String(input.name ?? ""));
-  if (!name) return { ok: false, error: "Isi nama toko." };
+  if (!name) return { ok: false, error: "Isi nama toko atau pemiliknya." };
   const key = customerKey(name);
   const contact = String(input.contact ?? "").trim().slice(0, 200);
   const note = String(input.note ?? "").trim().slice(0, 300);

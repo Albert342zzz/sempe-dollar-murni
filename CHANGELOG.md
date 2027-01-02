@@ -20,6 +20,8 @@ What changed in each version that went to production. How versions work:
 - The brand of a stock material can be filled in with an expense too, with the
   brands bought before one tap away. One material keeps one name in the recipes,
   whichever brand is bought
+- A shop can be entered as "shop - owner", or as the owner alone when it has no
+  name; the forms say so
 - "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
   isn't mixed up with the category "Lain-lain"
 
