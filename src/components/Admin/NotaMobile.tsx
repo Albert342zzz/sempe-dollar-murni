@@ -32,6 +32,7 @@ import {
   type DraftItems,
   type PayMode,
   type ShopLast,
+  receiptStamp,
 } from "@/lib/nota";
 import { openDraft, storeDraft, storedDraft, subscribeDraft, type NotaDraft } from "@/lib/nota-draft";
 import { draftFromPhoto, type PhotoNotes, type PhotoWarning } from "@/lib/nota-photo/check";
@@ -619,7 +620,7 @@ function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue
 function NotaForm({
   ym,
   date: startDate,
-  editing,
+  editing: opened,
   draft,
   draftCard,
   catalog,
@@ -639,6 +640,9 @@ function NotaForm({
 }) {
   const { flavors, sizes, catalogSizes, priceOf, tagOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
   const flavorIds = flavors.map((f) => f.id);
+  // As it was when the form opened: another admin may change or delete it
+  // meanwhile, and the page refreshes itself (LiveRefresh).
+  const [editing] = useState(opened);
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
 
@@ -821,6 +825,7 @@ function NotaForm({
       try {
         const res = await saveReceipt({
           id: editing?.id,
+          ...(editing ? { seen: receiptStamp(editing) } : {}),
           year: editing ? ym.year : t.year,
           month: editing ? ym.month : t.month,
           date,

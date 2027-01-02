@@ -8,6 +8,7 @@ import Logo from "@/components/Logo";
 import MobileTabBar, { isTabRoot } from "./MobileTabBar";
 import { upHref } from "./admin-nav";
 import LogoutButton from "./LogoutButton";
+import LiveRefresh from "./LiveRefresh";
 import { eloquia } from "@/lib/fonts";
 import RemindersProvider from "./reminders/RemindersProvider";
 import AccountMenu, { type AccountInfo } from "./reminders/AccountMenu";
@@ -143,6 +144,7 @@ export default function AdminShell({
           {children}
         </main>
 
+        <LiveRefresh />
         <AssistantFab config={assistant} />
         <MobileTabBar />
       </div>

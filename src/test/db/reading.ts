@@ -98,6 +98,9 @@ describe("pages", () => {
   const pages = import.meta.glob<{ default: Page }>("../../app/admin/**/page.tsx");
   const SEARCH: Record<string, Record<string, string>[]> = {
     attendance: [{ d: "2026-11-17" }],
+    "attendance/wages": [{ m: "2026-10" }, { semua: "1" }],
+    "sales/omset": [{ m: "2026-09" }, { y: "2026" }],
+    "sales/omset/[id]": [{ y: "2026" }],
     cashbook: [{ m: "2026-10" }],
     profit: [{ y: "2026" }],
     recap: [{ y: "2026" }, { y: "2025" }],
@@ -105,6 +108,7 @@ describe("pages", () => {
     season: [],
   };
   const idFor: Record<string, () => Promise<number>> = {
+    "sales/omset/[id]": async () => (await prisma.salesCustomer.findFirstOrThrow({ orderBy: { id: "asc" } })).id,
     "materials/[id]": async () => (await prisma.material.findFirstOrThrow({ orderBy: { id: "asc" } })).id,
     "reports/[id]": async () => (await prisma.salesReport.findFirstOrThrow({ where: { periodYear: 2026, periodMonth: 2 } })).id,
   };

@@ -10,6 +10,8 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname) || !url.pathname.startsWi
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: <T>(f: T) => f }));
 vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [] }), headers: async () => new Headers() }));
+// It needs next/server, which would load the real next/headers before the line above.
+vi.mock("@/lib/live/version", () => ({ isVisibleWrite: () => false, noteWrite: () => {}, dataVersion: async () => 0 }));
 vi.mock("@/lib/require-admin", () => ({ isAdmin: async () => true }));
 
 // The same day for every database and every run.

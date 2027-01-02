@@ -6,7 +6,7 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
-import { convertQty } from "@/lib/hpp";
+import { inStockUnit } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { demoAiCalls } from "./ai-calls";
@@ -185,7 +185,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   for (const m of data.materials) {
     const [packName, packSize] = packs[m.name] ?? ["", null];
     const row = await db.material.create({
-      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize },
+      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize, pieceGrams: m.pieceGrams },
     });
     materialId.set(m.name, row.id);
     await db.materialMovement.createMany({
@@ -265,7 +265,7 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
       return [m.name, buy ? buy.totalPrice! / buy.qty : 0];
     }),
   );
-  const unit = new Map(data.materials.map((m) => [m.name, m.unit]));
+  const unit = new Map(data.materials.map((m) => [m.name, m]));
   const sizeRows = await db.size.findMany();
   const carton = sizeRows.find((s) => s.label.startsWith("3kg"));
   const bag = sizeRows.find((s) => s.label === "250gr");
@@ -278,7 +278,7 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
     const recipe = data.recipes.find((r) => r.flavorId === f.id);
     if (!recipe) continue;
     const batches = 1 + (back % 3);
-    const cost = recipe.items.reduce((s, it) => s + (convertQty(it.qty, it.unit, unit.get(it.material) ?? it.unit) ?? 0) * (price.get(it.material) ?? 0), 0);
+    const cost = recipe.items.reduce((s, it) => s + (inStockUnit(it.qty, it.unit, unit.get(it.material) ?? it) ?? 0) * (price.get(it.material) ?? 0), 0);
     const outputKg = kg(recipe.yieldKg * batches * (0.95 + (back % 4) / 50));
     const old = kept.get(f.id) ?? 0;
     const cartons = carton ? Math.floor(((outputKg + old) * 0.6) / 3) : 0;

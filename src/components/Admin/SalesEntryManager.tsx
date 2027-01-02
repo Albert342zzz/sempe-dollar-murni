@@ -18,7 +18,7 @@ import {
   shiftMonth,
 } from "@/lib/sales-month";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
-import { shopKey } from "@/lib/nota";
+import { receiptStamp, shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
@@ -137,6 +137,7 @@ export default function SalesEntryManager(props: Props) {
   });
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [seen, setSeen] = useState(""); // the receipt as it was when editing began
   const [date, setDate] = useState(() => initialDate ?? defaultEntryDate(ym));
   const [customer, setCustomer] = useState("");
   const special = shopPrices(customer);
@@ -205,6 +206,7 @@ export default function SalesEntryManager(props: Props) {
 
   function startEdit(r: Receipt) {
     setEditingId(r.id);
+    setSeen(receiptStamp(r));
     setDate(r.date ?? defaultEntryDate(ym));
     setCustomer(r.customer);
     setNote(r.note);
@@ -239,6 +241,7 @@ export default function SalesEntryManager(props: Props) {
         const res = await saveReceipt({
           allowDuplicate,
           id: editingId ?? undefined,
+          ...(editingId ? { seen } : {}),
           year,
           month,
           date,

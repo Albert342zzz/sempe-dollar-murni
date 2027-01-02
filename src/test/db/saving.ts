@@ -7,13 +7,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adjustKas, saveOpening, saveTransaction } from "@/app/admin/accounts/actions";
-import { markAllPresent, saveEmployee, setAttendance } from "@/app/admin/attendance/actions";
+import { cancelWages, markAllPresent, payWages, saveEmployee, setAttendance } from "@/app/admin/attendance/actions";
 import { moveCategory, saveCategory, saveExpense } from "@/app/admin/cashbook/actions";
 import { reorderGalleryImages } from "@/app/admin/gallery/actions";
-import { addMaterial, addMovement, deleteMaterial } from "@/app/admin/materials/actions";
+import { addMaterial, addMovement, deleteMaterial, updateMaterial } from "@/app/admin/materials/actions";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { createPriceTier, deletePriceTier, savePricePaste, saveTierPrices, updateFlavorPrices } from "@/app/admin/products/actions";
-import { savePackaging, saveRecipe } from "@/app/admin/recipes/actions";
+import { savePackaging, saveRecipe, saveSharedCost } from "@/app/admin/recipes/actions";
 import { deleteReceipt, saveReceipt, type ReceiptInput } from "@/app/admin/sales/actions";
 import { addPayment, deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, saveOpeningDebt } from "@/app/admin/sales/ledger-actions";
 import { saveSeasonPlan } from "@/app/admin/season/actions";
@@ -25,6 +25,7 @@ import { backupTables, dump, resetSequences, restore } from "@/lib/backup/databa
 import { parseBackup } from "@/lib/backup/format";
 import { applyOpening } from "@/lib/opening/apply";
 import { parseOpening } from "@/lib/opening/schema";
+import { receiptStamp } from "@/lib/nota";
 import { leftoverNow } from "@/lib/packing-data";
 import { loadFlows } from "@/lib/kas-data";
 import { loadProfitYear } from "@/lib/profit-data";
@@ -41,6 +42,7 @@ beforeAll(async () => {
   size = Object.fromEntries((await prisma.size.findMany()).map((s) => [s.label, s.id]));
   // A save that fails says why in the log; the tests expect some to fail.
   vi.spyOn(console, "error").mockImplementation(() => {});
+  await prisma.sharedCost.deleteMany(); // the demo's gas and wages, so a run costs what its test says
 });
 
 const nota = (over: Partial<ReceiptInput> = {}): ReceiptInput => ({
@@ -200,6 +202,15 @@ describe("receipts and piutang", () => {
     const [old, now] = [await id("toko lama"), await id("toko baru")];
     expect(await saveCustomerPrices(old, [{ flavorId: "wijen", sizeId: size["250gr"], price: 14_000 }, { flavorId: "keju", sizeId: size["250gr"], price: 14_500 }])).toMatchObject(ok);
     expect(await saveCustomerPrices(now, [{ flavorId: "wijen", sizeId: size["250gr"], price: 13_000 }])).toMatchObject(ok);
+    // Two admins at once: each changes one price, both stay.
+    const both = await Promise.all([
+      saveCustomerPrices(old, [{ flavorId: "pisang", sizeId: size["250gr"], price: 12_000 }]),
+      saveCustomerPrices(old, [{ flavorId: "mocha", sizeId: size["250gr"], price: 12_500 }]),
+    ]);
+    expect(both).toMatchObject([ok, ok]);
+    expect(await prisma.customerPrice.count({ where: { customerId: old } })).toBe(4);
+    expect(await saveCustomerPrices(old, [{ flavorId: "pisang", sizeId: size["250gr"], price: null }, { flavorId: "mocha", sizeId: size["250gr"], price: null }])).toMatchObject(ok);
+    expect(await prisma.priceLog.count({ where: { kind: "TOKO", listName: "Toko Lama", newPrice: null } })).toBe(2);
     expect(await saveOpeningDebt({ year: 2026, customer: "Toko Lama", date: "2025-12-20", amount: 75_000, note: "" })).toMatchObject(ok);
     expect((await deleteCustomer(old)).ok).toBe(false); // it has a balance
     expect(await mergeCustomer(old, now)).toMatchObject(ok);
@@ -307,6 +318,54 @@ describe("prices, cash and people", () => {
     expect(await saveOpening(900_000_000, "2026-01-01")).toMatchObject(ok);
     expect(await saveTransaction({ date: TODAY, type: "MASUK", amount: 50_000, label: "Pemasukan lain", note: "" })).toMatchObject(ok);
     expect(await adjustKas(TODAY, 1_234_567)).toMatchObject(ok);
+  });
+
+  it("pays each day's wage once, into the cash book", async () => {
+    for (const name of ["Uji Satu", "Uji Dua"]) {
+      expect(await saveEmployee({ name, openingDays: 0, openingDate: null, wage: { amount: 50_000, from: "2026-11-01" } })).toMatchObject(ok);
+    }
+    const people = await prisma.employee.findMany({ where: { name: { startsWith: "Uji " } }, orderBy: { id: "asc" } });
+    const [one, two] = people.map((p) => p.id);
+    expect(await saveEmployee({ id: one, name: "Uji Satu", openingDays: 0, openingDate: null, wage: { amount: 60_000, from: "2026-11-03" } })).toMatchObject(ok);
+    for (const day of ["2026-11-02", "2026-11-03"]) expect(await setAttendance(one, day, "MASUK")).toMatchObject(ok);
+    expect(await setAttendance(two, "2026-11-03", "MASUK")).toMatchObject(ok);
+
+    const pay = { from: "2026-11-01", to: "2026-11-03", employeeIds: [one, two], date: "2026-11-03", expected: 160_000 };
+    expect((await payWages({ ...pay, expected: 150_000, requestKey: crypto.randomUUID() })).ok).toBe(false); // the screen showed something else
+    const twice = await Promise.all([payWages({ ...pay, requestKey: crypto.randomUUID() }), payWages({ ...pay, requestKey: crypto.randomUUID() })]);
+    expect(twice.filter((r) => r.ok)).toHaveLength(1);
+    const paid = await prisma.expense.findMany({ where: { wages: { some: { employeeId: one } } }, include: { category: true, wages: { orderBy: { id: "asc" } } } });
+    expect(paid.map((e) => [e.category.key, e.amount, e.wages.map((w) => w.wagePaid)])).toEqual([["UPAH", 160_000, [50_000, 60_000, 50_000]]]);
+
+    expect((await setAttendance(one, "2026-11-02", null)).ok).toBe(false); // paid
+    expect(await cancelWages(paid[0].id)).toMatchObject(ok);
+    expect((await cancelWages(paid[0].id)).ok).toBe(false);
+    expect(await prisma.expense.count({ where: { id: paid[0].id } })).toBe(0);
+    expect(await setAttendance(one, "2026-11-02", null)).toMatchObject(ok);
+  });
+
+  it("refuses to save over a receipt that another admin changed meanwhile", async () => {
+    const base = { year: 2026, month: 11, date: "2026-11-05", customer: "Toko Bersama", lines: [{ flavorId: "wijen", sizeLabel: "250gr", qty: 2, unitPrice: 15_000 }] };
+    const { id } = await saveReceipt({ ...base, requestKey: crypto.randomUUID() });
+    const r = await prisma.salesReceipt.findUniqueOrThrow({ where: { id }, include: { records: { orderBy: { id: "asc" } } } });
+    const seen = receiptStamp({ ...r, date: base.date, lines: r.records });
+    expect(await saveReceipt({ ...base, id, seen, note: "admin satu" })).toMatchObject(ok);
+    expect((await saveReceipt({ ...base, id, seen, note: "admin dua" })).ok).toBe(false);
+    expect((await prisma.salesReceipt.findUniqueOrThrow({ where: { id } })).note).toBe("admin satu");
+  });
+
+  it("counts a coconut by the piece and by its weight, and adds gas to a batch", async () => {
+    expect(await addMaterial({ name: "Kelapa Uji", category: "BAHAN", unit: "pcs", minStock: 0 }, { qty: 20, totalPrice: 160_000 })).toMatchObject(ok);
+    const { id } = await prisma.material.findUniqueOrThrow({ where: { name: "Kelapa Uji" } });
+    const recipe = { yieldKg: 10, otherCost: 0, items: [{ materialId: id, qty: 2, unit: "kg" }] };
+    expect((await saveRecipe("cocopandan", recipe)).ok).toBe(false); // how heavy is one?
+    expect(await saveRecipe("cocopandan", { ...recipe, items: [{ ...recipe.items[0], pieceGrams: 400 }] })).toMatchObject(ok);
+    expect((await updateMaterial(id, { name: "Kelapa Uji", category: "BAHAN", unit: "pcs", minStock: 0, pieceGrams: null })).ok).toBe(false);
+    expect(await saveSharedCost({ name: "Gas Uji", amount: 20_000, batches: 4 })).toMatchObject(ok);
+    expect((await saveSharedCost({ name: "gas uji", amount: 1_000, batches: 1 })).ok).toBe(false);
+    expect(await saveProduction({ date: TODAY, flavorId: "cocopandan", batches: 2, outputKg: 20, leftoverKg: 20, leftoverUsedKg: 0, packed: [], requestKey: crypto.randomUUID() })).toMatchObject(ok);
+    const run = await prisma.production.findFirstOrThrow({ where: { flavorId: "cocopandan" }, orderBy: { id: "desc" }, include: { movements: true } });
+    expect([run.materialCost, run.otherCost, run.movements.map((m) => Number(m.qty))]).toEqual([80_000, 10_000, [10]]); // 4 kg = 10 coconuts
   });
 
   it("keeps attendance, accounts and the season plan", async () => {

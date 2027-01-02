@@ -82,7 +82,7 @@ describe("units and sizes", () => {
 describe("productCost", () => {
   it("adds dough by weight and packaging per piece", () => {
     const c = productCost(recipe, packaging, 0.25, materials);
-    expect(c).toEqual({ ok: true, hpp: 4100, dough: 3750, packaging: 350 });
+    expect(c).toEqual({ ok: true, hpp: 4100, dough: 3750, other: 525, packaging: 350 });
     expect(marginOf(8200, 4100)).toBe(0.5);
     expect(marginOf(0, 4100)).toBeNull();
     // Profit on cost, as the business counts it: 8.200 on a 4.100 HPP is 100%.
