@@ -175,8 +175,8 @@ async function nameTaken(name: string, exceptId?: number) {
 }
 
 // Makes a ledger change while holding a lock on the material, then rejects it
-// if stock would be negative at any point in the timeline. Packaging that is
-// short already may stay short: a purchase or count that helps must go through.
+// if stock would be negative at any point in the timeline. A material that is
+// short already (production may do that) may stay short: a purchase or count that helps must go through.
 async function changeLedgerIn(
   tx: Prisma.TransactionClient,
   materialId: number,
