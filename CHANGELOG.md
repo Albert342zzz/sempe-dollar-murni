@@ -21,6 +21,7 @@ What changed in each version that went to production. How versions work:
   the general one. The shop doesn't see it on the invoice
 - "Omset per Toko": sales per shop for a month or a year, and per shop the
   months, what it buys and its latest notas
+- A shop's name is always shown in full, on more lines when it is long
 - Open admin pages update themselves within seconds when another admin saves
   something. A nota that someone else changed meanwhile is not overwritten
 

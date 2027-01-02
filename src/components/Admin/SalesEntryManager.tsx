@@ -579,7 +579,7 @@ export default function SalesEntryManager(props: Props) {
                       <span className="shrink-0 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-semibold text-cream" title={r.code ? `ID Nota ${r.code}` : undefined}>
                         No. {r.no}
                       </span>
-                      <span className={`min-w-0 flex-1 truncate text-sm font-medium ${r.customer ? "text-ink" : "italic text-ink/40"}`}>
+                      <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-medium ${r.customer ? "text-ink" : "italic text-ink/40"}`}>
                         {r.customer || "Tanpa nama toko"}
                       </span>
                       <span className="whitespace-nowrap text-sm font-semibold text-ink">{formatRupiah(sum(r.lines))}</span>

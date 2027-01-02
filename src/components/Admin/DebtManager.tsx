@@ -135,7 +135,7 @@ export default function DebtManager({ items, year, years, openings, customers, c
             <article key={d.key} className="admin-card p-4">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">{d.customer || "Tanpa nama toko"}</p>
+                  <p className="[overflow-wrap:anywhere] font-medium text-ink">{d.customer || "Tanpa nama toko"}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/60">
                     {d.kind === "opening" && <span className="rounded bg-gold/20 px-1.5 py-0.5 font-medium text-brown">Saldo awal</span>}
                     {d.code && <span className="tabular-nums">{d.code}</span>}
@@ -395,7 +395,7 @@ function OpeningSection({
           {openings.map((o) => (
             <li key={o.id} className={`flex items-center gap-3 px-3 py-2.5 ${editingId === o.id ? "bg-terracotta/5" : ""}`}>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{o.customer}</p>
+                <p className="[overflow-wrap:anywhere] text-sm font-medium text-ink">{o.customer}</p>
                 <p className="text-xs text-ink/60 [overflow-wrap:anywhere]">
                   {o.date ? shortDate(o.date) : "Tanpa tanggal"}
                   {o.paid > 0 && ` · dibayar ${formatRupiah(o.paid)}`}
