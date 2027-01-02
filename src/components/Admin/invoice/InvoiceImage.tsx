@@ -85,19 +85,16 @@ function FullHeader({ d, logo }: { d: InvoiceData; logo: string }) {
   );
 }
 
-// A long shop name is shortened in the one-line header of later pages (page 1
-// shows it in full).
-const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
-
-// Later pages: one line that says whose invoice this is.
+// Later pages: says whose invoice this is. The shop's name is never shortened;
+// a long one takes more lines (counted in paginate).
 function ShortHeader({ d, logo }: { d: InvoiceData; logo: string }) {
   return (
     <div style={{ ...row, justifyContent: "space-between", alignItems: "center" }}>
       <div style={{ ...row, alignItems: "center", width: 700 }}>
         <LogoMark src={logo} size={68} />
-        <div style={{ ...col, marginLeft: 16 }}>
+        <div style={{ ...col, width: 616, marginLeft: 16 }}>
           <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>Sempe Dollar Murni</div>
-          <div style={{ display: "flex", fontSize: 21, color: C.muted }}>{`Kepada ${short(d.customer || "Pembeli", 44)}`}</div>
+          <div style={{ display: "flex", fontSize: 21, color: C.muted }}>{`Kepada ${d.customer || "Pembeli"}`}</div>
         </div>
       </div>
       <div style={{ ...col, alignItems: "flex-end", flexShrink: 0 }}>

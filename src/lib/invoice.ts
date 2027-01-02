@@ -57,6 +57,7 @@ export const PAGE = { width: 1240, height: 1754 } as const;
 const H = {
   header: 311, // first page: brand, address, title, number, date, divider
   contHeader: 160, // later pages: short header and divider
+  contExtraLine: 30, // and each further line of a long shop name
   billTo: 152,
   billToExtraLine: 50, // a shop name too long for one line
   contactLine: 34,
@@ -116,6 +117,7 @@ export function paginate(d: InvoiceData): InvoicePage[] {
     H.billTo +
     (lineCount(d.customer, 45) - 1) * H.billToExtraLine +
     (d.customerContact ? lineCount(d.customerContact, 90) * H.contactLine : 0);
+  const contTop = H.contHeader + (lineCount(`Kepada ${d.customer}`, 45) - 1) * H.contExtraLine;
   const closing = closingHeight(d);
   const pages: Omit<InvoicePage, "count">[] = [];
 
@@ -124,7 +126,7 @@ export function paginate(d: InvoiceData): InvoicePage[] {
   // only guards against a bug turning into an endless loop.
   while (pages.length < 50) {
     const first = pages.length === 0;
-    const room = PAGE.height - H.spare - H.pageNo - (first ? firstTop : H.contHeader);
+    const room = PAGE.height - H.spare - H.pageNo - (first ? firstTop : contTop);
     const rest = rows.slice(i);
     const restHeight = (rest.length ? H.tableHead : 0) + rest.reduce((t, r) => t + rowHeight(r.line), 0);
 
@@ -153,7 +155,7 @@ export function invoiceFileName(d: Pick<InvoiceData, "code" | "customer">, page 
       .replace(/[^\w\s-]/g, "")
       .trim()
       .replace(/\s+/g, "-")
-      .slice(0, 40);
+      .slice(0, 100); // a shop's name is at most that long
   const name = ["Invoice", part(d.code) || "nota", part(d.customer)].filter(Boolean).join("-");
   return count > 1 ? `${name}-hal-${page}.png` : `${name}.png`;
 }

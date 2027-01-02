@@ -21,6 +21,7 @@ type Props = {
   required?: boolean; // blocks form submit while nothing is selected
   disabled?: boolean;
   variant?: Variant;
+  wrap?: boolean; // long labels in full on more lines, e.g. shop names
   className?: string; // wrapper (width, flex)
 };
 
@@ -39,8 +40,10 @@ export default function Select({
   required,
   disabled,
   variant = "field",
+  wrap = false,
   className = "",
 }: Props) {
+  const text = wrap ? "[overflow-wrap:anywhere]" : "truncate";
   const id = useId();
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -129,7 +132,7 @@ export default function Select({
           TRIGGER[variant]
         } ${open ? "border-terracotta" : "border-brown/20"}`}
       >
-        <span className={`min-w-0 flex-1 truncate ${selected ? "" : "text-ink/45"}`}>{selected?.label ?? placeholder}</span>
+        <span className={`min-w-0 flex-1 ${text} ${selected ? "" : "text-ink/45"}`}>{selected?.label ?? placeholder}</span>
         <FiChevronDown className={`shrink-0 text-ink/50 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
 
@@ -173,7 +176,7 @@ export default function Select({
                     sheet ? "min-h-13 px-4 py-3 text-base" : "min-h-10 px-3 py-2 text-sm"
                   } ${i === active ? "bg-cream-soft" : ""} ${isSelected ? "font-semibold text-terracotta" : "text-ink"}`}
                 >
-                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  <span className={`min-w-0 flex-1 ${text}`}>{o.label}</span>
                   {o.hint && <span className={`shrink-0 font-normal text-ink/50 ${sheet ? "text-sm" : "text-xs"}`}>{o.hint}</span>}
                   <FiCheck className={`shrink-0 ${isSelected ? "opacity-100" : "opacity-0"}`} aria-hidden />
                 </li>

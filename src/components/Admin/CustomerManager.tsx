@@ -173,7 +173,7 @@ export default function CustomerManager({
                 <>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-ink max-md:text-lg max-md:font-semibold">{r.name}</p>
+                      <p className="[overflow-wrap:anywhere] font-medium text-ink max-md:text-lg max-md:leading-snug max-md:font-semibold">{r.name}</p>
                       <p className="mt-0.5 text-xs text-ink/60">
                         {r.receipts} nota · {r.qty.toLocaleString("id-ID")} pcs
                         {r.lastDate && ` · terakhir ${shortDate(r.lastDate)}`}
@@ -398,6 +398,7 @@ function MergeForm({
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Select
+          wrap
           label="Gabungkan ke"
           value={target}
           onChange={setTarget}
