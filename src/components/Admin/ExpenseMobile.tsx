@@ -30,7 +30,25 @@ const label = "mb-1.5 block px-1 text-lg font-semibold text-ink";
 const digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10);
 const decimal = (s: string) => Number(s.replace(",", "."));
 
-type Saved = { name: string; amount: number; stock: string | null; bottle: number | null };
+type Saved = { name: string; brand: string; amount: number; stock: string | null; bottle: number | null };
+
+// Written before: one tap instead of typing.
+function Chips({ label, items, onPick }: { label: string; items: string[]; onPick: (v: string) => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
+      {items.map((v) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onPick(v)}
+          className="min-h-11 rounded-full border border-brown/15 bg-white px-4 text-base font-medium text-ink active:bg-cream-soft [overflow-wrap:anywhere]"
+        >
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function ExpenseMobile({
   categories,
@@ -58,6 +76,7 @@ export default function ExpenseMobile({
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [qty, setQty] = useState("");
+  const [brand, setBrand] = useState(""); // stock materials only
   const [note, setNote] = useState("");
   const [more, setMore] = useState(false);
 
@@ -75,6 +94,7 @@ export default function ExpenseMobile({
     if (id === categoryId) return;
     setCategoryId(id);
     setMaterialId("");
+    setBrand("");
     setName("");
     setError(null);
   }
@@ -87,13 +107,14 @@ export default function ExpenseMobile({
     setName("");
     setAmount("");
     setQty("");
+    setBrand("");
     setNote("");
     setMore(false);
     window.scrollTo({ top: 0 });
   }
 
   function leave() {
-    if ((name.trim() || amount || qty) && !window.confirm("Batalkan catatan ini? Isinya akan hilang.")) return;
+    if ((name.trim() || amount || qty || brand.trim()) && !window.confirm("Batalkan catatan ini? Isinya akan hilang.")) return;
     if (window.history.length > 1) router.back();
     else router.replace("/admin");
   }
@@ -113,11 +134,11 @@ export default function ExpenseMobile({
     start(async () => {
       try {
         const res = material
-          ? await addMovement(material.id, { type: "BELI", date, qty: count!, totalPrice: total, brand: "", supplier: "", note: note.trim(), requestKey: request.key() })
+          ? await addMovement(material.id, { type: "BELI", date, qty: count!, totalPrice: total, brand: brand.trim(), supplier: "", note: note.trim(), requestKey: request.key() })
           : await saveExpense({ date, categoryId: category.id, name: what, qty: count, unitPrice: null, amount: total, note: note.trim(), requestKey: request.key() });
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
         router.refresh();
-        setSaved({ name: what, amount: total, stock: material ? `Stok bertambah ${formatQty(count!)} ${material.unit}` : null, bottle: gas ? bottlePrice({ qty: count, unitPrice: null, amount: total }) : null });
+        setSaved({ name: what, brand: material ? brand.trim() : "", amount: total, stock: material ? `Stok bertambah ${formatQty(count!)} ${material.unit}` : null, bottle: gas ? bottlePrice({ qty: count, unitPrice: null, amount: total }) : null });
         window.scrollTo({ top: 0 });
       } catch {
         setError("Koneksi bermasalah, belum tersimpan. Coba lagi.");
@@ -138,6 +159,7 @@ export default function ExpenseMobile({
         </div>
         <section className="admin-card p-5 text-center">
           <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere]">{saved.name}</p>
+          {saved.brand && <p className="text-lg text-ink/75 [overflow-wrap:anywhere]">{saved.brand}</p>}
           <p className="mt-1 text-3xl font-bold text-ink tabular-nums [overflow-wrap:anywhere]">{formatRupiah(saved.amount)}</p>
           {saved.stock && <p className="mt-2 text-lg font-medium text-olive">{saved.stock}</p>}
           {saved.bottle !== null && (
@@ -207,6 +229,7 @@ export default function ExpenseMobile({
               value={materialId}
               onChange={(v) => {
                 setMaterialId(v);
+                setBrand("");
                 setError(null);
               }}
               options={[
@@ -225,22 +248,25 @@ export default function ExpenseMobile({
             </label>
             <input id="expense-name" value={name} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} placeholder="Tulis barang atau keperluan" className={field} />
             {!name && known.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Yang pernah dicatat">
-                {known.map((s) => (
-                  <button
-                    key={s.name}
-                    type="button"
-                    onClick={() => {
-                      setName(s.name);
-                      setError(null);
-                    }}
-                    className="min-h-11 rounded-full border border-brown/15 bg-white px-4 text-base font-medium text-ink active:bg-cream-soft [overflow-wrap:anywhere]"
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
+              <Chips
+                label="Yang pernah dicatat"
+                items={known.map((s) => s.name)}
+                onPick={(v) => {
+                  setName(v);
+                  setError(null);
+                }}
+              />
             )}
+          </div>
+        )}
+
+        {material && (
+          <div>
+            <label htmlFor="expense-brand" className={label}>
+              Merek (boleh kosong)
+            </label>
+            <input id="expense-brand" value={brand} maxLength={120} autoComplete="off" onChange={(e) => setBrand(e.target.value)} placeholder="Tulis mereknya" className={field} />
+            {!brand && material.brands.length > 0 && <Chips label="Merek yang pernah dibeli" items={material.brands} onPick={setBrand} />}
           </div>
         )}
 

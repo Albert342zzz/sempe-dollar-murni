@@ -16,6 +16,7 @@ import {
   type CashEntry,
   type RecapCell,
 } from "@/lib/cashbook";
+import { loadStockChoices } from "@/lib/stock-choices";
 import CashBook from "@/components/Admin/CashBook";
 
 export const dynamic = "force-dynamic";
@@ -63,11 +64,7 @@ export default async function CashBookPage({
         take: 2000,
         select: { name: true, categoryId: true, unitPrice: true, amount: true },
       }),
-      prisma.material.findMany({
-        where: { archived: false },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, unit: true },
-      }),
+      loadStockChoices(),
       prisma.$queryRaw<{ month: SqlNumber; categoryId: number; amount: SqlNumber }[]>`
         SELECT EXTRACT(MONTH FROM "date") AS month, "categoryId", SUM("amount") AS amount
         FROM "Expense"

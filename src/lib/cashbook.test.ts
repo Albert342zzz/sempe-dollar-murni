@@ -3,6 +3,7 @@ import {
   byDay,
   lineTotal,
   sortCategories,
+  brandsOf,
   suggestions,
   summarize,
   yearRecap,
@@ -84,6 +85,11 @@ describe("cash book", () => {
       { name: "Gas", categoryId: 1, unitPrice: 19500, amount: 117000 },
       { name: "belanja", categoryId: 2, unitPrice: null, amount: 45000 },
     ]);
+  });
+
+  it("lists the brands bought lately, each once", () => {
+    expect(brandsOf(["Cap Sapi", "cap  sapi ", "", "Cap Tani", "Cap Sapi"])).toEqual(["Cap Sapi", "Cap Tani"]);
+    expect(brandsOf(["a", "b", "c"], 2)).toEqual(["a", "b"]);
   });
 
   it("multiplies quantity and unit price only when both are known", () => {

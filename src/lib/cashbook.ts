@@ -131,6 +131,14 @@ export function suggestions(recent: Suggestion[]): Suggestion[] {
   return [...seen.values()];
 }
 
+// The brands of a material's purchases, newest first, each once however it was
+// written ("blueband", "Blueband ").
+export function brandsOf(bought: string[], max = 4): string[] {
+  const seen = new Map<string, string>();
+  for (const b of bought) if (nameKey(b) && !seen.has(nameKey(b))) seen.set(nameKey(b), b.trim());
+  return [...seen.values()].slice(0, max);
+}
+
 // Total from quantity × unit price, when both are given.
 export function lineTotal(qty: number | null, unitPrice: number | null): number | null {
   if (qty === null || unitPrice === null) return null;
