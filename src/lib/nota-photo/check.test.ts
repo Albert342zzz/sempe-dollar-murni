@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFromPhoto, matchShop, namedIn, photoDate, type PhotoCatalog } from "./check";
+import { draftFromPhoto, matchShop, namedIn, photoDate, similarShops, type PhotoCatalog } from "./check";
 import type { NotaReading, ReadLine } from "./reading";
 
 const line = (l: Partial<ReadLine>): ReadLine => ({ written: "baris", flavor: "Keju", size: "350gr", qty: 10, unitPrice: 22_000, amount: 220_000, ...l });
@@ -89,6 +89,36 @@ describe("matchShop", () => {
   it("doesn't pick between two that are equally close, or a different shop", () => {
     expect(matchShop("Kios Abadi", shops)).toBeNull();
     expect(matchShop("Toko Sentosa", shops)).toBeNull();
+  });
+  describe("two shops with one name", () => {
+    const budi = "Pasar Contoh - Pak Budi";
+    const tono = "Pasar Contoh - Pak Tono";
+    it("picks the written owner, however the name is put", () => {
+      for (const w of ["Pasar Contoh Pak Budi", "pasar contoh (bpk. budi)", "Pasar Contoh Budi", "Pak Budi", "Pasar Conto P. Budi"]) expect(matchShop(w, [budi, tono]), w).toBe(budi);
+    });
+    it("never takes another owner's shop, not even when it is the only one listed", () => {
+      for (const w of ["Pasar Contoh Pak Budu", "Pasar Contoh - Pak Tono", "Pasar Contoh Bu Budi", "Pasar Contoh Pak B", "Pasar Contoh Tono"]) expect(matchShop(w, [budi]), w).toBeNull();
+    });
+    it("leaves the choice open when no owner is written and two fit", () => {
+      expect(matchShop("Pasar Contoh", [budi, tono])).toBeNull();
+      expect(matchShop("Pasar Contoh", [budi])).toBe(budi);
+      expect(matchShop("Pasar Contoh Pak", [budi, tono])).toBeNull();
+    });
+    it("knows a shop that only has an owner's name, or a place behind it", () => {
+      expect(matchShop("Ibu Ani", ["Bu Ani", "Bu Ana"])).toBe("Bu Ani");
+      expect(matchShop("Bu Ana", ["Bu Ani"])).toBeNull();
+      expect(matchShop("Bu Ana Kota", ["Bu Ani - Kota"])).toBeNull();
+    });
+    it("doesn't take a shop listed without an owner for one that has it", () => {
+      expect(matchShop("Sumber Contoh Abadi Jaya Makmur Bu Ani", ["Sumber Contoh Abadi Jaya Makmur"])).toBeNull();
+    });
+    it("names the shops to check", () => {
+      expect(similarShops("Pasar Contoh Pak Edi", [budi, tono, "Kios Lain"])).toEqual([budi, tono]);
+      expect(similarShops("Kenanga", [budi, tono])).toEqual([]);
+      const { customer, warnings } = draftFromPhoto(reading({ shop: "Pasar Contoh Pak Edi" }), { ...catalog, customers: [budi] });
+      expect(customer).toBe("Pasar Contoh Pak Edi");
+      expect(warnings.find((w) => w.about === "shop")?.text).toContain(budi);
+    });
   });
 });
 

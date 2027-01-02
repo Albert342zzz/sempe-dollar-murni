@@ -82,22 +82,74 @@ const bareName = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-// The known shop meant by a handwritten name. Two candidates equally close:
-// none, because picking one would put the debt on the wrong shop.
+// "Pak", "Bpk." and "P." are the same title; "Pak Sri" and "Bu Sri" are not the
+// same person.
+const TITLES: Record<string, string> = {
+  p: "pak", pk: "pak", pak: "pak", bpk: "pak", bapak: "pak", b: "bu", bu: "bu", ibu: "bu",
+  rm: "romo", romo: "romo", sr: "suster", suster: "suster", h: "haji", haji: "haji", hj: "hajah", hajah: "hajah",
+  mas: "mas", mbak: "mbak", mbah: "mbah", ko: "ko", koh: "ko", ci: "ci", cik: "ci", om: "om", tante: "tante",
+};
+const TITLE_NAMES = new Set(Object.values(TITLES));
+const isTitle = (word: string) => TITLE_NAMES.has(word);
+const wordsOf = (s: string) => bareName(s).split(" ").filter(Boolean).map((w) => TITLES[w] ?? w);
+
+// "Mawar - Bu Ani", "Mawar (Bu Ani)" and "Mawar Bu Ani": from "bu" on, the
+// words say whose shop it is (or where). Empty when the name doesn't say.
+function ownerWords(name: string): string[] {
+  const all = wordsOf(name);
+  const cut = name.search(/\s[-–—]\s|[(,/]/);
+  const afterCut = cut > 0 ? wordsOf(name.slice(0, cut)).length : all.length;
+  const title = all.findIndex((w, i) => isTitle(w) && i < all.length - 1);
+  return all.slice(Math.min(afterCut, title < 0 ? all.length : title));
+}
+
+// Two shops can share a name and differ in the owner, each with its own debts.
+// SAME: nothing written speaks against this owner. PART: the owner is missing or
+// incomplete on paper. OTHER: somebody else is written there.
+function ownerMatch(written: string, shop: string): "SAME" | "PART" | "OTHER" {
+  const words = wordsOf(written);
+  const known = wordsOf(shop);
+  const owner = ownerWords(shop);
+  const names = (list: string[]) => (list.some((w) => !isTitle(w)) ? list.filter((w) => !isTitle(w)) : list);
+  if (!owner.length) return names(ownerWords(written)).every((w) => known.includes(w)) ? "SAME" : "OTHER";
+  const titles = owner.filter(isTitle);
+  const clash = titles.length > 0 && words.some((w) => isTitle(w) && !titles.includes(w));
+  if (!clash && names(owner).every((w) => words.includes(w))) return "SAME";
+  return words.every((w) => known.includes(w)) ? "PART" : "OTHER";
+}
+
+// The known shop meant by a handwritten name. Two candidates equally close, or
+// another owner: none, because picking one would put the debt on the wrong shop.
 export function matchShop(written: string, customers: string[]): string | null {
   const exact = customers.find((c) => customerKey(c) === customerKey(written));
   if (exact) return exact;
   const w = bareName(written);
   if (!w) return null;
-  const near = customers
-    .map((name) => ({ name, d: distance(w, bareName(name)), length: Math.max(w.length, bareName(name).length) }))
+  const possible = customers.map((name) => ({ name, owner: ownerMatch(written, name) })).filter((c) => c.owner !== "OTHER");
+  const near = possible
+    .filter((c) => c.owner === "SAME")
+    .map(({ name }) => ({ name, d: distance(w, bareName(name)), length: Math.max(w.length, bareName(name).length) }))
     .filter((c) => c.d <= Math.floor(c.length * 0.25))
     .sort((a, b) => a.d - b.d);
   if (near.length) return near.length === 1 || near[0].d < near[1].d ? near[0].name : null;
   // A shortened name: every written word belongs to exactly one known shop.
-  const words = w.split(" ");
-  const short = words.join("").length >= 4 ? customers.filter((c) => words.every((x) => bareName(c).split(" ").includes(x))) : [];
-  return short.length === 1 ? short[0] : null;
+  const words = wordsOf(written);
+  const short = words.join("").length >= 4 ? possible.filter((c) => words.every((x) => wordsOf(c.name).includes(x))) : [];
+  return short.length === 1 ? short[0].name : null;
+}
+
+// Shops to check when none was picked: the same name with another owner, or
+// several that fit what is written.
+export function similarShops(written: string, customers: string[], max = 3): string[] {
+  const words = wordsOf(written);
+  if (words.join("").length < 4) return [];
+  return customers
+    .filter((c) => {
+      const all = wordsOf(c);
+      const shop = all.slice(0, all.length - ownerWords(c).length);
+      return words.every((w) => all.includes(w)) || (shop.length > 0 && shop.every((w) => words.includes(w)));
+    })
+    .slice(0, max);
 }
 
 // ---- products ---------------------------------------------------------------
@@ -125,7 +177,10 @@ export function draftFromPhoto(r: NotaReading, catalog: PhotoCatalog): PhotoDraf
   const known = written ? matchShop(written, catalog.customers) : null;
   const customer = known ?? written;
   if (!written) warn("shop", "Nama toko tidak terbaca.");
-  else if (!known) warn("shop", `Toko "${written}" belum ada di daftar toko. Cek tulisannya.`);
+  else if (!known) {
+    const similar = similarShops(written, catalog.customers);
+    warn("shop", similar.length ? `"${written}" belum pasti toko yang mana. Yang mirip di daftar: ${similar.join(", ")}. Cek dulu tokonya.` : `Toko "${written}" belum ada di daftar toko. Cek tulisannya.`);
+  }
   else if (bareName(known) !== bareName(written)) warn("shop", `Di kertas terbaca "${written}", dicocokkan dengan ${known}.`);
 
   const items: DraftItems = {};

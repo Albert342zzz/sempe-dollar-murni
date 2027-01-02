@@ -22,6 +22,8 @@ What changed in each version that went to production. How versions work:
   whichever brand is bought
 - A shop can be entered as "shop - owner", or as the owner alone when it has no
   name; the forms say so
+- Scan Nota never picks a shop of another owner. When it isn't sure, it names the
+  shops that look alike and leaves the choice open
 - "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
   isn't mixed up with the category "Lain-lain"
 
