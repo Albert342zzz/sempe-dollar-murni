@@ -6,11 +6,19 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
-import { convertQty } from "@/lib/hpp";
+import { inStockUnit } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { demoAiCalls } from "./ai-calls";
 import { buildDemoData } from "./data";
+
+// What a batch costs besides its ingredients: Rp 60.000 for every flavor.
+const SHARED_COSTS = [
+  { name: "Upah karyawan", amount: 300_000, batches: 6 },
+  { name: "Gas", amount: 20_000, batches: 2 },
+];
+const SHARED_PER_BATCH = SHARED_COSTS.reduce((s, c) => s + c.amount / c.batches, 0);
+const WAGE = 60_000;
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -30,6 +38,7 @@ export async function wipeDemo(db: PrismaClient) {
   await db.customerPrice.deleteMany();
   await db.recipeItem.deleteMany();
   await db.recipe.deleteMany();
+  await db.sharedCost.deleteMany();
   await db.packagingItem.deleteMany();
   await db.materialMovement.deleteMany();
   await db.production.deleteMany();
@@ -95,9 +104,10 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
         aiSummary: r.aiSummary,
       },
     });
-    // Every 6th receipt is left unpaid (fully or 60%), like shops that pay later.
+    // Every 6th receipt of this month is left unpaid (fully or 60%), like shops that pay later.
+    const current = r === data.salesReports.at(-1);
     const totals = r.receipts.map((_, i) => r.records.filter((x) => x.receipt === i).reduce((s, x) => s + x.amount, 0));
-    const debts = r.receipts.map((_, i) => (++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
+    const debts = r.receipts.map((_, i) => (current && ++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
     const prefix = `${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}-`;
     await db.salesReceipt.createMany({
       data: r.receipts.map((rc, i) => ({
@@ -176,7 +186,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
   for (const m of data.materials) {
     const [packName, packSize] = packs[m.name] ?? ["", null];
     const row = await db.material.create({
-      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize },
+      data: { name: m.name, category: m.category, unit: m.unit, minStock: m.minStock, packName, packSize, pieceGrams: m.pieceGrams },
     });
     materialId.set(m.name, row.id);
     await db.materialMovement.createMany({
@@ -200,6 +210,8 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
       },
     });
   }
+
+  await db.sharedCost.createMany({ data: SHARED_COSTS });
 
   await db.packagingItem.createMany({
     data: data.packaging.map((p) => {
@@ -254,7 +266,7 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
       return [m.name, buy ? buy.totalPrice! / buy.qty : 0];
     }),
   );
-  const unit = new Map(data.materials.map((m) => [m.name, m.unit]));
+  const unit = new Map(data.materials.map((m) => [m.name, m]));
   const sizeRows = await db.size.findMany();
   const carton = sizeRows.find((s) => s.label.startsWith("3kg"));
   const bag = sizeRows.find((s) => s.label === "250gr");
@@ -267,7 +279,7 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
     const recipe = data.recipes.find((r) => r.flavorId === f.id);
     if (!recipe) continue;
     const batches = 1 + (back % 3);
-    const cost = recipe.items.reduce((s, it) => s + (convertQty(it.qty, it.unit, unit.get(it.material) ?? it.unit) ?? 0) * (price.get(it.material) ?? 0), 0);
+    const cost = recipe.items.reduce((s, it) => s + (inStockUnit(it.qty, it.unit, unit.get(it.material) ?? it) ?? 0) * (price.get(it.material) ?? 0), 0);
     const outputKg = kg(recipe.yieldKg * batches * (0.95 + (back % 4) / 50));
     const old = kept.get(f.id) ?? 0;
     const cartons = carton ? Math.floor(((outputKg + old) * 0.6) / 3) : 0;
@@ -282,7 +294,7 @@ export async function seedSeason(db: PrismaClient, now: Date, data: ReturnType<t
         batches,
         outputKg,
         materialCost: Math.round(cost * batches),
-        otherCost: recipe.otherCost * batches,
+        otherCost: (recipe.otherCost + SHARED_PER_BATCH) * batches,
         packed: {
           create: [
             ...(carton && cartons ? [{ date, flavorId: f.id, sizeId: carton.id, type: "MASUK" as const, qty: cartons, note: "Hasil produksi" }] : []),
@@ -457,25 +469,32 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
       ...(i < 3 ? { openingDays: [240, 185, 96][i], openingDate: new Date(start.getTime() - 86_400_000) } : {}),
     })),
   });
-  const people = await db.employee.findMany({ select: { id: true }, orderBy: { id: "asc" } });
+  const people = await db.employee.findMany({ select: { id: true, name: true }, orderBy: { id: "asc" } });
+  await db.employeeWage.createMany({ data: people.map((p) => ({ employeeId: p.id, startDate: start, amount: WAGE })) });
   const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
   const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
   const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
-  const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number }[] = [];
+  const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number; note: string }[] = [];
   for (const d of days) {
     if (d.getUTCDay() === 0) continue; // Sunday off
-    let present = 0;
+    const present: string[] = [];
     for (const p of people) {
       const ijin = rand() < 0.06;
       marks.push({ employeeId: p.id, date: d, status: ijin ? "IJIN" : "MASUK", note: ijin ? reasons[Math.floor(rand() * reasons.length)] : "" });
-      if (!ijin) present++;
+      if (!ijin) present.push(p.name);
     }
-    if (wageCategory && present) {
-      wages.push({ date: d, categoryId: wageCategory.id, name: "Upah karyawan", qty: present, unitPrice: 60_000, amount: present * 60_000 });
+    // Today's wages are still to be paid ("Bayar upah").
+    if (wageCategory && present.length && d.toISOString().slice(0, 10) !== today) {
+      wages.push({ date: d, categoryId: wageCategory.id, name: "Upah karyawan", qty: present.length, unitPrice: WAGE, amount: present.length * WAGE, note: present.join(", ") });
     }
   }
   await db.attendance.createMany({ data: marks });
   await db.expense.createMany({ data: wages });
+  if (wageCategory) {
+    for (const e of await db.expense.findMany({ where: { categoryId: wageCategory.id }, select: { id: true, date: true } })) {
+      await db.attendance.updateMany({ where: { date: e.date, status: "MASUK" }, data: { wagePaid: WAGE, wageExpenseId: e.id } });
+    }
+  }
 
   // Finished goods: an opening count, then goods in twice a week.
   const prices = await db.flavorPrice.findMany({ select: { flavorId: true, sizeId: true, price: true } });

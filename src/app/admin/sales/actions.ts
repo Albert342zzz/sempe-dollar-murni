@@ -18,7 +18,7 @@ import {
 } from "@/lib/sales-entries";
 import { cleanCustomerName, customerIdFor } from "@/lib/sales-customers";
 import { paidSum } from "@/lib/sales-ledger";
-import { duplicateQuestion, findTwinReceipt } from "@/lib/nota";
+import { duplicateQuestion, findTwinReceipt, receiptStamp } from "@/lib/nota";
 import { isDateInMonth, isValidYearMonth, maxEntryDate } from "@/lib/sales-month";
 import { templateInsight } from "@/lib/sales-insight";
 import { monthLabel } from "@/lib/months";
@@ -42,6 +42,7 @@ export type ReceiptLineInput = {
 
 export type ReceiptInput = {
   id?: number; // set when editing
+  seen?: string; // editing: the receipt as the form was opened with (receiptStamp)
   year: number;
   month: number;
   date: string; // YYYY-MM-DD
@@ -117,10 +118,14 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptState> {
       await tx.$queryRaw`SELECT id FROM "SalesReceipt" WHERE id = ${id} FOR UPDATE`;
       const existing = await tx.salesReceipt.findUnique({
         where: { id },
-        include: { report: true, payments: { select: { amount: true } } },
+        include: { report: true, payments: { select: { amount: true } }, records: { orderBy: { id: "asc" } } },
       });
       if (!existing || existing.report.periodYear !== ym.year || existing.report.periodMonth !== ym.month) {
-        return { error: "Nota tidak ditemukan. Muat ulang halaman." };
+        return { error: "Nota ini sudah tidak ada. Mungkin dihapus admin lain." };
+      }
+      const now = receiptStamp({ ...existing, date: existing.date?.toISOString().slice(0, 10) ?? null, lines: existing.records });
+      if (input.seen !== undefined && input.seen !== now) {
+        return { error: "Nota ini baru saja diubah admin lain. Tekan Batal, lihat isinya yang baru, lalu ubah lagi kalau masih perlu." };
       }
       const paid = paidSum(existing.payments);
       if (debt < paid) {

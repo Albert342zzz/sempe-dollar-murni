@@ -138,6 +138,16 @@ export function payStatus(total: number, debt: number, paidLater = 0): string {
   return paid > 0 ? `Sudah dibayar ${rupiahText(paid)}, sisa utang ${rupiahText(owed)}` : `Belum dibayar, utang ${rupiahText(owed)}`;
 }
 
+// What a receipt said when its form was opened. If it says something else by
+// the time it is saved, another admin changed it in between.
+export const receiptStamp = (r: {
+  date: string | null;
+  customer: string;
+  note: string;
+  debt: number;
+  lines: { flavor: string; size: string; qty: number; unitPrice: number }[];
+}) => JSON.stringify([r.date, r.customer, r.note, r.debt, r.lines.map((l) => [l.flavor, l.size, l.qty, l.unitPrice])]);
+
 export type ReceiptForText = {
   date: string | null;
   customer: string;

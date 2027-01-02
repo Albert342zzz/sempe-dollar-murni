@@ -27,6 +27,7 @@ export type MaterialCost = {
   stock: number;
   minStock: number;
   pack?: Pack | null; // how it is bought, e.g. a 25 kg "karung"
+  pieceGrams?: number | null; // see unitsFor
   countedSince?: string | null; // see replayMovements
 };
 
@@ -35,9 +36,17 @@ export type Ingredient = { materialId: number; qty: number; unit: string };
 export type RecipeData = {
   flavorId: string;
   yieldKg: number;
-  otherCost: number;
+  otherCost: number; // everything besides ingredients, per batch: ownCost + the shared costs
+  ownCost?: number; // the part only this flavor has
   items: Ingredient[];
 };
+
+// Gas, wages, electricity: the same for every flavor. `amount` is spent once
+// per `batches` recipes ("one bottle of gas lasts 4 recipes").
+export type SharedCost = { id: number; name: string; amount: number; batches: number };
+
+export const perBatch = (c: { amount: number; batches: number }) => (c.batches > 0 ? c.amount / c.batches : 0);
+export const sharedPerBatch = (costs: { amount: number; batches: number }[]) => costs.reduce((s, c) => s + perBatch(c), 0);
 
 export type SellPrice = { flavorId: string; sizeId: number; price: number };
 
@@ -54,6 +63,7 @@ export type HppData = {
   tiers?: { id: number; name: string; prices: SellPrice[] }[];
   materials: MaterialCost[];
   recipes: RecipeData[];
+  sharedCosts?: SharedCost[]; // already inside each recipe's otherCost
   packaging: { sizeId: number; items: Ingredient[] }[];
 };
 
@@ -92,6 +102,36 @@ export function compatibleUnits(unit: string): string[] {
   return MATERIAL_UNITS.filter((u) => convertQty(1, u, unit) !== null);
 }
 
+// Things counted per piece but used by weight (coconut: bought per pcs, in the
+// recipe in kg), or the other way round (eggs: bought per kg, used per pcs).
+// `pieceGrams` is the average weight of one `unit`, or of one pcs when the
+// unit is a weight itself.
+export type Measured = { unit: string; pieceGrams?: number | null };
+
+export const isWeight = (unit: string) => UNIT_FACTORS[unit]?.kind === "mass";
+
+// A quantity in the unit the material is kept in; null when that is unknown.
+export function inStockUnit(qty: number, from: string, m: Measured): number | null {
+  const direct = convertQty(qty, from, m.unit);
+  if (direct !== null) return direct;
+  if (!m.pieceGrams || m.pieceGrams <= 0) return null;
+  if (isWeight(m.unit)) return from === "pcs" ? convertQty(qty * m.pieceGrams, "gram", m.unit) : null;
+  const grams = convertQty(qty, from, "gram");
+  return grams === null ? null : grams / m.pieceGrams;
+}
+
+// Units a recipe may use. The ones that need a weight per piece are offered
+// too; the form then asks for it.
+export function unitsFor(m: Measured): string[] {
+  const direct = compatibleUnits(m.unit);
+  return [...direct, ...(isWeight(m.unit) ? ["pcs"] : ["kg", "gram"])];
+}
+export const needsPieceWeight = (unit: string, m: Measured) => convertQty(1, unit, m.unit) === null;
+
+// "1 pcs kira-kira 400 gram"
+export const pieceText = (m: Measured) =>
+  m.pieceGrams ? `1 ${isWeight(m.unit) ? "pcs" : m.unit} kira-kira ${m.pieceGrams.toLocaleString("id-ID")} gram` : null;
+
 // Net weight from a size label: "250gr" -> 0.25, "3kg (karton)" -> 3.
 export function sizeKg(label: string): number | null {
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g)\b/i.exec(label);
@@ -115,7 +155,7 @@ export function ingredientsCost(
   const missing: string[] = [];
   for (const item of items) {
     const m = materials.get(item.materialId);
-    const base = m ? convertQty(item.qty, item.unit, m.unit) : null;
+    const base = m ? inStockUnit(item.qty, item.unit, m) : null;
     if (!m || base === null) missing.push(`${m?.name ?? "Bahan"}: satuan tidak cocok`);
     else {
       const p = price(m);
@@ -136,7 +176,7 @@ export function doughCostPerKg(
 }
 
 export type ProductCost =
-  | { ok: true; hpp: number; dough: number; packaging: number }
+  | { ok: true; hpp: number; dough: number; other: number; packaging: number } // `other` is the part of `dough` that isn't ingredients
   | { ok: false; missing: string[] };
 
 export function productCost(
@@ -165,6 +205,7 @@ export function productCost(
     ok: true,
     hpp: doughCost + pack.cost,
     dough: doughCost,
+    other: recipe ? (recipe.otherCost / recipe.yieldKg) * kg : 0,
     packaging: pack.cost,
   };
 }
@@ -318,6 +359,7 @@ export type ShoppingRow = {
   cost: number | null; // null when the price is unknown
 };
 
+const COUNTED = ["pcs", "pak", "dus"];
 const ceil3 = (n: number) => Math.ceil(Math.round(n * 1e6) / 1e3) / 1e3;
 
 export function shoppingList(
@@ -338,7 +380,7 @@ export function shoppingList(
   function add(items: Ingredient[], times: number) {
     for (const item of items) {
       const m = ctx.materials.get(item.materialId);
-      const base = m ? convertQty(item.qty, item.unit, m.unit) : null;
+      const base = m ? inStockUnit(item.qty, item.unit, m) : null;
       if (base === null) continue;
       needs.set(item.materialId, (needs.get(item.materialId) ?? 0) + base * times);
     }
@@ -366,7 +408,9 @@ export function toShoppingRows(needs: Map<number, number>, materials: Map<number
     const material = materials.get(id)!;
     const need = ceil3(raw);
     const reserve = keepMinStock ? material.minStock : 0;
-    const toBuy = Math.max(0, ceil3(need + reserve - material.stock));
+    const short = Math.max(0, ceil3(need + reserve - material.stock));
+    // Nobody sells 12,4 coconuts.
+    const toBuy = COUNTED.includes(material.unit) ? Math.ceil(short) : short;
     // Restocking is paid at today's price, so estimate with the latest one.
     const unitPrice = byLast(material);
     const cost = toBuy === 0 ? 0 : unitPrice === null ? null : toBuy * unitPrice;

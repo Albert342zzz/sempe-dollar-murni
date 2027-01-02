@@ -3,6 +3,7 @@ import { packOf, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import ProductionLog, { type ProductionRow, type RecipeOption } from "@/components/Admin/ProductionLog";
 import type { StockMaterial } from "@/lib/production";
 import { loadLeftovers } from "@/lib/packing-data";
+import { loadSharedCosts } from "@/lib/hpp-data";
 import AdminPage from "@/components/Admin/ui/AdminPage";
 import MonthNav from "@/components/Admin/MonthNav";
 
@@ -25,12 +26,13 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
   const from = new Date(Date.UTC(y, m - 1, 1));
   const to = new Date(Date.UTC(y, m, 1));
 
-  const [flavors, recipes, materials, sizes, leftovers, runs] = await Promise.all([
+  const [flavors, recipes, materials, sizes, leftovers, sharedCosts, runs] = await Promise.all([
     prisma.flavor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     prisma.recipe.findMany({ include: { items: { orderBy: { id: "asc" } } } }),
     prisma.material.findMany({ include: { movements: true }, orderBy: { name: "asc" } }),
     prisma.size.findMany({ select: { id: true, label: true, netGrams: true, packaging: { orderBy: { id: "asc" } } }, orderBy: [{ price: "asc" }, { id: "asc" }] }),
     loadLeftovers(today),
+    loadSharedCosts(),
     prisma.production.findMany({
       where: { date: { gte: from, lt: to } },
       include: {
@@ -52,6 +54,7 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
       stock,
       avgPrice,
       countedSince,
+      pieceGrams: mat.pieceGrams === null ? null : Number(mat.pieceGrams),
       pack: packOf({ packName: mat.packName, packSize: mat.packSize === null ? null : Number(mat.packSize) }),
     };
   });
@@ -62,7 +65,7 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
     return {
       flavorId: f.id,
       name: f.name,
-      otherCost: r?.otherCost ?? 0,
+      ownCost: r?.otherCost ?? 0,
       items: r ? r.items.map(plain) : [],
     };
   });
@@ -91,7 +94,7 @@ export default async function ProductionLogPage({ searchParams }: { searchParams
       short="Isi hasilnya sesuai yang dihitung."
       nav={<MonthNav basePath="/admin/production-log" ym={{ year: y, month: m }} allowFuture={false} />}
     >
-      <ProductionLog key={month} month={month} today={today} recipes={options} materials={stock} sizes={sizes.map(({ id, label, netGrams }) => ({ id, label, netGrams }))} packaging={sizes.map((s) => ({ sizeId: s.id, items: s.packaging.map(plain) }))} leftovers={leftovers} runs={rows} />
+      <ProductionLog key={month} month={month} today={today} recipes={options} materials={stock} sizes={sizes.map(({ id, label, netGrams }) => ({ id, label, netGrams }))} packaging={sizes.map((s) => ({ sizeId: s.id, items: s.packaging.map(plain) }))} leftovers={leftovers} sharedCosts={sharedCosts} runs={rows} />
     </AdminPage>
   );
 }

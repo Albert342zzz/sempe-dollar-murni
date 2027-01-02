@@ -8,7 +8,7 @@ import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { saveOnce } from "@/lib/save-once";
 import { loadHppData } from "@/lib/hpp-data";
-import { PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
+import { inStockUnit, PRICE_ALERT, priceImpact, type ProductImpact } from "@/lib/hpp";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   MATERIAL_UNITS,
@@ -31,6 +31,7 @@ export type MaterialInput = {
   minStock: number;
   packName?: string; // "karung"
   packSize?: number | null; // material units per pack
+  pieceGrams?: number | null; // weight of one piece, see inStockUnit
 };
 
 export type PurchaseImpact = {
@@ -129,12 +130,14 @@ function checkMaterial(input: MaterialInput): string | null {
   if (packName.length > 20) return "Nama kemasan terlalu panjang.";
   if (packName && (!validQty(packSize) || packSize < 0.001)) return `Isi per ${packName} harus lebih dari 0.`;
   if (!packName && packSize) return "Isi nama kemasannya (mis. karung).";
+  const grams = input.pieceGrams ?? null;
+  if (grams !== null && !(Number.isFinite(grams) && grams > 0 && grams <= 1_000_000)) return "Berat per satuan tidak valid.";
   return null;
 }
 
 function packData(input: MaterialInput) {
   const packName = String(input.packName ?? "").trim().toLowerCase();
-  return { packName, packSize: packName ? input.packSize ?? null : null };
+  return { packName, packSize: packName ? input.packSize ?? null : null, pieceGrams: input.pieceGrams ?? null };
 }
 
 // Usage made by a production run or a repack changes only together with it.
@@ -271,6 +274,8 @@ export async function updateMaterial(
     const current = await prisma.material.findUniqueOrThrow({
       where: { id },
       include: {
+        recipeItems: { select: { unit: true } },
+        packagingItems: { select: { unit: true } },
         _count: {
           select: { movements: true, recipeItems: true, packagingItems: true },
         },
@@ -283,6 +288,10 @@ export async function updateMaterial(
         ok: false,
         error: "Satuan tidak bisa diubah: bahan sudah punya riwayat stok atau dipakai di resep/kemasan.",
       };
+    }
+    const measured = { unit: input.unit, pieceGrams: input.pieceGrams };
+    if ([...current.recipeItems, ...current.packagingItems].some((i) => inStockUnit(1, i.unit, measured) === null)) {
+      return { ok: false, error: "Berat per satuan masih dipakai di resep, jadi tidak bisa dikosongkan." };
     }
     await prisma.material.update({
       where: { id },

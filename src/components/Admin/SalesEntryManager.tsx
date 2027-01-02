@@ -18,7 +18,7 @@ import {
   shiftMonth,
 } from "@/lib/sales-month";
 import { deleteReceipt, saveReceipt } from "@/app/admin/sales/actions";
-import { shopKey } from "@/lib/nota";
+import { receiptStamp, shopKey } from "@/lib/nota";
 import PaymentForm, { PaymentList, type PaymentView } from "@/components/Admin/PaymentForm";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
@@ -28,6 +28,8 @@ import Spinner from "@/components/Spinner";
 import Select from "@/components/Select";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import DatePicker from "@/components/DatePicker";
+import PriceTag from "@/components/Admin/PriceTag";
+import { priceTag, type ShopTags } from "@/lib/price-tiers";
 
 export type ReceiptLine = {
   id: number;
@@ -65,6 +67,7 @@ type Props = {
   customers: string[];
   customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price (group + special)
   priceNotes?: Record<string, string>; // shop key -> "Pakai harga Kulakan"
+  shopTags?: Record<string, ShopTags>; // shop key -> which prices get a tag
   reportId: number | null;
   extraReports: number;
   sheetPanel?: ReactNode; // Google Sheets sync, rendered under the totals
@@ -122,6 +125,8 @@ export default function SalesEntryManager(props: Props) {
     const k = `${flavorId}|${size}`;
     return shopPrices(shop)?.[k] ?? prices[k] ?? 0;
   };
+  const tagOf = (flavorId: string | null, size: string, price: number, shop: string) =>
+    flavorId ? priceTag(`${flavorId}|${size}`, price, props.shopTags?.[shopKey(shop)]) : null;
   const newLine = (flavorId = flavors[0]?.id ?? "", size = sizes[0] ?? ""): DraftLine => ({
     key: nextKey++,
     flavorId,
@@ -132,6 +137,7 @@ export default function SalesEntryManager(props: Props) {
   });
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [seen, setSeen] = useState(""); // the receipt as it was when editing began
   const [date, setDate] = useState(() => initialDate ?? defaultEntryDate(ym));
   const [customer, setCustomer] = useState("");
   const special = shopPrices(customer);
@@ -200,6 +206,7 @@ export default function SalesEntryManager(props: Props) {
 
   function startEdit(r: Receipt) {
     setEditingId(r.id);
+    setSeen(receiptStamp(r));
     setDate(r.date ?? defaultEntryDate(ym));
     setCustomer(r.customer);
     setNote(r.note);
@@ -234,6 +241,7 @@ export default function SalesEntryManager(props: Props) {
         const res = await saveReceipt({
           allowDuplicate,
           id: editingId ?? undefined,
+          ...(editingId ? { seen } : {}),
           year,
           month,
           date,
@@ -452,6 +460,7 @@ export default function SalesEntryManager(props: Props) {
                     onChange={(e) => updateLine(l.key, { price: e.target.value, priceTouched: true })}
                     className={inputClass}
                   />
+                  <PriceTag text={tagOf(l.flavorId, l.size, Number(l.price), customer)} />
                 </label>
                 <div className="col-span-2 flex items-center justify-between gap-2 lg:col-span-2 lg:grid lg:grid-cols-[8rem_2.5rem] lg:gap-2">
                   <span className="text-sm text-ink/60 lg:text-right">
@@ -633,7 +642,7 @@ export default function SalesEntryManager(props: Props) {
                               {l.flavor} <span className="text-ink/60">{l.size}</span>
                             </p>
                             <p className="text-xs text-ink/50">
-                              {l.qty} × {formatRupiah(l.unitPrice)}
+                              {l.qty} × {formatRupiah(l.unitPrice)} <PriceTag text={tagOf(l.flavorId, l.size, l.unitPrice, r.customer)} />
                             </p>
                           </div>
                           <span className="whitespace-nowrap text-sm text-ink">{formatRupiah(l.amount)}</span>

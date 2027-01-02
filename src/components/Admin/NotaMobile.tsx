@@ -32,6 +32,7 @@ import {
   type DraftItems,
   type PayMode,
   type ShopLast,
+  receiptStamp,
 } from "@/lib/nota";
 import { openDraft, storeDraft, storedDraft, subscribeDraft, type NotaDraft } from "@/lib/nota-draft";
 import { draftFromPhoto, type PhotoNotes, type PhotoWarning } from "@/lib/nota-photo/check";
@@ -45,6 +46,8 @@ import Spinner from "@/components/Spinner";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 import InvoiceButton from "@/components/Admin/invoice/InvoiceButton";
+import PriceTag from "@/components/Admin/PriceTag";
+import { priceTag, type ShopTags } from "@/lib/price-tiers";
 
 type Flavor = { id: string; name: string; accent?: string };
 
@@ -59,6 +62,7 @@ type Props = {
   customers: string[];
   customerPrices: Record<string, Record<string, number>>; // shop key -> "flavorId|size" -> price (group + special)
   priceNotes?: Record<string, string>; // shop key -> "Pakai harga Kulakan"
+  shopTags?: Record<string, ShopTags>; // shop key -> which prices get a tag
   shopLasts?: ShopLast[]; // each shop's latest order of the last months
   shopPhones?: Record<string, string>; // shop key -> WhatsApp number (62…)
   autoSync?: boolean;
@@ -67,7 +71,7 @@ type Props = {
   startNew?: boolean; // open a new nota right away ("Catat" → Penjualan)
 };
 
-type PaperLine = { name: string; size: string; qty: number; unitPrice: number };
+type PaperLine = { name: string; size: string; qty: number; unitPrice: number; tag?: string | null };
 type Saved = { id?: number; customer: string; total: number; debt: number; date: string; note: string; lines: PaperLine[] };
 type View =
   | { kind: "list" }
@@ -118,6 +122,7 @@ export default function NotaMobile(props: Props) {
     customers,
     customerPrices,
     priceNotes = {},
+    shopTags = {},
     shopLasts = [],
     shopPhones = {},
     autoSync,
@@ -163,8 +168,10 @@ export default function NotaMobile(props: Props) {
     const k = itemKey(flavorId, size);
     return customerPrices[shopKey(shop)]?.[k] ?? prices[k] ?? 0;
   };
+  const tagOf = (flavorId: string | null, size: string, price: number, shop: string) =>
+    flavorId ? priceTag(itemKey(flavorId, size), price, shopTags[shopKey(shop)]) : null;
   const phoneOf = (shop: string) => shopPhones[shopKey(shop)] ?? null;
-  const catalog = { flavors, sizes, catalogSizes, priceOf, customers, customerPrices, priceNotes, shopLasts, photoOn, today };
+  const catalog = { flavors, sizes, catalogSizes, priceOf, tagOf, customers, customerPrices, priceNotes, shopLasts, photoOn, today };
 
   // A new nota left unfinished on this phone (see lib/nota-draft).
   const stored = useSyncExternalStore(subscribeDraft, storedDraft, () => null);
@@ -243,6 +250,7 @@ export default function NotaMobile(props: Props) {
     return (
       <NotaDetail
         receipt={r}
+        tagOf={tagOf}
         phone={phoneOf(r.customer)}
         canEdit={!!draftFromLines(r.lines, flavors.map((f) => f.id), sizes)}
         onBack={() => go({ kind: "list" })}
@@ -398,7 +406,7 @@ function ReceiptPaper({
                 {l.name} {l.size}
               </p>
               <p className="text-base text-ink/70">
-                {l.qty} × {formatRupiah(l.unitPrice)}
+                {l.qty} × {formatRupiah(l.unitPrice)} <PriceTag text={l.tag} big />
               </p>
             </div>
             <p className="ml-auto text-lg font-semibold text-ink min-w-0 tabular-nums [overflow-wrap:anywhere]">{formatRupiah(l.qty * l.unitPrice)}</p>
@@ -450,6 +458,7 @@ function WaShare({ phone, text }: { phone: string | null; text: string }) {
 
 function NotaDetail({
   receipt: r,
+  tagOf,
   phone,
   canEdit,
   onBack,
@@ -458,6 +467,7 @@ function NotaDetail({
   onDeleted,
 }: {
   receipt: Receipt;
+  tagOf: Catalog["tagOf"];
   phone: string | null;
   canEdit: boolean;
   onBack: () => void;
@@ -470,7 +480,7 @@ function NotaDetail({
   const [error, setError] = useState<string | null>(null);
   const total = sum(r.lines);
   const owed = owedOf(r);
-  const lines = r.lines.map((l) => ({ name: l.flavor, size: l.size, qty: l.qty, unitPrice: l.unitPrice }));
+  const lines = r.lines.map((l) => ({ name: l.flavor, size: l.size, qty: l.qty, unitPrice: l.unitPrice, tag: tagOf(l.flavorId, l.size, l.unitPrice, r.customer) }));
 
   function remove() {
     if (!window.confirm(`Hapus nota ${r.customer || "tanpa nama"} (${formatRupiah(total)})?`)) return;
@@ -574,6 +584,7 @@ type Catalog = {
   sizes: string[];
   catalogSizes: string[];
   priceOf: (flavorId: string, size: string, shop: string) => number;
+  tagOf: (flavorId: string | null, size: string, price: number, shop: string) => string | null;
   customers: string[];
   customerPrices: Record<string, Record<string, number>>;
   priceNotes: Record<string, string>;
@@ -609,7 +620,7 @@ function DraftCard({ draft, onContinue, onDrop }: { draft: NotaDraft; onContinue
 function NotaForm({
   ym,
   date: startDate,
-  editing,
+  editing: opened,
   draft,
   draftCard,
   catalog,
@@ -627,8 +638,11 @@ function NotaForm({
   onCancel: () => void;
   onSaved: (saved: Saved) => void;
 }) {
-  const { flavors, sizes, catalogSizes, priceOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
+  const { flavors, sizes, catalogSizes, priceOf, tagOf, customers, priceNotes, shopLasts, photoOn, today } = catalog;
   const flavorIds = flavors.map((f) => f.id);
+  // As it was when the form opened: another admin may change or delete it
+  // meanwhile, and the page refreshes itself (LiveRefresh).
+  const [editing] = useState(opened);
   const editTotal = editing ? sum(editing.lines) : 0;
   const editPaid = editing ? paidOf(editing) : 0;
 
@@ -811,6 +825,7 @@ function NotaForm({
       try {
         const res = await saveReceipt({
           id: editing?.id,
+          ...(editing ? { seen: receiptStamp(editing) } : {}),
           year: editing ? ym.year : t.year,
           month: editing ? ym.month : t.month,
           date,
@@ -834,7 +849,7 @@ function NotaForm({
             debt,
             date,
             note: note.trim(),
-            lines: lines.map((l) => ({ name: flavorName(l.flavorId), size: l.sizeLabel, qty: l.qty, unitPrice: l.unitPrice })),
+            lines: lines.map((l) => ({ name: flavorName(l.flavorId), size: l.sizeLabel, qty: l.qty, unitPrice: l.unitPrice, tag: tagOf(l.flavorId, l.sizeLabel, l.unitPrice, customer) })),
           });
         }
       } catch {
@@ -981,6 +996,7 @@ function NotaForm({
               accent={f.accent}
               size={active}
               price={items[k] ? Number(items[k].price) || 0 : priceOf(f.id, active, customer)}
+              tag={tagOf(f.id, active, items[k] ? Number(items[k].price) || 0 : priceOf(f.id, active, customer), customer)}
               qty={items[k]?.qty}
               onQty={(q) => {
                 setSize(active);
@@ -1055,6 +1071,7 @@ function NotaForm({
                       title={`${flavorName(flavorId)} ${s}`}
                       item={items[k]}
                       listPrice={priceOf(flavorId, s, customer)}
+                      tagFor={(p) => tagOf(flavorId, s, p, customer)}
                       warning={photo?.rowWarnings[k]}
                       onQty={(q) => setQty(flavorId, s, q)}
                       onPrice={(p) => setPrice(flavorId, s, p)}
@@ -1277,6 +1294,7 @@ function FlavorTile({
   accent,
   size,
   price,
+  tag,
   qty,
   onQty,
   onRemove,
@@ -1285,6 +1303,7 @@ function FlavorTile({
   accent?: string;
   size: string;
   price: number;
+  tag: string | null; // "harga khusus"
   qty: string | undefined; // undefined: not on the receipt
   onQty: (qty: string) => void;
   onRemove: () => void;
@@ -1295,7 +1314,9 @@ function FlavorTile({
   const info = (
     <span className="block min-w-0 flex-1 basis-24">
       <span className="block text-xl leading-tight font-semibold text-ink [overflow-wrap:anywhere]">{name}</span>
-      <span className="block text-base text-ink/70">{price ? formatRupiah(price) : "belum ada harga"}</span>
+      <span className="block text-base text-ink/70">
+        {price ? formatRupiah(price) : "belum ada harga"} <PriceTag text={tag} big />
+      </span>
     </span>
   );
   if (qty === undefined) {
@@ -1354,6 +1375,7 @@ function ItemRow({
   title,
   item,
   listPrice,
+  tagFor,
   warning,
   onQty,
   onPrice,
@@ -1361,6 +1383,7 @@ function ItemRow({
   title: string;
   item: { qty: string; price: string; touched: boolean } | undefined;
   listPrice: number;
+  tagFor: (price: number) => string | null;
   warning?: string; // from a photo: what to check in this row
   onQty: (qty: string) => void;
   onPrice: (price: string) => void;
@@ -1374,7 +1397,9 @@ function ItemRow({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-28">
           <p className="text-lg font-semibold text-ink [overflow-wrap:anywhere]">{title}</p>
-          <p className="text-base text-ink/70">{price ? formatRupiah(price) : "belum ada harga"}</p>
+          <p className="text-base text-ink/70">
+            {price ? formatRupiah(price) : "belum ada harga"} <PriceTag text={tagFor(price)} big />
+          </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <button

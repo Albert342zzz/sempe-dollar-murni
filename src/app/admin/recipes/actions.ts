@@ -5,15 +5,20 @@ import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
-import { convertQty, type Ingredient } from "@/lib/hpp";
+import { inStockUnit, isWeight, needsPieceWeight, unitsFor, type Ingredient } from "@/lib/hpp";
+import type { Prisma } from "@/generated/prisma/client";
 
 export type RecipeResult = { ok: boolean; error?: string };
 
 export type RecipeInput = {
   yieldKg: number;
   otherCost: number;
-  items: Ingredient[];
+  items: RecipeItemInput[];
 };
+
+// `pieceGrams`: the weight of one piece, typed next to an ingredient whose unit
+// needs it (coconut per pcs, used in kg). It is kept with the material.
+export type RecipeItemInput = Ingredient & { pieceGrams?: number | null };
 
 const DENIED: RecipeResult = { ok: false, error: "Tidak diizinkan." };
 const MAX_ITEMS = 50;
@@ -30,6 +35,9 @@ function revalidate() {
   revalidatePath("/admin/shopping");
   revalidatePath("/admin/stock");
   revalidatePath("/admin/profit");
+  revalidatePath("/admin/production-log");
+  revalidatePath("/admin/season");
+  revalidatePath("/admin/materials", "layout");
   // Keep the Google Sheets copies in step.
   after(() => autoPushBooks("KEUANGAN", "HPP"));
 }
@@ -37,7 +45,16 @@ function revalidate() {
 const validQty = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0.001 && n <= MAX_QTY;
 
-async function checkItems(items: Ingredient[]): Promise<string | null> {
+const MAX_PIECE_GRAMS = 1_000_000;
+
+// Items whose unit needs a weight per piece, with the weight that was typed.
+async function savePieceWeights(tx: Prisma.TransactionClient, items: RecipeItemInput[]) {
+  for (const i of items) {
+    if (i.pieceGrams) await tx.material.update({ where: { id: i.materialId }, data: { pieceGrams: i.pieceGrams } });
+  }
+}
+
+async function checkItems(items: RecipeItemInput[]): Promise<string | null> {
   if (!Array.isArray(items) || items.length > MAX_ITEMS) {
     return "Daftar bahan tidak valid.";
   }
@@ -47,15 +64,19 @@ async function checkItems(items: Ingredient[]): Promise<string | null> {
 
   const materials = await prisma.material.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true, unit: true },
+    select: { id: true, name: true, unit: true, pieceGrams: true },
   });
   const byId = new Map(materials.map((m) => [m.id, m]));
   for (const i of items) {
     const m = byId.get(i.materialId);
     if (!m) return "Pilih bahan di setiap baris.";
     if (!validQty(i.qty)) return `Jumlah ${m.name} harus lebih dari 0.`;
-    if (convertQty(1, String(i.unit), m.unit) === null) {
-      return `Satuan ${m.name} tidak cocok.`;
+    const typed = i.pieceGrams ?? null;
+    if (typed !== null && !(Number.isFinite(typed) && typed > 0 && typed <= MAX_PIECE_GRAMS)) return `Berat 1 ${isWeight(m.unit) ? "pcs" : m.unit} ${m.name} tidak valid.`;
+    const measured = { unit: m.unit, pieceGrams: typed ?? (m.pieceGrams === null ? null : Number(m.pieceGrams)) };
+    if (!unitsFor(measured).includes(String(i.unit))) return `Satuan ${m.name} tidak cocok.`;
+    if (needsPieceWeight(i.unit, measured) && inStockUnit(1, i.unit, measured) === null) {
+      return `Isi dulu berat 1 ${isWeight(m.unit) ? "pcs" : m.unit} ${m.name}.`;
     }
   }
   return null;
@@ -92,6 +113,7 @@ export async function saveRecipe(
 
     const values = { yieldKg: input.yieldKg, otherCost: input.otherCost };
     await prisma.$transaction(async (tx) => {
+      await savePieceWeights(tx, input.items);
       // The upsert locks the recipe row, so concurrent saves can't interleave.
       const recipe = await tx.recipe.upsert({
         where: { flavorId },
@@ -127,7 +149,7 @@ const MAX_GRAMS = 100_000;
 // weight (null: use the weight in the label).
 export async function savePackaging(
   sizeId: number,
-  items: Ingredient[],
+  items: RecipeItemInput[],
   netGrams: number | null = null
 ): Promise<RecipeResult> {
   if (!(await isAdmin())) return DENIED;
@@ -142,12 +164,48 @@ export async function savePackaging(
     if (error) return { ok: false, error };
 
     await prisma.$transaction(async (tx) => {
+      await savePieceWeights(tx, items);
       await tx.size.update({ where: { id: sizeId }, data: { netGrams } });
       await tx.packagingItem.deleteMany({ where: { sizeId } });
       await tx.packagingItem.createMany({
         data: items.map((i) => ({ sizeId, ...toRow(i) })),
       });
     });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// ---- gas, wages, electricity: shared by every flavor -------------------------
+
+export type SharedCostInput = { id?: number; name: string; amount: number; batches: number };
+
+export async function saveSharedCost(input: SharedCostInput): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  const name = String(input.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name || name.length > 60) return { ok: false, error: "Isi nama biayanya, mis. Gas." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_COST) return { ok: false, error: "Jumlah uang tidak valid." };
+  if (!Number.isFinite(input.batches) || input.batches < 0.1 || input.batches > 100_000) return { ok: false, error: "Jumlah resep tidak valid." };
+  try {
+    const same = await prisma.sharedCost.findMany({ select: { id: true, name: true } });
+    if (same.some((c) => c.id !== Number(input.id) && c.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: `"${name}" sudah ada di daftar.` };
+    const data = { name, amount: input.amount, batches: input.batches };
+    if (input.id) await prisma.sharedCost.update({ where: { id: Number(input.id) }, data });
+    else if (same.length >= 30) return { ok: false, error: "Terlalu banyak biaya." };
+    else await prisma.sharedCost.create({ data });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
+export async function deleteSharedCost(id: number): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  try {
+    await prisma.sharedCost.deleteMany({ where: { id: Number(id) } });
   } catch (e) {
     return fail(e);
   }

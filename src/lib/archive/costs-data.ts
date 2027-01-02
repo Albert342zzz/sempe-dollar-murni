@@ -63,7 +63,7 @@ async function webMonths(archive: CostMonth[]): Promise<CostMonth[]> {
   const packed = sizes.flatMap((s) => {
     const kg = netKg(s);
     const materials = new Map(
-      s.packaging.map(({ material: m }) => [m.id, { ...m, minStock: Number(m.minStock), ...replayMovements(m.movements.map(toMovement)) }]),
+      s.packaging.map(({ material: m }) => [m.id, { ...m, minStock: Number(m.minStock), pieceGrams: m.pieceGrams === null ? null : Number(m.pieceGrams), ...replayMovements(m.movements.map(toMovement)) }]),
     );
     const pack = ingredientsCost(s.packaging.map((p) => ({ materialId: p.materialId, qty: Number(p.qty), unit: p.unit })), materials, byLast);
     return kg === null || s.packaging.length === 0 || pack.missing.length > 0 ? [] : [{ label: s.label, kg, packaging: pack.cost }];

@@ -8,6 +8,7 @@ import Logo from "@/components/Logo";
 import MobileTabBar, { isTabRoot } from "./MobileTabBar";
 import { upHref } from "./admin-nav";
 import LogoutButton from "./LogoutButton";
+import LiveRefresh from "./LiveRefresh";
 import { eloquia } from "@/lib/fonts";
 import RemindersProvider from "./reminders/RemindersProvider";
 import AccountMenu, { type AccountInfo } from "./reminders/AccountMenu";
@@ -24,6 +25,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/sales": "Nota Penjualan",
   "/admin/sales/piutang": "Piutang",
   "/admin/sales/toko": "Daftar Toko",
+  "/admin/sales/omset": "Omset per Toko",
   "/admin/reports": "Laporan",
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",
@@ -37,6 +39,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/sheets": "Google Sheets",
   "/admin/setup": "Persiapan Buku",
   "/admin/attendance": "Absensi Karyawan",
+  "/admin/attendance/wages": "Rekap Upah",
   "/admin/stock": "Stok Barang Jadi",
   "/admin/materials": "Bahan Baku",
   "/admin/recipes": "Resep & HPP",
@@ -141,6 +144,7 @@ export default function AdminShell({
           {children}
         </main>
 
+        <LiveRefresh />
         <AssistantFab config={assistant} />
         <MobileTabBar />
       </div>
