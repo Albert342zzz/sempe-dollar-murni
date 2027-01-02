@@ -3,6 +3,11 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.2.1 — 2027-01-02
+
+- Catat Produksi can be saved when an ingredient is short. Its stock goes below
+  zero until the purchase or a stock count is entered; the form says which one
+
 ## 1.2.0 — 2027-01-01
 
 - A whole price list can be pasted at once on the Produk page, for the general

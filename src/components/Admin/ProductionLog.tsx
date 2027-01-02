@@ -98,7 +98,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
   const wrapping = packagingUse(packed, packagingBySize, materialMap, date, giveBack);
   const otherCost = recipe ? Math.round(recipe.otherCost * n) : 0;
   const totalCost = (usage?.materialCost ?? 0) + otherCost;
-  const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length && short.length === 0;
+  const canSave = !!recipe && n > 0 && hasResult && newLeftover !== null && !usage?.problems.length;
 
   const request = useRequestKey();
 
@@ -347,7 +347,11 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-              {short.length > 0 && <p className="mr-auto text-sm text-red-700">Stok {short.map((s) => s.name).join(", ")} tidak cukup.</p>}
+              {short.length > 0 && (
+                <p className="mr-auto min-w-0 text-base text-amber-900 md:text-sm">
+                  Stok {short.map((s) => s.name).join(", ")} kurang. Tetap bisa disimpan, stoknya jadi minus sampai pembeliannya dicatat.
+                </p>
+              )}
               <button type="submit" disabled={pending || !canSave} className={buttonClass()}>
                 {pending && busyId === null ? <Spinner className="h-4 w-4" /> : <FiSave />}
                 {editing ? "Simpan perubahan" : "Simpan produksi"}
