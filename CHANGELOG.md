@@ -14,6 +14,9 @@ What changed in each version that went to production. How versions work:
   bottles. The HPP takes the price per bottle from the latest purchase; only how
   many recipes one bottle lasts is filled in, once. Gas typed under "Gas, Upah,
   dll." counts until both are known, never both
+- "Bahan Baku & Produksi" is marked "Masuk HPP" when choosing what an expense is
+  for. Fuel and the driver are selling costs: they lower the profit, not the HPP,
+  and are no longer suggested under "Gas, Upah, dll."
 - "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
   isn't mixed up with the category "Lain-lain"
 
