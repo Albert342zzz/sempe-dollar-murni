@@ -3,7 +3,7 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
-## 1.4.0 — in progress
+## 1.4.0 — 2027-01-02
 
 - Wages have one place: Absensi. "Upah Karyawan" can't be picked any more for a
   new expense; "Bayar upah" still writes it in Buku Kas by itself
