@@ -23,6 +23,7 @@ import {
 } from "@/app/admin/materials/actions";
 import { ChangeBadge, ImpactList } from "./PriceImpact";
 import { formatRupiah } from "@/lib/flavors";
+import { isWeight } from "@/lib/hpp";
 import {
   MATERIAL_UNITS,
   PACK_NAMES,
@@ -48,6 +49,7 @@ export type MaterialInfo = {
   archived: boolean;
   packName: string; // "karung"; "" when not used
   packSize: number | null; // `unit` per pack
+  pieceGrams: number | null; // weight of one piece, see inStockUnit
 };
 
 export const inputClass =
@@ -189,6 +191,7 @@ export function MaterialModal({
   const [packName, setPackName] = useState(material?.packName ?? "");
   const [packSize, setPackSize] = useState(material?.packSize != null ? String(material.packSize) : "");
   const pack = packOf({ packName: packName.trim(), packSize: num(packSize) });
+  const [pieceGrams, setPieceGrams] = useState(material?.pieceGrams != null ? String(material.pieceGrams) : "");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -199,6 +202,7 @@ export function MaterialModal({
       minStock: num(minStock) ?? 0,
       packName: packName.trim(),
       packSize: packName.trim() ? num(packSize) : null,
+      pieceGrams: num(pieceGrams),
     };
     const opening = num(stock);
     save(() =>
@@ -302,6 +306,25 @@ export function MaterialModal({
               />
             </Field>
           </div>
+          <Field
+            label={`Berat 1 ${isWeight(unit) ? "pcs" : unit} (gram)`}
+            hint={
+              isWeight(unit)
+                ? `Opsional. Isi kalau di resep ditulis per pcs, mis. telur dibeli per kg tapi resepnya 10 butir.`
+                : `Opsional. Isi kalau di resep ditulis dalam kg, mis. kelapa. Timbang beberapa ${unit}, lalu ambil rata-ratanya.`
+            }
+          >
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0.001"
+              step="0.001"
+              value={pieceGrams}
+              onChange={(e) => setPieceGrams(e.target.value)}
+              placeholder={isWeight(unit) ? "mis. 60" : "mis. 400"}
+              className={inputClass}
+            />
+          </Field>
           {!material && (
             <div className="grid grid-cols-2 gap-3">
               <Field label={`Stok Saat Ini (${unit})`} hint="Opsional">

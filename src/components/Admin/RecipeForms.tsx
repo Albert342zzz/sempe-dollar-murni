@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { FiBookOpen, FiPackage, FiPlus, FiTrash2 } from "react-icons/fi";
-import { saveRecipe, savePackaging } from "@/app/admin/recipes/actions";
+import { saveRecipe, savePackaging, type RecipeItemInput } from "@/app/admin/recipes/actions";
 import { formatRupiah } from "@/lib/flavors";
 import {
-  compatibleUnits,
   doughCostPerKg,
   ingredientsCost,
+  isWeight,
+  needsPieceWeight,
+  unitsFor,
   sizeKg,
   type Ingredient,
   type MaterialCost,
@@ -18,24 +20,35 @@ import Modal from "@/components/Modal";
 import Select from "@/components/Select";
 import { Field, Footer, inputClass, useSave } from "./MaterialForms";
 
-type Row = { key: number; materialId: number; qty: string; unit: string };
+// `grams`: the weight of one piece as typed; null = not touched.
+type Row = { key: number; materialId: number; qty: string; unit: string; grams: string | null };
 
 let nextKey = 1;
-const blankRow = (): Row => ({ key: nextKey++, materialId: 0, qty: "", unit: "" });
+const blankRow = (): Row => ({ key: nextKey++, materialId: 0, qty: "", unit: "", grams: null });
 const toRows = (items: Ingredient[]): Row[] =>
   items.map((i) => ({
     key: nextKey++,
     materialId: i.materialId,
     qty: String(i.qty),
     unit: i.unit,
+    grams: null,
   }));
+
+// The materials with the weights typed in the rows, for the preview.
+const withWeights = (materials: MaterialCost[], rows: Row[]) =>
+  new Map(
+    materials.map((m) => {
+      const typed = rows.find((r) => r.materialId === m.id && r.grams !== null);
+      return [m.id, typed ? { ...m, pieceGrams: Number(typed.grams) || null } : m];
+    })
+  );
 
 // Untouched rows are ignored; half-filled ones are sent so the server can
 // point out what's missing.
-const toItems = (rows: Row[]): Ingredient[] =>
+const toItems = (rows: Row[]): RecipeItemInput[] =>
   rows
     .filter((r) => r.materialId || r.qty.trim())
-    .map((r) => ({ materialId: r.materialId, qty: Number(r.qty), unit: r.unit }));
+    .map((r) => ({ materialId: r.materialId, qty: Number(r.qty), unit: r.unit, ...(Number(r.grams) ? { pieceGrams: Number(r.grams) } : {}) }));
 
 function IngredientRows({
   rows,
@@ -62,7 +75,7 @@ function IngredientRows({
         return (
           <div
             key={r.key}
-            className="flex flex-wrap items-center gap-2 border-b border-brown/10 pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
+            className="flex flex-wrap items-center gap-2 border-b border-brown/10 pb-2 sm:border-0 sm:pb-0"
           >
             <Select
               label="Bahan"
@@ -70,7 +83,7 @@ function IngredientRows({
               value={r.materialId ? String(r.materialId) : ""}
               onChange={(v) => {
                 const m = materials.find((x) => x.id === Number(v));
-                if (m) update(r.key, { materialId: m.id, unit: m.unit });
+                if (m) update(r.key, { materialId: m.id, unit: m.unit, grams: null });
               }}
               options={options.map((m) => ({ value: String(m.id), label: m.name }))}
               className="basis-full sm:basis-0 sm:flex-1"
@@ -91,7 +104,7 @@ function IngredientRows({
               value={r.unit}
               disabled={!selected}
               onChange={(v) => update(r.key, { unit: v })}
-              options={(selected ? compatibleUnits(selected.unit) : []).map((u) => ({ value: u, label: u }))}
+              options={(selected ? unitsFor(selected) : []).map((u) => ({ value: u, label: u }))}
               className="w-24 shrink-0"
             />
             <button
@@ -102,6 +115,25 @@ function IngredientRows({
             >
               <FiTrash2 />
             </button>
+            {/* Coconut is kept per pcs but used in kg: what does one weigh? */}
+            {selected && needsPieceWeight(r.unit, selected) && (
+              <label className="flex basis-full flex-wrap items-center gap-2 rounded-xl bg-gold/15 px-3 py-2 text-base text-brown sm:text-sm">
+                <span className="min-w-0 flex-1 basis-40">Rata-rata berat 1 {isWeight(selected.unit) ? "pcs" : selected.unit} {selected.name}</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  required
+                  min="0.001"
+                  step="0.001"
+                  aria-label={`Berat 1 ${isWeight(selected.unit) ? "pcs" : selected.unit} ${selected.name} dalam gram`}
+                  value={r.grams ?? (selected.pieceGrams ? String(selected.pieceGrams) : "")}
+                  onChange={(e) => update(r.key, { grams: e.target.value })}
+                  placeholder="mis. 400"
+                  className={`${inputClass} !w-28 shrink-0 !bg-white`}
+                />
+                gram
+              </label>
+            )}
           </div>
         );
       })}
@@ -146,11 +178,13 @@ export function RecipeModal({
   flavor,
   recipe,
   others,
+  shared,
   materials,
   onClose,
 }: {
   flavor: { id: string; name: string };
   recipe?: RecipeData;
+  shared: number; // gas, wages, … per batch, for every flavor
   others: { name: string; recipe: RecipeData }[];
   materials: MaterialCost[];
   onClose: () => void;
@@ -158,7 +192,7 @@ export function RecipeModal({
   const { pending, error, save } = useSave(onClose);
   const [yieldKg, setYieldKg] = useState(recipe ? String(recipe.yieldKg) : "");
   const [otherCost, setOtherCost] = useState(
-    recipe ? String(recipe.otherCost) : ""
+    recipe?.ownCost ? String(recipe.ownCost) : ""
   );
   const [rows, setRows] = useState<Row[]>(() =>
     recipe ? toRows(recipe.items) : [blankRow()]
@@ -169,8 +203,8 @@ export function RecipeModal({
   const cost =
     preview.yieldKg > 0 && preview.items.length > 0
       ? doughCostPerKg(
-          { flavorId: flavor.id, otherCost: Number(otherCost) || 0, ...preview },
-          new Map(materials.map((m) => [m.id, m]))
+          { flavorId: flavor.id, otherCost: (Number(otherCost) || 0) + shared, ...preview },
+          withWeights(materials, rows)
         )
       : null;
 
@@ -178,7 +212,7 @@ export function RecipeModal({
     const source = others.find((o) => o.recipe.flavorId === flavorId)?.recipe;
     if (!source) return;
     setYieldKg(String(source.yieldKg));
-    setOtherCost(String(source.otherCost));
+    setOtherCost(source.ownCost ? String(source.ownCost) : "");
     setRows(toRows(source.items));
   }
 
@@ -229,7 +263,10 @@ export function RecipeModal({
                 className={inputClass}
               />
             </Field>
-            <Field label="Biaya lain (Rp)" hint="Tenaga kerja, gas, dll. per adonan">
+            <Field
+              label="Biaya khusus rasa ini (Rp)"
+              hint={`Boleh kosong. Gas, upah, dll. untuk semua rasa diisi di Biaya Produksi${shared > 0 ? ` (sekarang ${formatRupiah(Math.round(shared))} per adonan)` : ""}.`}
+            >
               <input
                 type="number"
                 min="0"
@@ -331,7 +368,7 @@ export function PackagingModal({
               label="Biaya kemasan per bungkus"
               {...ingredientsCost(
                 previewItems,
-                new Map(materials.map((m) => [m.id, m]))
+                withWeights(materials, rows)
               )}
             />
           )}

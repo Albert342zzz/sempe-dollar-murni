@@ -37,6 +37,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/sheets": "Google Sheets",
   "/admin/setup": "Persiapan Buku",
   "/admin/attendance": "Absensi Karyawan",
+  "/admin/attendance/wages": "Rekap Upah",
   "/admin/stock": "Stok Barang Jadi",
   "/admin/materials": "Bahan Baku",
   "/admin/recipes": "Resep & HPP",

@@ -19,6 +19,7 @@ import {
   priceChanges,
   priceImpact,
   productCost,
+  sharedPerBatch,
   sizeKg,
   tierPrices,
   type HppData,
@@ -40,6 +41,7 @@ import { batchProfits, type ProductionRun } from "@/lib/batch-profit";
 import BatchProfitTab from "./BatchProfitTab";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { PackagingModal, RecipeModal } from "./RecipeForms";
+import SharedCosts, { type CostHint } from "./SharedCosts";
 
 // The chart library is big; only the history tab needs it.
 const HppTrendChart = dynamic(() => import("./charts/HppCharts").then((m) => m.HppTrendChart), {
@@ -51,6 +53,7 @@ const TABS = [
   { key: "batch", label: "Laba per Resep" },
   { key: "recipes", label: "Resep per Rasa" },
   { key: "packaging", label: "Kemasan per Ukuran" },
+  { key: "costs", label: "Gas, Upah, dll." },
   { key: "history", label: "Riwayat HPP" },
 ] as const;
 
@@ -81,7 +84,8 @@ const monthShort = (ym: string) =>
     timeZone: "UTC",
   });
 
-type Tab = (typeof TABS)[number]["key"];
+export type Tab = (typeof TABS)[number]["key"];
+export const isTab = (t: unknown): t is Tab => TABS.some((x) => x.key === t);
 type ModalState =
   | { kind: "recipe"; flavorId: string }
   | { kind: "packaging"; sizeId: number }
@@ -105,6 +109,8 @@ export default function RecipeManager({
   alertSince,
   profitDays,
   profitSince,
+  costHints,
+  startTab,
 }: {
   data: HppData;
   runs: ProductionRun[];
@@ -112,11 +118,13 @@ export default function RecipeManager({
   alertSince: string; // price changes on or after this date are flagged
   profitDays: number; // "Laba per Resep" looks at the runs of the last days
   profitSince: string;
+  costHints: { days: number; batches: number; spent: CostHint[] }; // what the cash book says about gas, wages, …
+  startTab?: string; // ?tab=costs
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("hpp");
+  const [tab, setTab] = useState<Tab>(isTab(startTab) ? startTab : "hpp");
   const [modal, setModal] = useState<ModalState>(null);
   const [basis, setBasis] = useState<Basis>("last");
   const price = basis === "last" ? byLast : byAvg;
@@ -245,7 +253,7 @@ export default function RecipeManager({
         </span>
       </div>
 
-      {tab !== "history" && (
+      {tab !== "history" && tab !== "costs" && (
         <details className="group admin-card md:hidden">
           <summary className="flex min-h-14 list-none items-center gap-3 px-4 py-3">
             <FiSliders className="shrink-0 text-xl text-terracotta" aria-hidden />
@@ -276,7 +284,7 @@ export default function RecipeManager({
           </div>
         </details>
       )}
-      {tab !== "history" && (
+      {tab !== "history" && tab !== "costs" && (
         <div className="hidden admin-card p-4 md:block">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Hitung HPP pakai</span>
@@ -430,7 +438,8 @@ export default function RecipeManager({
                             <p className="mt-0.5 text-sm text-ink/70 tabular-nums">
                               HPP <b className="text-ink">{rp(cost.hpp)}</b> · dijual {rp(price)}
                               <span className="block text-ink/60">
-                                Adonan {rp(cost.dough)} + kemasan {rp(cost.packaging)}
+                                Bahan {rp(cost.dough - cost.other)}
+                                {cost.other > 0 && ` + gas, upah, dll. ${rp(cost.other)}`} + kemasan {rp(cost.packaging)}
                                 {drift ? ` · ${driftText(drift)}` : ""}
                               </span>
                             </p>
@@ -492,7 +501,7 @@ export default function RecipeManager({
                       return (
                         <td
                           key={s.id}
-                          title={`Adonan ${rp(cost.dough)}\nKemasan ${rp(cost.packaging)}\nHarga jual ${rp(price)}`}
+                          title={`Bahan ${rp(cost.dough - cost.other)}\nGas, upah, dll. ${rp(cost.other)}\nKemasan ${rp(cost.packaging)}\nHarga jual ${rp(price)}`}
                           className="cursor-help whitespace-nowrap px-3 py-3 text-right tabular-nums"
                         >
                           <span className="font-semibold text-ink">{rp(cost.hpp)}</span>
@@ -628,6 +637,8 @@ export default function RecipeManager({
         </div>
       )}
 
+      {tab === "costs" && <SharedCosts costs={data.sharedCosts ?? []} hints={costHints} />}
+
       {tab === "history" && (
         <>
         <YearlyCostCard series={yearly.products} />
@@ -655,6 +666,7 @@ export default function RecipeManager({
             const recipe = recipes.get(f.id);
             return recipe && f.id !== editing.id ? [{ name: f.name, recipe }] : [];
           })}
+          shared={sharedPerBatch(data.sharedCosts ?? [])}
           materials={data.materials}
           onClose={() => setModal(null)}
         />

@@ -14,6 +14,11 @@ import {
   type AttendanceStatus,
   type Opening,
   type Tally,
+  WAGE_MAX,
+  WAGE_PAID,
+  wageNow,
+  wageOn,
+  type Wage,
 } from "@/lib/attendance";
 import {
   markAllPresent,
@@ -24,21 +29,25 @@ import {
   setAttendance,
   type AttendanceResult,
 } from "@/app/admin/attendance/actions";
+import { formatRupiah } from "@/lib/flavors";
 import { yearsAround } from "@/lib/sales-month";
+import WageCard, { type Paid } from "@/components/Admin/WageCard";
 import { inputClass } from "@/components/Admin/MaterialForms";
 import { buttonClass } from "@/components/Button";
 import DatePicker from "@/components/DatePicker";
 import StatCard, { StatGrid } from "@/components/Admin/StatCard";
 import Spinner from "@/components/Spinner";
 
-type Employee = { id: number; name: string; active: boolean; opening: Opening };
-type DayMark = { status: AttendanceStatus; note: string };
+type Employee = { id: number; name: string; active: boolean; opening: Opening; wages: Wage[] };
+type DayMark = { status: AttendanceStatus; note: string; paid: Paid | null };
+type ServerMark = DayMark & { employeeId: number };
 type Leave = { employeeId: number; date: string; note: string };
 
 const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
 const iconButton = "rounded-lg p-2 tap text-ink/60 transition hover:bg-cream-soft hover:text-ink disabled:opacity-50";
 const labelClass = "mb-1 block text-xs font-medium text-ink/60";
 const NO_TALLY: Tally = { masuk: 0, ijin: 0 };
+const toMarks = (list: ServerMark[]) => new Map<number, DayMark>(list.map(({ employeeId, ...m }) => [employeeId, m]));
 const pageHref = (date: string) => `/admin/attendance?d=${date}`;
 
 export default function AttendanceBoard({
@@ -49,17 +58,36 @@ export default function AttendanceBoard({
   dayMarks,
   before,
   leaves,
+  otherWages,
 }: {
   date: string; // the day being filled in
   today: string;
   maxDate: string | null;
   employees: Employee[];
-  dayMarks: { employeeId: number; status: AttendanceStatus; note: string }[];
+  dayMarks: ServerMark[];
   before: Record<number, Tally>; // counted marks before `date`
   leaves: Leave[]; // counted Ijin before `date`
+  otherWages: number; // wages of the day typed in the cash book by hand
 }) {
   const router = useRouter();
-  const [marks, setMarks] = useState(() => new Map(dayMarks.map((m) => [m.employeeId, { status: m.status, note: m.note }])));
+  const [marks, setMarks] = useState(() => toMarks(dayMarks));
+  const [saving, setSaving] = useState<number[]>([]); // employees with a save on its way
+  // Newer marks arrived (also from another phone): take them over, except for
+  // the ones being saved from here.
+  const serverKey = JSON.stringify(dayMarks);
+  const [seenKey, setSeenKey] = useState(serverKey);
+  if (seenKey !== serverKey) {
+    setSeenKey(serverKey);
+    setMarks((mine) => {
+      const next = toMarks(dayMarks);
+      for (const id of saving) {
+        const m = mine.get(id);
+        if (m) next.set(id, { ...m, paid: next.get(id)?.paid ?? null });
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
   const [adding, setAdding] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [bulkPending, startBulk] = useTransition();
@@ -93,7 +121,9 @@ export default function AttendanceBoard({
   // one employee run in order, so a quick note-then-Masuk can't swap.
   function mark(id: number, m: DayMark | null) {
     const prev = dayMark(id);
+    if (prev?.paid && m?.status !== "MASUK") return window.alert(WAGE_PAID);
     put(id, m);
+    setSaving((ids) => [...ids, id]);
     const save = (queue.current.get(id) ?? Promise.resolve())
       .then(() => setAttendance(id, date, m?.status ?? null, m?.note ?? ""))
       .then((res) => {
@@ -105,13 +135,14 @@ export default function AttendanceBoard({
       .catch(() => {
         put(id, prev);
         window.alert("Koneksi bermasalah. Coba lagi.");
-      });
+      })
+      .finally(() => setSaving((ids) => ids.filter((_, i) => i !== ids.indexOf(id))));
     queue.current.set(id, save);
   }
 
   function allPresent() {
     const ids = open.map((e) => e.id);
-    ids.forEach((id) => put(id, { status: "MASUK", note: "" }));
+    ids.forEach((id) => put(id, { status: "MASUK", note: "", paid: null }));
     startBulk(async () => {
       try {
         const res = await markAllPresent(date);
@@ -220,6 +251,20 @@ export default function AttendanceBoard({
         )}
       </section>
 
+      {active.length > 0 && (
+        <WageCard
+          date={date}
+          today={today}
+          people={employees.flatMap((e) => {
+            const m = dayMark(e.id);
+            return m?.status === "MASUK" ? [{ id: e.id, name: e.name, wage: wageOn(e.wages, date), paid: m.paid }] : [];
+          })}
+          otherWages={otherWages}
+          ready={() => Promise.all(queue.current.values()).then(() => {})}
+          busy={bulkPending}
+        />
+      )}
+
       {inactive.length > 0 && (
         <section className="admin-card">
           <button
@@ -292,22 +337,28 @@ function EmployeeRow({
   const [editing, setEditing] = useState(false);
   const [showLeaves, setShowLeaves] = useState(false);
   const [note, setNote] = useState(day?.note ?? "");
+  const [seenNote, setSeenNote] = useState(day?.note ?? "");
+  if (seenNote !== (day?.note ?? "")) {
+    setSeenNote(day?.note ?? ""); // changed on another phone
+    setNote(day?.note ?? "");
+  }
   const noteRef = useRef<HTMLInputElement>(null);
   const { pending, error, run } = useAction();
   const status = day?.status ?? null;
   const beforeOpening = !!employee.opening.date && date < employee.opening.date;
   const opening = openingText(employee.opening);
+  const wage = wageOn(employee.wages, date);
 
   const choose = (s: AttendanceStatus) => {
     if (status === s) return onMark(null); // tap again to clear
     if (s === "IJIN") {
-      onMark({ status: "IJIN", note });
+      onMark({ status: "IJIN", note, paid: day?.paid ?? null });
       setTimeout(() => noteRef.current?.focus(), 0);
-    } else onMark({ status: "MASUK", note: "" });
+    } else onMark({ status: "MASUK", note: "", paid: null });
   };
   const saveNote = () => {
     const text = note.trim().replace(/\s+/g, " ");
-    if (status === "IJIN" && text !== day?.note) onMark({ status: "IJIN", note: text });
+    if (status === "IJIN" && text !== day?.note) onMark({ status: "IJIN", note: text, paid: null });
   };
 
   if (editing) {
@@ -326,7 +377,10 @@ function EmployeeRow({
           <p className="mt-0.5 text-[10px] text-ink/50 max-md:text-xs">hari masuk</p>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-ink">{employee.name}</p>
+          <p className="truncate font-medium text-ink max-md:text-lg">{employee.name}</p>
+          <p className={`text-sm ${day?.paid ? "font-medium text-olive" : wage === null ? "text-terracotta" : "text-ink/70"}`}>
+            {day?.paid ? `✓ Upah ${formatRupiah(day.paid.amount)} dibayar` : wage === null ? "Gaji belum diisi" : `${formatRupiah(wage)}/hari`}
+          </p>
           <p className="text-xs text-ink/50">
             {opening && <span>{opening}</span>}
             {opening && count.ijin > 0 && " "}
@@ -469,6 +523,10 @@ function EmployeeForm({
   const [name, setName] = useState(employee?.name ?? "");
   const [days, setDays] = useState(o?.date ? String(o.days) : "");
   const [asOf, setAsOf] = useState(o?.date ?? shiftDay(date, -1));
+  const now = wageNow(employee?.wages ?? []);
+  const [wage, setWage] = useState(now ? String(now.amount) : "");
+  const [wageFrom, setWageFrom] = useState(date);
+  const wageChanged = wage !== (now ? String(now.amount) : "");
   const { pending, error, run } = useAction();
   const hasOpening = days !== "";
   return (
@@ -476,14 +534,21 @@ function EmployeeForm({
       onSubmit={(e) => {
         e.preventDefault();
         run(
-          () => saveEmployee({ id: employee?.id, name, openingDays: hasOpening ? Number(days) : 0, openingDate: hasOpening ? asOf : null }),
+          () =>
+            saveEmployee({
+              id: employee?.id,
+              name,
+              openingDays: hasOpening ? Number(days) : 0,
+              openingDate: hasOpening ? asOf : null,
+              ...(wageChanged ? { wage: Number(wage) ? { amount: Number(wage), from: wageFrom } : null } : {}),
+            }),
           onDone,
         );
       }}
       className="space-y-3 rounded-xl border border-brown/15 bg-cream-soft/60 p-3"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-        <label className="block min-w-0">
+        <label className="block min-w-0 sm:col-span-1">
           <span className={labelClass}>Nama</span>
           <input
             type="text"
@@ -496,6 +561,27 @@ function EmployeeForm({
             autoFocus
           />
         </label>
+        <label className="block min-w-0">
+          <span className={labelClass}>Gaji per hari (Rp)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={wage ? Number(wage).toLocaleString("id-ID") : ""}
+            onChange={(e) => setWage(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, String(WAGE_MAX).length))}
+            placeholder="mis. 60.000"
+            className={inputClass}
+          />
+        </label>
+        <div className="min-w-0">
+          {now && wageChanged && wage && (
+            <>
+              <span className={labelClass}>Gaji baru mulai</span>
+              <DatePicker label="Gaji baru mulai" value={wageFrom} {...yearsAround(wageFrom)} onChange={setWageFrom} />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 border-t border-brown/10 pt-3 sm:grid-cols-[1fr_1fr_2fr]">
         <label className="block min-w-0">
           <span className={labelClass}>Sudah masuk (hari)</span>
           <input

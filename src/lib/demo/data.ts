@@ -382,7 +382,7 @@ function buildRecipes(): DemoRecipe[] {
   return flavors.map((f) => ({
     flavorId: f.id,
     yieldKg: 10,
-    otherCost: 60000,
+    otherCost: 0, // gas and wages are shared costs, see seed.ts
     items: [...BASE_RECIPE, ...(FLAVOR_EXTRAS[f.id] ?? [])],
   }));
 }

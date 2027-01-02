@@ -13,7 +13,7 @@ import { loadProfitYear } from "@/lib/profit-data";
 import { loadFlows } from "@/lib/kas-data";
 import { SOURCE_LABEL } from "@/lib/kas";
 import { loadHppData } from "@/lib/hpp-data";
-import { byLast, convertQty, netKg, productCost, type Ingredient, type MaterialCost } from "@/lib/hpp";
+import { byLast, inStockUnit, netKg, productCost, type Ingredient, type MaterialCost } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { writeTabRequests, type ExistingTab, type TabContent } from "@/lib/sheet-format";
 import { financeEnsureTabs, financeTabs, type FinanceBook } from "@/lib/finance-sheet-layout";
@@ -77,7 +77,7 @@ function costItems(items: Ingredient[], materials: Map<number, MaterialCost>): C
   return items.map((it) => {
     const m = materials.get(it.materialId);
     const price = m ? byLast(m) : null;
-    const qty = m ? convertQty(it.qty, it.unit, m.unit) : null;
+    const qty = m ? inStockUnit(it.qty, it.unit, m) : null;
     return {
       material: m?.name ?? "(bahan dihapus)",
       qty: it.qty,
