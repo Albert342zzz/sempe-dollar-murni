@@ -1246,7 +1246,7 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
             setOpen(true);
           }}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          placeholder="Pilih atau cari toko"
+          placeholder="Cari toko atau pemilik"
           className="min-h-16 w-full rounded-2xl border border-brown/15 bg-cream-soft pr-4 pl-12 text-lg text-ink outline-none placeholder:text-ink/50 focus:border-terracotta focus-visible:outline-0!"
         />
       </div>
@@ -1279,7 +1279,7 @@ function ShopSearch({ shopLasts, customers, onPick }: { shopLasts: ShopLast[]; c
               className={`${row} font-semibold text-terracotta ${entries.length ? "mt-1 border-t-2 border-dashed border-brown/20 pt-1" : ""}`}
             >
               <FiPlus className="shrink-0 text-2xl" />
-              <span className="min-w-0">Toko baru: {typed}</span>
+              <span className="min-w-0">Tambah baru: {typed}</span>
             </button>
           )}
         </div>
