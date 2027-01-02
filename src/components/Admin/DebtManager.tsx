@@ -330,7 +330,7 @@ function OpeningSection({
         <h3 className="text-sm font-semibold text-ink">{editingId ? "Ubah saldo awal" : "Tambah saldo awal piutang"}</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_11rem_10rem_1fr]">
           <label className="block min-w-0">
-            <span className={labelClass}>Nama toko</span>
+            <span className={labelClass}>Nama toko / pemilik</span>
             <input
               type="text"
               list="opening-customers"
@@ -338,7 +338,7 @@ function OpeningSection({
               maxLength={100}
               value={customer}
               onChange={(e) => setCustomer(e.target.value)}
-              placeholder="mis. Toko Mawar Indah"
+              placeholder="mis. Toko Mawar - Bu Ani"
               className={inputClass}
             />
             <datalist id="opening-customers">

@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { autoPushBooks } from "@/lib/book-sheets-sync";
+import { WAGE_KEY } from "@/lib/cashbook";
 import { formatRupiah } from "@/lib/flavors";
 import { Refused, saveOnce } from "@/lib/save-once";
 import { prisma } from "@/lib/prisma";
@@ -214,7 +215,7 @@ export async function payWages(input: PayWagesInput): Promise<AttendanceResult> 
   if (!ids.length || ids.length > 500) return { ok: false, error: "Pilih karyawan yang dibayar." };
   const expected = Number(input.expected);
   try {
-    const category = await prisma.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
+    const category = await prisma.expenseCategory.findUnique({ where: { key: WAGE_KEY }, select: { id: true } });
     if (!category) return { ok: false, error: "Kategori Upah Karyawan tidak ada di Buku Kas." };
     const saved = await saveOnce({ key: input.requestKey, action: "payWages", content: [input.from, input.to, ids, input.date, expected] }, async (tx) => {
       // Locked in one order, so two phones can't pay the same day twice.

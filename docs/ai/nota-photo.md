@@ -23,7 +23,8 @@ photo ─► shrink on the phone ─► Claude reads ─► code checks ─► a
 2. **Code checks.** A nota carries its own proof: quantity × price must give the
    amount, the amounts must give the total, and the price list is known. Dates
    must exist and not be in the future. Shops are matched to the shop list, and
-   two equally close names count as no match.
+   two equally close names count as no match. Neither does a shop of the same
+   name with another owner, because each owner has their own debts.
 3. **The admin decides.** Warnings stand next to the field they are about and
    disappear when that field is changed.
 

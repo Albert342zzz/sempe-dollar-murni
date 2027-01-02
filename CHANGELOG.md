@@ -3,6 +3,30 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.4.0 — 2027-01-02
+
+- Wages have one place: Absensi. "Upah Karyawan" can't be picked any more for a
+  new expense; "Bayar upah" still writes it in Buku Kas by itself
+- The HPP takes the wages from Absensi: what the days worked in the last 30 days
+  cost, divided by the recipes made in that time. Wages typed under "Gas, Upah,
+  dll." count until there is enough to calculate with, never both
+- Gas is its own choice under "Bahan Baku & Produksi", with the number of
+  bottles. The HPP takes the price per bottle from the latest purchase; only how
+  many recipes one bottle lasts is filled in, once. Gas typed under "Gas, Upah,
+  dll." counts until both are known, never both
+- "Bahan Baku & Produksi" is marked "Masuk HPP" when choosing what an expense is
+  for. Fuel and the driver are selling costs: they lower the profit, not the HPP,
+  and are no longer suggested under "Gas, Upah, dll."
+- The brand of a stock material can be filled in with an expense too, with the
+  brands bought before one tap away. One material keeps one name in the recipes,
+  whichever brand is bought
+- A shop can be entered as "shop - owner", or as the owner alone when it has no
+  name; the forms say so
+- Scan Nota never picks a shop of another owner. When it isn't sure, it names the
+  shops that look alike and leaves the choice open
+- "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
+  isn't mixed up with the category "Lain-lain"
+
 ## 1.3.0 — 2027-01-02
 
 - Employees have a daily wage. Absensi adds up days worked × wage, and "Bayar

@@ -116,9 +116,9 @@ export default function CustomerManager({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari toko"
+            placeholder="Cari toko atau pemilik"
             className={`${inputClass} pl-9`}
-            aria-label="Cari toko"
+            aria-label="Cari toko atau pemilik"
           />
         </label>
         <Select
@@ -336,10 +336,11 @@ function CustomerForm({
       }}
       className="space-y-3 admin-card p-4"
     >
+      <p className="text-base text-ink/70 md:text-xs">Nama tokonya sama tapi beda pemilik: tulis Toko Mawar - Bu Ani. Tidak ada nama tokonya: tulis nama pemiliknya saja.</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block min-w-0">
-          <span className={labelClass}>Nama toko</span>
-          <input type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoFocus />
+          <span className={labelClass}>Nama toko / pemilik</span>
+          <input type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Toko Mawar - Bu Ani" className={inputClass} autoFocus />
         </label>
         <label className="block min-w-0">
           <span className={labelClass}>Kontak / alamat</span>

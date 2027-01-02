@@ -1,13 +1,77 @@
 import { prisma } from "@/lib/prisma";
-import { packOf, replayMovements, toMovement } from "@/lib/materials";
+import { daysBefore, packOf, replayMovements, todayWib, toMovement } from "@/lib/materials";
 import { sharedPerBatch, type HppData, type Ingredient, type SharedCost } from "@/lib/hpp";
 import type { ProductionRun } from "@/lib/batch-profit";
+import { MATERIAL_KEY } from "@/lib/cashbook";
+import { GAS_KEY, GAS_NAME, bottlePrice, withGas, type GasPrice } from "@/lib/gas-cost";
+import { WAGE_COST_DAYS, wageCost, withWages, type WageCost } from "@/lib/wage-cost";
 
 export type { HppData };
 
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+// Up to yesterday: today's attendance is marked before its production is.
+async function loadWageCost(): Promise<WageCost | null> {
+  const today = todayWib();
+  const since = daysBefore(today, WAGE_COST_DAYS);
+  const window = { gte: new Date(`${since}T00:00:00Z`), lt: new Date(`${today}T00:00:00Z`) };
+  const [firstDay, firstRun, people, runs] = await Promise.all([
+    prisma.attendance.aggregate({ where: { status: "MASUK" }, _min: { date: true } }),
+    prisma.production.aggregate({ _min: { date: true } }),
+    prisma.employee.findMany({
+      select: {
+        id: true,
+        wages: { select: { startDate: true, amount: true } },
+        attendance: { where: { status: "MASUK", date: window }, select: { date: true, wagePaid: true, wageExpenseId: true } },
+      },
+    }),
+    prisma.production.findMany({ where: { date: window }, select: { date: true, batches: true } }),
+  ]);
+  if (!firstDay._min.date || !firstRun._min.date) return null;
+  const from = [since, iso(firstDay._min.date), iso(firstRun._min.date)].sort().at(-1)!;
+  return wageCost(
+    people.map((p) => ({
+      wages: p.wages.map((w) => ({ from: iso(w.startDate), amount: w.amount })),
+      days: p.attendance.map((a) => ({ employeeId: p.id, date: iso(a.date), paid: a.wageExpenseId ? a.wagePaid : null })),
+    })),
+    runs.map((r) => ({ date: iso(r.date), batches: Number(r.batches) })),
+    from,
+    daysBefore(today, 1),
+  );
+}
+
+// The latest purchase of gas that says how many bottles it was. Expense.name is
+// compared exactly on MySQL, so the ways it was written before are listed.
+export async function loadGasPrice(): Promise<GasPrice | null> {
+  const e = await prisma.expense.findFirst({
+    where: {
+      category: { key: MATERIAL_KEY },
+      name: { in: [GAS_NAME, GAS_NAME.toLowerCase(), GAS_NAME.toUpperCase()] },
+      OR: [{ qty: { gt: 0 } }, { unitPrice: { gt: 0 } }],
+    },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    select: { date: true, qty: true, unitPrice: true, amount: true },
+  });
+  const price = e && bottlePrice({ qty: e.qty === null ? null : Number(e.qty), unitPrice: e.unitPrice, amount: e.amount });
+  return e && price ? { price, date: iso(e.date) } : null;
+}
+
+// How many recipes one bottle of gas lasts; null until it is filled in.
+export async function loadGasBatches(): Promise<number | null> {
+  const row = await prisma.sharedCost.findUnique({ where: { key: GAS_KEY }, select: { batches: true } });
+  return row && Number(row.batches);
+}
+
+// Electricity, … as typed, the gas at its latest price, and the wages from Absensi.
 export async function loadSharedCosts(): Promise<SharedCost[]> {
-  const rows = await prisma.sharedCost.findMany({ orderBy: { id: "asc" } });
-  return rows.map((c) => ({ id: c.id, name: c.name, amount: c.amount, batches: Number(c.batches) }));
+  const [rows, gasPrice, gasBatches, wages] = await Promise.all([
+    prisma.sharedCost.findMany({ where: { key: null }, orderBy: { id: "asc" } }),
+    loadGasPrice(),
+    loadGasBatches(),
+    loadWageCost(),
+  ]);
+  const typed = rows.map((c) => ({ id: c.id, name: c.name, amount: c.amount, batches: Number(c.batches) }));
+  return withWages(withGas(typed, gasPrice, gasBatches), wages);
 }
 
 const toIngredient = (i: {

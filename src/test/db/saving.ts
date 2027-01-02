@@ -8,12 +8,12 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adjustKas, saveOpening, saveTransaction } from "@/app/admin/accounts/actions";
 import { cancelWages, markAllPresent, payWages, saveEmployee, setAttendance } from "@/app/admin/attendance/actions";
-import { moveCategory, saveCategory, saveExpense } from "@/app/admin/cashbook/actions";
+import { deleteExpense, moveCategory, saveCategory, saveExpense } from "@/app/admin/cashbook/actions";
 import { reorderGalleryImages } from "@/app/admin/gallery/actions";
 import { addMaterial, addMovement, deleteMaterial, updateMaterial } from "@/app/admin/materials/actions";
 import { deleteProduction, saveProduction } from "@/app/admin/production-log/actions";
 import { createPriceTier, deletePriceTier, savePricePaste, saveTierPrices, updateFlavorPrices } from "@/app/admin/products/actions";
-import { savePackaging, saveRecipe, saveSharedCost } from "@/app/admin/recipes/actions";
+import { saveGasBatches, savePackaging, saveRecipe, saveSharedCost } from "@/app/admin/recipes/actions";
 import { deleteReceipt, saveReceipt, type ReceiptInput } from "@/app/admin/sales/actions";
 import { addPayment, deleteCustomer, mergeCustomer, saveCustomer, saveCustomerPrices, saveOpeningDebt } from "@/app/admin/sales/ledger-actions";
 import { saveSeasonPlan } from "@/app/admin/season/actions";
@@ -27,6 +27,8 @@ import { applyOpening } from "@/lib/opening/apply";
 import { parseOpening } from "@/lib/opening/schema";
 import { receiptStamp } from "@/lib/nota";
 import { leftoverNow } from "@/lib/packing-data";
+import { perBatch, sharedPerBatch } from "@/lib/hpp";
+import { loadGasPrice, loadSharedCosts } from "@/lib/hpp-data";
 import { loadFlows } from "@/lib/kas-data";
 import { replayMovements, toMovement } from "@/lib/materials";
 import { loadProfitYear } from "@/lib/profit-data";
@@ -267,7 +269,7 @@ describe("stock and production", () => {
     const run = { date: TODAY, flavorId: "wijen", batches: 2, packed: [{ sizeId: size["250gr"], qty: 10 }], leftoverKg: 0.35, leftoverUsedKg: 0, outputKg: null };
     expect(await saveProduction(run)).toMatchObject(ok);
     const made = await prisma.production.findFirstOrThrow({ orderBy: { id: "desc" }, include: { movements: true, packed: true, leftovers: true } });
-    expect(made).toMatchObject({ materialCost: 20_000, otherCost: 10_000, costComplete: true, packed: [{ qty: 10 }] });
+    expect(made).toMatchObject({ materialCost: 20_000, otherCost: Math.round((5_000 + sharedPerBatch(await loadSharedCosts())) * 2), costComplete: true, packed: [{ qty: 10 }] });
     expect(made.movements.map((m) => Number(m.qty)).sort()).toEqual([0.1, 2]);
     expect((await leftoverNow()).get("wijen")).toBeCloseTo(before + 0.35, 3);
     expect(await saveProduction({ ...run, id: made.id, batches: 1 })).toMatchObject(ok);
@@ -336,6 +338,14 @@ describe("prices, cash and people", () => {
     const category = await prisma.expenseCategory.findFirstOrThrow({ where: { name: "Sewa Uji" } });
     await moveCategory(category.id, -1);
     expect(await saveExpense({ date: TODAY, categoryId: category.id, name: "Sewa", qty: 1.5, unitPrice: 100_000, amount: 150_000, note: "" })).toMatchObject(ok);
+    const wages = await prisma.expenseCategory.findUniqueOrThrow({ where: { key: "UPAH" } });
+    const wage = { date: TODAY, categoryId: wages.id, name: "Upah", qty: null, unitPrice: null, amount: 50_000, note: "" };
+    expect((await saveExpense(wage)).ok).toBe(false); // only from Absensi
+    const rent = await prisma.expense.findFirstOrThrow({ where: { categoryId: category.id } });
+    expect((await saveExpense({ ...wage, id: rent.id })).ok).toBe(false);
+    const old = await prisma.expense.create({ data: { date: new Date(TODAY), categoryId: wages.id, name: "Upah", amount: 40_000 } });
+    expect(await saveExpense({ ...wage, id: old.id })).toMatchObject(ok); // one typed before can still be corrected
+    await prisma.expense.delete({ where: { id: old.id } });
     expect(await saveOpening(900_000_000, "2026-01-01")).toMatchObject(ok);
     expect(await saveTransaction({ date: TODAY, type: "MASUK", amount: 50_000, label: "Pemasukan lain", note: "" })).toMatchObject(ok);
     expect(await adjustKas(TODAY, 1_234_567)).toMatchObject(ok);
@@ -375,18 +385,45 @@ describe("prices, cash and people", () => {
     expect((await prisma.salesReceipt.findUniqueOrThrow({ where: { id } })).note).toBe("admin satu");
   });
 
-  it("counts a coconut by the piece and by its weight, and adds gas to a batch", async () => {
+  it("counts a coconut by the piece and by its weight, and adds electricity to a batch", async () => {
     expect(await addMaterial({ name: "Kelapa Uji", category: "BAHAN", unit: "pcs", minStock: 0 }, { qty: 20, totalPrice: 160_000 })).toMatchObject(ok);
     const { id } = await prisma.material.findUniqueOrThrow({ where: { name: "Kelapa Uji" } });
     const recipe = { yieldKg: 10, otherCost: 0, items: [{ materialId: id, qty: 2, unit: "kg" }] };
     expect((await saveRecipe("cocopandan", recipe)).ok).toBe(false); // how heavy is one?
     expect(await saveRecipe("cocopandan", { ...recipe, items: [{ ...recipe.items[0], pieceGrams: 400 }] })).toMatchObject(ok);
     expect((await updateMaterial(id, { name: "Kelapa Uji", category: "BAHAN", unit: "pcs", minStock: 0, pieceGrams: null })).ok).toBe(false);
-    expect(await saveSharedCost({ name: "Gas Uji", amount: 20_000, batches: 4 })).toMatchObject(ok);
-    expect((await saveSharedCost({ name: "gas uji", amount: 1_000, batches: 1 })).ok).toBe(false);
+    expect(await saveSharedCost({ name: "Listrik Uji", amount: 20_000, batches: 4 })).toMatchObject(ok);
+    expect((await saveSharedCost({ name: "listrik uji", amount: 1_000, batches: 1 })).ok).toBe(false);
+    expect((await saveSharedCost({ name: "Upah karyawan", amount: 300_000, batches: 6 })).ok).toBe(false); // from Absensi
+    const wages = (await loadSharedCosts()).find((c) => c.wages);
+    expect(wages?.amount).toBeGreaterThan(0);
     expect(await saveProduction({ date: TODAY, flavorId: "cocopandan", batches: 2, outputKg: 20, leftoverKg: 20, leftoverUsedKg: 0, packed: [], requestKey: crypto.randomUUID() })).toMatchObject(ok);
     const run = await prisma.production.findFirstOrThrow({ where: { flavorId: "cocopandan" }, orderBy: { id: "desc" }, include: { movements: true } });
-    expect([run.materialCost, run.otherCost, run.movements.map((m) => Number(m.qty))]).toEqual([80_000, 10_000, [10]]); // 4 kg = 10 coconuts
+    expect([run.materialCost, run.otherCost, run.movements.map((m) => Number(m.qty))]).toEqual([80_000, Math.round((5_000 + perBatch(wages!)) * 2), [10]]); // 4 kg = 10 coconuts
+  });
+
+  it("takes the latest price of a bottle of gas into the HPP", async () => {
+    const category = await prisma.expenseCategory.findUniqueOrThrow({ where: { key: "BAHAN" } });
+    const gas = async () => (await loadSharedCosts()).filter((c) => /gas/i.test(c.name)).map((c) => [c.amount, c.batches]);
+    await prisma.sharedCost.create({ data: { name: "Gas", amount: 600_000, batches: 60 } }); // typed in an older version
+    expect(await gas()).toEqual([[600_000, 60]]);
+    expect((await saveGasBatches(0)).ok).toBe(false);
+    expect(await saveGasBatches(5)).toMatchObject(ok);
+    expect(await saveGasBatches(4)).toMatchObject(ok);
+    const buy = { date: TODAY, categoryId: category.id, name: " gas ", qty: 6, unitPrice: null, amount: 132_000, note: "" };
+    expect((await saveExpense({ ...buy, qty: null })).ok).toBe(false); // how many bottles?
+    expect(await saveExpense(buy)).toMatchObject(ok);
+    expect(await gas()).toEqual([[22_000, 4]]); // and not the typed one as well
+    const bought = await prisma.expense.findFirstOrThrow({ where: { name: "Gas" }, orderBy: { id: "desc" } });
+    expect(await saveExpense({ ...buy, id: bought.id, amount: 150_000 })).toMatchObject(ok); // corrected
+    expect(await saveExpense({ ...buy, date: "2026-11-01", amount: 60_000 })).toMatchObject(ok); // an older one, entered later
+    const other = await prisma.expenseCategory.findFirstOrThrow({ where: { group: "RUMAH" } });
+    expect(await saveExpense({ ...buy, categoryId: other.id, qty: null, amount: 9_000 })).toMatchObject(ok); // for the kitchen at home
+    expect(await loadGasPrice()).toEqual({ price: 25_000, date: TODAY });
+    expect((await saveSharedCost({ name: "Gas elpiji", amount: 20_000, batches: 2 })).ok).toBe(false);
+    expect(await deleteExpense(bought.id)).toMatchObject(ok);
+    expect((await loadGasPrice())?.price).not.toBe(25_000);
+    await prisma.sharedCost.deleteMany({ where: { name: "Gas" } });
   });
 
   it("keeps attendance, accounts and the season plan", async () => {

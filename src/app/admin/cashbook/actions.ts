@@ -9,12 +9,14 @@ import { prisma } from "@/lib/prisma";
 import { anyCase } from "@/lib/database-provider";
 import { isAdmin } from "@/lib/require-admin";
 import { saveOnce } from "@/lib/save-once";
-import { MAX_AMOUNT, MAX_QTY, type ExpenseGroup } from "@/lib/cashbook";
+import { GAS_NAME, isGasPurchase } from "@/lib/gas-cost";
+import { MATERIAL_KEY, MAX_AMOUNT, MAX_QTY, WAGE_KEY, type ExpenseGroup } from "@/lib/cashbook";
 import { maxEntryDate } from "@/lib/sales-month";
 
 export type CashResult = { ok: boolean; error?: string };
 
 const DENIED: CashResult = { ok: false, error: "Tidak diizinkan." };
+const WAGES_ELSEWHERE = "Upah karyawan dibayar dari Absensi, lalu masuk Buku Kas sendiri.";
 const GROUPS: ExpenseGroup[] = ["USAHA", "RUMAH"];
 
 const isIsoDate = (s: string) =>
@@ -25,10 +27,14 @@ function fail(e: unknown): CashResult {
   return { ok: false, error: "Gagal menyimpan. Coba lagi." };
 }
 
-function revalidate() {
+// `gas`: its price is part of the HPP.
+function revalidate(gas = false) {
   revalidatePath("/admin/cashbook");
+  if (gas) {
+    for (const page of ["recipes", "production-log", "profit", "season"]) revalidatePath(`/admin/${page}`);
+  }
   // Keep the Google Sheets copies in step.
-  after(() => autoPushBooks("KEUANGAN"));
+  after(() => (gas ? autoPushBooks("KEUANGAN", "HPP") : autoPushBooks("KEUANGAN")));
 }
 
 // ---- entries -----------------------------------------------------------------
@@ -70,26 +76,33 @@ export async function saveExpense(input: ExpenseInput): Promise<CashResult> {
   if (!(await isAdmin())) return DENIED;
   const error = checkExpense(input);
   if (error) return { ok: false, error };
+  let gas = false;
   try {
     const category = await prisma.expenseCategory.findUnique({
       where: { id: Number(input.categoryId) },
-      select: { id: true, archived: true },
+      select: { id: true, archived: true, key: true },
     });
     if (!category) return { ok: false, error: "Kategori tidak ditemukan." };
+    const isGas = category.key === MATERIAL_KEY && isGasPurchase(input.name);
+    if (isGas && input.qty === null) return { ok: false, error: "Isi berapa tabung gasnya, supaya harga per tabungnya bisa masuk HPP." };
+    gas = isGas;
     const data = {
       date: new Date(`${input.date}T00:00:00Z`),
       categoryId: category.id,
-      name: input.name.trim().replace(/\s+/g, " "),
+      name: isGas ? GAS_NAME : input.name.trim().replace(/\s+/g, " "),
       qty: input.qty,
       unitPrice: input.unitPrice,
       amount: input.amount,
       note: String(input.note ?? "").trim(),
     };
     if (input.id) {
-      const found = await prisma.expense.findUnique({ where: { id: Number(input.id) }, select: { id: true } });
+      const found = await prisma.expense.findUnique({ where: { id: Number(input.id) }, select: { id: true, categoryId: true, name: true } });
       if (!found) return { ok: false, error: "Catatan sudah tidak ada. Muat ulang halaman." };
+      if (category.key === WAGE_KEY && found.categoryId !== category.id) return { ok: false, error: WAGES_ELSEWHERE };
       await prisma.expense.update({ where: { id: found.id }, data });
+      gas ||= isGasPurchase(found.name);
     } else {
+      if (category.key === WAGE_KEY) return { ok: false, error: WAGES_ELSEWHERE };
       if (category.archived) return { ok: false, error: "Kategori ini sudah diarsipkan." };
       const saved = await saveOnce({ key: input.requestKey, action: "saveExpense", content: data }, async (tx) => {
         await tx.expense.create({ data });
@@ -99,18 +112,21 @@ export async function saveExpense(input: ExpenseInput): Promise<CashResult> {
   } catch (e) {
     return fail(e);
   }
-  revalidate();
+  revalidate(gas);
   return { ok: true };
 }
 
 export async function deleteExpense(id: number): Promise<CashResult> {
   if (!(await isAdmin())) return DENIED;
+  let gas = false;
   try {
+    const found = await prisma.expense.findUnique({ where: { id: Number(id) }, select: { name: true } });
+    gas = !!found && isGasPurchase(found.name);
     await prisma.expense.deleteMany({ where: { id: Number(id) } });
   } catch (e) {
     return fail(e);
   }
-  revalidate();
+  revalidate(gas);
   return { ok: true };
 }
 

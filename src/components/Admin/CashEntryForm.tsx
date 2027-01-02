@@ -6,9 +6,11 @@ import { FiCheck, FiPlus } from "react-icons/fi";
 import { saveExpense } from "@/app/admin/cashbook/actions";
 import { addMovement } from "@/app/admin/materials/actions";
 import { formatRupiah } from "@/lib/flavors";
+import { GAS_NAME, isGasPurchase } from "@/lib/gas-cost";
 import { formatQty } from "@/lib/materials";
 import {
   MATERIAL_KEY,
+  entryCategories,
   lineTotal,
   nameKey,
   type CashCategory,
@@ -17,11 +19,12 @@ import {
 } from "@/lib/cashbook";
 import DatePicker from "@/components/DatePicker";
 import Spinner from "@/components/Spinner";
+import HppTag, { NotInHpp } from "./HppTag";
 import { inputClass } from "./MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 
-export type StockMaterial = { id: number; name: string; unit: string };
+export type StockMaterial = { id: number; name: string; unit: string; brands: string[] }; // brands bought lately
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const labelClass = "mb-1 block text-xs font-medium text-ink/70 max-md:text-base";
@@ -53,7 +56,7 @@ export default function CashEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
-  const active = categories.filter((c) => !c.archived || c.id === entry?.categoryId);
+  const active = entryCategories(categories, entry?.categoryId);
   const [date, setDate] = useState(entry?.date ?? defaultDate);
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? active[0]?.id ?? 0);
   const [name, setName] = useState(entry?.name ?? "");
@@ -62,6 +65,7 @@ export default function CashEntryForm({
   const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
   const [amountTyped, setAmountTyped] = useState(!!entry);
   const [note, setNote] = useState(entry?.note ?? "");
+  const [brand, setBrand] = useState(""); // stock purchases only
   const [toStock, setToStock] = useState(true);
   // Phones: the optional fields stay folded until asked for (or needed).
   const [more, setMore] = useState(!!entry && (entry.qty !== null || !!entry.note));
@@ -75,7 +79,11 @@ export default function CashEntryForm({
       : undefined;
   const stockMode = !!material && toStock;
 
-  const detail = more || !!material;
+  // The HPP needs the price of one bottle, so the number of bottles too.
+  const gas = isMaterialCategory && !material && isGasPurchase(name);
+  const unit = material?.unit ?? (gas ? "tabung" : null);
+
+  const detail = more || !!unit;
   const optional = detail ? "" : "max-md:hidden";
 
   const q = num(qty);
@@ -85,6 +93,9 @@ export default function CashEntryForm({
 
   const options = [
     ...(isMaterialCategory ? materials.map((m) => ({ value: m.name, label: `stok · ${m.unit}` })) : []),
+    ...(isMaterialCategory && ![...materials, ...suggestions.filter((s) => s.categoryId === categoryId)].some((x) => isGasPurchase(x.name))
+      ? [{ value: GAS_NAME, label: "per tabung" }]
+      : []),
     ...suggestions
       .filter((s) => s.categoryId === categoryId)
       .filter((s) => !(isMaterialCategory && materials.some((m) => nameKey(m.name) === nameKey(s.name))))
@@ -96,6 +107,7 @@ export default function CashEntryForm({
 
   function pickName(v: string) {
     setName(v);
+    setBrand("");
     if (entry) return;
     const s = suggestions.find((x) => x.categoryId === categoryId && nameKey(x.name) === nameKey(v));
     if (!s) return;
@@ -117,6 +129,7 @@ export default function CashEntryForm({
     setAmount("");
     setAmountTyped(false);
     setNote("");
+    setBrand("");
     setToStock(true);
     nameRef.current?.focus();
   }
@@ -133,6 +146,7 @@ export default function CashEntryForm({
     if (stockMode && (q === null || q <= 0)) {
       return setError(`Isi jumlah ${material!.name} (dalam ${material!.unit}) supaya stoknya bertambah.`);
     }
+    if (gas && (q === null || q <= 0)) return setError("Isi jumlah tabung gasnya, supaya harga per tabungnya masuk HPP.");
     const label = name.trim();
     start(async () => {
       try {
@@ -142,7 +156,7 @@ export default function CashEntryForm({
               date,
               qty: q!,
               totalPrice: Math.round(total),
-              brand: "",
+              brand: brand.trim(),
               supplier: "",
               note: note.trim(),
               requestKey: request.key(),
@@ -184,13 +198,14 @@ export default function CashEntryForm({
             type="button"
             onClick={() => setCategoryId(c.id)}
             aria-pressed={categoryId === c.id}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition max-md:min-h-12 max-md:rounded-2xl max-md:border-2 max-md:text-base max-md:leading-tight max-md:font-medium ${
+            className={`${c.key === MATERIAL_KEY ? "inline-flex flex-wrap items-center justify-center gap-1.5 max-md:col-span-2" : ""} cursor-pointer rounded-full border px-3 py-1 text-xs transition max-md:min-h-12 max-md:rounded-2xl max-md:border-2 max-md:text-base max-md:leading-tight max-md:font-medium ${
               categoryId === c.id
                 ? "border-terracotta bg-terracotta text-white"
                 : "border-brown/20 text-ink/70 hover:bg-cream-soft"
             }`}
           >
             {c.name}
+            {c.key === MATERIAL_KEY && <HppTag on={categoryId === c.id} />}
           </button>
         ))}
       </div>
@@ -227,7 +242,7 @@ export default function CashEntryForm({
           </datalist>
         </label>
         <label className={`max-md:order-6 sm:col-span-2 ${optional}`}>
-          <span className={labelClass}>Jumlah{material ? ` (${material.unit})` : ""}</span>
+          <span className={labelClass}>Jumlah{unit ? ` (${unit})` : ""}</span>
           <input
             type="number"
             min="0"
@@ -282,7 +297,18 @@ export default function CashEntryForm({
             <FiPlus /> Isi jumlah, harga satuan, atau catatan
           </button>
         )}
-        <label className={`col-span-2 max-md:order-7 ${optional} sm:col-span-8`}>
+        {stockMode && (
+          <label className="col-span-2 max-md:order-7 sm:col-span-3">
+            <span className={labelClass}>Merek</span>
+            <input maxLength={120} list={`${listId}-brand`} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="opsional" className={inputClass} />
+            <datalist id={`${listId}-brand`}>
+              {material!.brands.map((b) => (
+                <option key={b} value={b} />
+              ))}
+            </datalist>
+          </label>
+        )}
+        <label className={`col-span-2 max-md:order-7 ${optional} ${stockMode ? "sm:col-span-5" : "sm:col-span-8"}`}>
           <span className={labelClass}>Catatan</span>
           <input
             maxLength={200}
@@ -308,6 +334,8 @@ export default function CashEntryForm({
           </span>
         </label>
       )}
+
+      {isMaterialCategory && name.trim() && !material && !gas && !materials.some((m) => nameKey(m.name) === nameKey(name)) && <NotInHpp />}
 
       {error && (
         <p role="alert" className="text-sm text-terracotta">

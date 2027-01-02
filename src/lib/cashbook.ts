@@ -13,6 +13,8 @@ export const GROUP_LABEL: Record<ExpenseGroup, string> = {
 };
 
 export const MATERIAL_KEY = "BAHAN";
+// Filled by "Bayar upah" in Absensi only, so wages are never entered twice.
+export const WAGE_KEY = "UPAH";
 
 export type CashCategory = {
   id: number;
@@ -50,6 +52,10 @@ export function sortCategories(list: CashCategory[]): CashCategory[] {
       a.name.localeCompare(b.name)
   );
 }
+
+// The categories to choose from for a new entry. An old entry keeps its own.
+export const entryCategories = (list: CashCategory[], current?: number): CashCategory[] =>
+  list.filter((c) => c.id === current || (!c.archived && c.key !== WAGE_KEY));
 
 export type MonthSummary = {
   total: number;
@@ -123,6 +129,14 @@ export function suggestions(recent: Suggestion[]): Suggestion[] {
     if (k && !seen.has(k)) seen.set(k, { ...r, name: r.name.trim() });
   }
   return [...seen.values()];
+}
+
+// The brands of a material's purchases, newest first, each once however it was
+// written ("blueband", "Blueband ").
+export function brandsOf(bought: string[], max = 4): string[] {
+  const seen = new Map<string, string>();
+  for (const b of bought) if (nameKey(b) && !seen.has(nameKey(b))) seen.set(nameKey(b), b.trim());
+  return [...seen.values()].slice(0, max);
 }
 
 // Total from quantity × unit price, when both are given.

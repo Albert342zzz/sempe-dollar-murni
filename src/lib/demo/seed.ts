@@ -6,19 +6,21 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
+import { WAGE_KEY } from "@/lib/cashbook";
+import { GAS_KEY, GAS_NAME } from "@/lib/gas-cost";
 import { inStockUnit } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { demoAiCalls } from "./ai-calls";
 import { buildDemoData } from "./data";
 
-// What a batch costs besides its ingredients: Rp 60.000 for every flavor.
-const SHARED_COSTS = [
-  { name: "Upah karyawan", amount: 300_000, batches: 6 },
-  { name: "Gas", amount: 20_000, batches: 2 },
-];
-const SHARED_PER_BATCH = SHARED_COSTS.reduce((s, c) => s + c.amount / c.batches, 0);
+// What a batch costs besides its ingredients; the wages come from Absensi.
+// Gas: the price of a bottle comes from its purchases in the cash book.
+const GAS_PRICE = 20_000;
+const GAS_BATCHES = 2;
 const WAGE = 60_000;
+const WAGE_PER_BATCH = 140_000; // 5 people a day, about 2 batches
+const SHARED_PER_BATCH = GAS_PRICE / GAS_BATCHES + WAGE_PER_BATCH;
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -211,7 +213,7 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
     });
   }
 
-  await db.sharedCost.createMany({ data: SHARED_COSTS });
+  await db.sharedCost.create({ data: { key: GAS_KEY, name: GAS_NAME, amount: 0, batches: GAS_BATCHES } });
 
   await db.packagingItem.createMany({
     data: data.packaging.map((p) => {
@@ -426,7 +428,7 @@ async function seedCashBook(db: PrismaClient, now: Date) {
     if (!sunday) {
       // Wages come from the attendance (seedFinance).
       const gas = 4 + Math.floor(rand() * 8);
-      add(d, "Bahan Baku & Produksi", "gas", gas * 20_000, { qty: gas, unitPrice: 20_000 });
+      add(d, "Bahan Baku & Produksi", GAS_NAME, gas * GAS_PRICE, { qty: gas, unitPrice: GAS_PRICE });
       if (rand() < 0.3) add(d, "Bahan Baku & Produksi", "kelapa", 40 * 4_000, { qty: 40, unitPrice: 4_000 });
       if (rand() < 0.2) add(d, "Bahan Baku & Produksi", "telur", 200_000);
     }
@@ -473,7 +475,7 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   await db.employeeWage.createMany({ data: people.map((p) => ({ employeeId: p.id, startDate: start, amount: WAGE })) });
   const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
   const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
-  const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
+  const wageCategory = await db.expenseCategory.findUnique({ where: { key: WAGE_KEY }, select: { id: true } });
   const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number; note: string }[] = [];
   for (const d of days) {
     if (d.getUTCDay() === 0) continue; // Sunday off

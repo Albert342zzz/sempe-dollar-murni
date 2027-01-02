@@ -8,6 +8,8 @@
 // price (what restocking costs now). When anything is missing the HPP is
 // reported as incomplete instead of showing a partial, misleadingly low number.
 
+import type { GasPrice } from "@/lib/gas-cost";
+import type { WageCost } from "@/lib/wage-cost";
 import {
   MATERIAL_UNITS,
   type LastBuy,
@@ -43,7 +45,9 @@ export type RecipeData = {
 
 // Gas, wages, electricity: the same for every flavor. `amount` is spent once
 // per `batches` recipes ("one bottle of gas lasts 4 recipes").
-export type SharedCost = { id: number; name: string; amount: number; batches: number };
+// `wages`: worked out from Absensi (lib/wage-cost), not typed. `gas`: the price
+// comes from the latest purchase (lib/gas-cost).
+export type SharedCost = { id: number; name: string; amount: number; batches: number; wages?: WageCost; gas?: GasPrice };
 
 export const perBatch = (c: { amount: number; batches: number }) => (c.batches > 0 ? c.amount / c.batches : 0);
 export const sharedPerBatch = (costs: { amount: number; batches: number }[]) => costs.reduce((s, c) => s + perBatch(c), 0);

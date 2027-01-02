@@ -379,14 +379,14 @@ export default function SalesEntryManager(props: Props) {
             <DatePicker label="Tanggal" value={date} onChange={pickDate} max={maxDate} minYear={years[years.length - 1]} maxYear={years[0]} />
           </label>
           <label className="block">
-            <span className={labelClass}>Nama toko</span>
+            <span className={labelClass}>Nama toko / pemilik</span>
             <input
               type="text"
               list="sales-customers"
               maxLength={100}
               value={customer}
               onChange={(e) => changeCustomer(e.target.value)}
-              placeholder="mis. Toko Mawar Indah"
+              placeholder="mis. Toko Mawar - Bu Ani"
               className={inputClass}
             />
             <datalist id="sales-customers">
