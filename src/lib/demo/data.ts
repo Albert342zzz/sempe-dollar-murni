@@ -53,7 +53,7 @@ export type DemoSalesReport = {
   validRows: number;
   aiSummary: string;
   records: ParsedRecord[];
-  receipts: ParsedReceipt[]; // empty for the older monthly reports
+  receipts: ParsedReceipt[];
 };
 
 export type DemoOrder = {
@@ -150,8 +150,10 @@ function buildSales(rng: Rng, today: string): DemoSalesReport[] {
       totalQty: agg.totalQty,
       validRows: agg.validRows,
       aiSummary: templateInsight(agg, label),
-      records,
-      receipts: [],
+      // One monthly order per shop, on the 1st like sales without a date, so
+      // the stock and cash of the demo stay as they were.
+      records: records.map((r, k) => ({ ...r, receipt: SHOP_SHARE[(k * 7 + m * 3) % SHOP_SHARE.length] })),
+      receipts: SHOPS.map((customer) => ({ date: `${y}-${String(m).padStart(2, "0")}-01`, customer })),
     });
   });
 
@@ -204,6 +206,9 @@ const SHOPS = [
   "Toko Contoh Makmur", "Warung Contoh Bu Sri", "Oleh-oleh Contoh Jaya", "Toko Contoh Sentosa",
   "Kios Contoh Pasar", "Reseller Contoh Andi", "Toko Contoh Berkah", "Minimarket Contoh",
 ];
+
+// Which shop (index in SHOPS) buys: some much more than others.
+const SHOP_SHARE = [0, 3, 2, 0, 6, 1, 0, 4, 2, 5, 0, 3, 7, 2, 1, 6, 0];
 
 // ---------------------------------------------------------------- people
 

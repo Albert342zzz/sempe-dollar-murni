@@ -129,13 +129,10 @@ export default async function WagesPage({ searchParams }: { searchParams: Promis
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-lg leading-tight font-bold text-ink tabular-nums md:text-base">{r.noWage > 0 && r.total === 0 ? "–" : formatRupiah(r.total)}</p>
-                      {r.unpaid > 0 ? (
-                        <p className="text-sm font-medium text-red-600 tabular-nums">belum dibayar {formatRupiah(r.unpaid)}</p>
-                      ) : (
-                        r.total > 0 && <p className="text-sm font-medium text-olive">lunas</p>
-                      )}
+                      {r.unpaid === 0 && r.total > 0 && <p className="text-sm font-medium text-olive">lunas</p>}
                     </div>
                   </div>
+                  {r.unpaid > 0 && <p className="mt-1 text-base font-medium text-red-600 tabular-nums md:text-sm">Belum dibayar {formatRupiah(r.unpaid)}</p>}
                   {r.noWage > 0 && (
                     <p className="mt-2 text-base text-terracotta md:text-sm">
                       Gaji per hari belum diisi.{" "}

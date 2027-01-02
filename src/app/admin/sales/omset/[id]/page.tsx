@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowLeft, FiChevronRight } from "react-icons/fi";
+import { FiArrowLeft, FiChevronDown, FiChevronRight } from "react-icons/fi";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/flavors";
 import { MONTH_NAMES } from "@/lib/months";
@@ -15,7 +15,24 @@ import { buttonClass } from "@/components/Button";
 export const dynamic = "force-dynamic";
 
 const LATEST = 8;
+const TOP = 8;
 const longDate = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function Items({ rows }: { rows: { name: string; qty: number; amount: number }[] }) {
+  return (
+    <ul className="divide-y divide-brown/10">
+      {rows.map((p) => (
+        <li key={p.name} className="flex items-baseline justify-between gap-3 px-4 py-3">
+          <span className="min-w-0 text-base text-ink [overflow-wrap:anywhere] md:text-sm">
+            {p.name}
+            <span className="block text-ink/60 tabular-nums">{p.qty.toLocaleString("id-ID")} pcs</span>
+          </span>
+          <span className="shrink-0 text-base font-semibold text-ink tabular-nums md:text-sm">{formatRupiah(p.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 // One shop: sales per month, what it buys, and its latest receipts.
 export default async function ShopSalesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ y?: string }> }) {
@@ -92,17 +109,15 @@ export default async function ShopSalesDetail({ params, searchParams }: { params
             <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
               <section className="admin-card">
                 <h2 className={heading}>Yang dibeli</h2>
-                <ul className="divide-y divide-brown/10">
-                  {items.map((p) => (
-                    <li key={p.name} className="flex items-baseline justify-between gap-3 px-4 py-3">
-                      <span className="min-w-0 text-base text-ink [overflow-wrap:anywhere] md:text-sm">
-                        {p.name}
-                        <span className="block text-ink/60 tabular-nums">{p.qty.toLocaleString("id-ID")} pcs</span>
-                      </span>
-                      <span className="shrink-0 text-base font-semibold text-ink tabular-nums md:text-sm">{formatRupiah(p.amount)}</span>
-                    </li>
-                  ))}
-                </ul>
+                <Items rows={items.slice(0, TOP)} />
+                {items.length > TOP && (
+                  <details className="group border-t border-brown/10">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 px-4 text-base font-semibold text-terracotta md:text-sm">
+                      <FiChevronDown aria-hidden className="transition group-open:rotate-180" /> {items.length - TOP} barang lainnya
+                    </summary>
+                    <Items rows={items.slice(TOP)} />
+                  </details>
+                )}
               </section>
 
               <section className="admin-card">

@@ -59,7 +59,9 @@ export default function SpecialPrices({ shop, catalog, tierName, tierList, curre
                 </p>
                 <p className="text-base tabular-nums md:text-sm">
                   <span className="font-semibold text-ink">{formatRupiah(g.price)}</span>
-                  {usual(g.flavorIds, g.sizeId) && <span className="text-ink/60"> · biasanya {usual(g.flavorIds, g.sizeId)}</span>}
+                  {usual(g.flavorIds, g.sizeId) && <span className="text-ink/60 max-md:block">
+                      <span className="max-md:hidden"> · </span>biasanya {usual(g.flavorIds, g.sizeId)}
+                    </span>}
                 </p>
               </div>
               <button type="button" disabled={pending} onClick={() => setForm(g)} aria-label={`Ubah harga ${names(g)} ${sizeLabel(g.sizeId)}`} className="tap rounded-lg p-3 text-lg text-ink/60 hover:bg-cream-soft">

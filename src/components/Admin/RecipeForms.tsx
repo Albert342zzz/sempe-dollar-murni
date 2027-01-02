@@ -118,7 +118,7 @@ function IngredientRows({
             {/* Coconut is kept per pcs but used in kg: what does one weigh? */}
             {selected && needsPieceWeight(r.unit, selected) && (
               <label className="flex basis-full flex-wrap items-center gap-2 rounded-xl bg-gold/15 px-3 py-2 text-base text-brown sm:text-sm">
-                <span className="min-w-0 flex-1 basis-40">Rata-rata berat 1 {isWeight(selected.unit) ? "pcs" : selected.unit} {selected.name}</span>
+                <span className="min-w-0 flex-1 basis-40">Rata-rata berat 1 {isWeight(selected.unit) ? "pcs" : selected.unit} {selected.name} (gram)</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -131,7 +131,6 @@ function IngredientRows({
                   placeholder="mis. 400"
                   className={`${inputClass} !w-28 shrink-0 !bg-white`}
                 />
-                gram
               </label>
             )}
           </div>

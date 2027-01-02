@@ -59,7 +59,7 @@ export default async function ShopSalesPage({ searchParams }: { searchParams: Pr
         </div>
 
         <StatGrid className="md:grid-cols-2">
-          <StatCard label={`Omset ${period}`} value={formatRupiah(total)} sub={`${named.length} toko`} />
+          <StatCard label={`Omset ${period}`} value={formatRupiah(total)} sub={named.length > 0 ? `${named.length} toko` : undefined} />
           <StatCard label={yearly ? `Tahun ${year - 1}` : monthLabel(before.month, before.year)} value={formatRupiah(sumAmount(previous))} />
         </StatGrid>
 

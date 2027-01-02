@@ -104,9 +104,10 @@ export async function seedDemo(db: PrismaClient, now = new Date()) {
         aiSummary: r.aiSummary,
       },
     });
-    // Every 6th receipt is left unpaid (fully or 60%), like shops that pay later.
+    // Every 6th receipt of this month is left unpaid (fully or 60%), like shops that pay later.
+    const current = r === data.salesReports.at(-1);
     const totals = r.receipts.map((_, i) => r.records.filter((x) => x.receipt === i).reduce((s, x) => s + x.amount, 0));
-    const debts = r.receipts.map((_, i) => (++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
+    const debts = r.receipts.map((_, i) => (current && ++receiptNo % 6 === 0 ? (receiptNo % 12 === 0 ? totals[i] : Math.round(totals[i] * 0.6)) : 0));
     const prefix = `${r.periodYear}-${String(r.periodMonth).padStart(2, "0")}-`;
     await db.salesReceipt.createMany({
       data: r.receipts.map((rc, i) => ({

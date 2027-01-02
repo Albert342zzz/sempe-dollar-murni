@@ -379,7 +379,7 @@ function EmployeeRow({
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink max-md:text-lg">{employee.name}</p>
           <p className={`text-sm ${day?.paid ? "font-medium text-olive" : wage === null ? "text-terracotta" : "text-ink/70"}`}>
-            {day?.paid ? `✓ Upah ${formatRupiah(day.paid.amount)} dibayar` : wage === null ? "Gaji belum diisi" : `${formatRupiah(wage)}/hari`}
+            {day?.paid ? "✓ Upah dibayar" : wage === null ? "Gaji belum diisi" : `${formatRupiah(wage)}/hari`}
           </p>
           <p className="text-xs text-ink/50">
             {opening && <span>{opening}</span>}

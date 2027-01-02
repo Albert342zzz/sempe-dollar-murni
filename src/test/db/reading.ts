@@ -50,7 +50,7 @@ describe("calculations", () => {
     "kas-flows-mid-month": () => loadFlows("2026-09-02"),
     "stock-ledger": async () => {
       const { moves, sales } = await loadStockLedger("2026-11-19");
-      const sorted = <T extends { date: string; key: string }>(rows: T[]) => [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+      const sorted = <T extends { date: string; key: string; qty: number }>(rows: T[]) => [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.qty - b.qty);
       return { moves: sorted(moves), sales: sorted(sales) };
     },
     "hpp-data": loadHppData,

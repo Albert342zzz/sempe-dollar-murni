@@ -338,7 +338,7 @@ export default function ProductionLog({ month, today, recipes, materials, sizes,
                 <div className="flex items-center justify-between gap-2 bg-cream-soft px-3 py-2">
                   <p className="text-base font-medium text-ink md:text-sm">Biaya produksi ini</p>
                   <Link href="/admin/recipes?tab=costs" className={`${textLink} inline-flex min-h-11 items-center text-base md:min-h-0 md:text-sm`}>
-                    Atur gas, upah, dll.
+                    Atur biaya
                   </Link>
                 </div>
                 <dl className="space-y-1.5 px-3 py-2.5 text-base text-ink/80 tabular-nums md:text-sm">
