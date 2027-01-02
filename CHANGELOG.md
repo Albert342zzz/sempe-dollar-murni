@@ -17,6 +17,9 @@ What changed in each version that went to production. How versions work:
 - "Bahan Baku & Produksi" is marked "Masuk HPP" when choosing what an expense is
   for. Fuel and the driver are selling costs: they lower the profit, not the HPP,
   and are no longer suggested under "Gas, Upah, dll."
+- The brand of a stock material can be filled in with an expense too, with the
+  brands bought before one tap away. One material keeps one name in the recipes,
+  whichever brand is bought
 - "Lainnya (tulis sendiri)" is now "Tidak ada di daftar (tulis sendiri)", so it
   isn't mixed up with the category "Lain-lain"
 

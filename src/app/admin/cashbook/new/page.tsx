@@ -3,6 +3,7 @@ import { entryCategories, sortCategories, suggestions } from "@/lib/cashbook";
 import { loadGasBatches } from "@/lib/hpp-data";
 import { todayWib } from "@/lib/materials";
 import { prisma } from "@/lib/prisma";
+import { loadStockChoices } from "@/lib/stock-choices";
 import { isDateInMonth, maxEntryDate, monthOf } from "@/lib/sales-month";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
       take: 500,
       select: { name: true, categoryId: true, unitPrice: true, amount: true },
     }),
-    prisma.material.findMany({ where: { archived: false }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true } }),
+    loadStockChoices(),
     loadGasBatches(),
   ]);
   const max = maxEntryDate();

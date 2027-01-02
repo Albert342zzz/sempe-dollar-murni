@@ -24,7 +24,7 @@ import { inputClass } from "./MaterialForms";
 import { useRequestKey } from "@/components/Admin/use-request-key";
 import { buttonClass } from "@/components/Button";
 
-export type StockMaterial = { id: number; name: string; unit: string };
+export type StockMaterial = { id: number; name: string; unit: string; brands: string[] }; // brands bought lately
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const labelClass = "mb-1 block text-xs font-medium text-ink/70 max-md:text-base";
@@ -65,6 +65,7 @@ export default function CashEntryForm({
   const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
   const [amountTyped, setAmountTyped] = useState(!!entry);
   const [note, setNote] = useState(entry?.note ?? "");
+  const [brand, setBrand] = useState(""); // stock purchases only
   const [toStock, setToStock] = useState(true);
   // Phones: the optional fields stay folded until asked for (or needed).
   const [more, setMore] = useState(!!entry && (entry.qty !== null || !!entry.note));
@@ -106,6 +107,7 @@ export default function CashEntryForm({
 
   function pickName(v: string) {
     setName(v);
+    setBrand("");
     if (entry) return;
     const s = suggestions.find((x) => x.categoryId === categoryId && nameKey(x.name) === nameKey(v));
     if (!s) return;
@@ -127,6 +129,7 @@ export default function CashEntryForm({
     setAmount("");
     setAmountTyped(false);
     setNote("");
+    setBrand("");
     setToStock(true);
     nameRef.current?.focus();
   }
@@ -153,7 +156,7 @@ export default function CashEntryForm({
               date,
               qty: q!,
               totalPrice: Math.round(total),
-              brand: "",
+              brand: brand.trim(),
               supplier: "",
               note: note.trim(),
               requestKey: request.key(),
@@ -294,7 +297,18 @@ export default function CashEntryForm({
             <FiPlus /> Isi jumlah, harga satuan, atau catatan
           </button>
         )}
-        <label className={`col-span-2 max-md:order-7 ${optional} sm:col-span-8`}>
+        {stockMode && (
+          <label className="col-span-2 max-md:order-7 sm:col-span-3">
+            <span className={labelClass}>Merek</span>
+            <input maxLength={120} list={`${listId}-brand`} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="opsional" className={inputClass} />
+            <datalist id={`${listId}-brand`}>
+              {material!.brands.map((b) => (
+                <option key={b} value={b} />
+              ))}
+            </datalist>
+          </label>
+        )}
+        <label className={`col-span-2 max-md:order-7 ${optional} ${stockMode ? "sm:col-span-5" : "sm:col-span-8"}`}>
           <span className={labelClass}>Catatan</span>
           <input
             maxLength={200}
