@@ -3,7 +3,7 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
-## 1.3.0 — in progress
+## 1.3.0 — 2027-01-02
 
 - Employees have a daily wage. Absensi adds up days worked × wage, and "Bayar
   upah" pays the chosen people and writes the expense in Buku Kas by itself. A
