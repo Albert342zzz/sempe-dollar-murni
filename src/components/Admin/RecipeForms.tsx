@@ -264,7 +264,7 @@ export function RecipeModal({
             </Field>
             <Field
               label="Biaya khusus rasa ini (Rp)"
-              hint={`Boleh kosong. Gas, upah, dll. untuk semua rasa diisi di Biaya Produksi${shared > 0 ? ` (sekarang ${formatRupiah(Math.round(shared))} per adonan)` : ""}.`}
+              hint={`Boleh kosong. Gas, listrik, dll. diisi di tab Gas, Upah, dll., dan upah dihitung dari Absensi${shared > 0 ? ` (sekarang ${formatRupiah(Math.round(shared))} per adonan)` : ""}.`}
             >
               <input
                 type="number"

@@ -3,6 +3,14 @@
 What changed in each version that went to production. How versions work:
 [docs/releases.md](./docs/releases.md).
 
+## 1.4.0 — in progress
+
+- Wages have one place: Absensi. "Upah Karyawan" can't be picked any more for a
+  new expense; "Bayar upah" still writes it in Buku Kas by itself
+- The HPP takes the wages from Absensi: what the days worked in the last 30 days
+  cost, divided by the recipes made in that time. Wages typed under "Gas, Upah,
+  dll." count until there is enough to calculate with, never both
+
 ## 1.3.0 — 2027-01-02
 
 - Employees have a daily wage. Absensi adds up days worked × wage, and "Bayar

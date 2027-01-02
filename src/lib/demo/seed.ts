@@ -6,19 +6,20 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { flavors, sizes, priceBySize } from "@/lib/flavors";
+import { WAGE_KEY } from "@/lib/cashbook";
 import { inStockUnit } from "@/lib/hpp";
 import { GENERAL_TIER_LABEL } from "@/lib/price-tiers";
 import { LEBARAN, defaultStart, seasonYear } from "@/lib/season";
 import { demoAiCalls } from "./ai-calls";
 import { buildDemoData } from "./data";
 
-// What a batch costs besides its ingredients: Rp 60.000 for every flavor.
+// What a batch costs besides its ingredients; the wages come from Absensi.
 const SHARED_COSTS = [
-  { name: "Upah karyawan", amount: 300_000, batches: 6 },
   { name: "Gas", amount: 20_000, batches: 2 },
 ];
-const SHARED_PER_BATCH = SHARED_COSTS.reduce((s, c) => s + c.amount / c.batches, 0);
 const WAGE = 60_000;
+const WAGE_PER_BATCH = 140_000; // 5 people a day, about 2 batches
+const SHARED_PER_BATCH = SHARED_COSTS.reduce((s, c) => s + c.amount / c.batches, WAGE_PER_BATCH);
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -473,7 +474,7 @@ async function seedFinance(db: PrismaClient, now: Date, shops: { id: number; nam
   await db.employeeWage.createMany({ data: people.map((p) => ({ employeeId: p.id, startDate: start, amount: WAGE })) });
   const reasons = ["sakit", "acara keluarga", "keperluan pribadi"];
   const marks: { employeeId: number; date: Date; status: "MASUK" | "IJIN"; note: string }[] = [];
-  const wageCategory = await db.expenseCategory.findUnique({ where: { key: "UPAH" }, select: { id: true } });
+  const wageCategory = await db.expenseCategory.findUnique({ where: { key: WAGE_KEY }, select: { id: true } });
   const wages: { date: Date; categoryId: number; name: string; qty: number; unitPrice: number; amount: number; note: string }[] = [];
   for (const d of days) {
     if (d.getUTCDay() === 0) continue; // Sunday off

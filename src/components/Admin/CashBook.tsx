@@ -27,6 +27,8 @@ import { MONTH_NAMES } from "@/lib/months";
 import { defaultEntryDate, type YearMonth } from "@/lib/sales-month";
 import {
   GROUP_LABEL,
+  MATERIAL_KEY,
+  WAGE_KEY,
   byDay,
   summarize,
   yearRecap,
@@ -415,7 +417,7 @@ function MonthCard({ total, business, household, sales }: { total: number; busin
 }
 
 function CategoryIcon({ category }: { category?: CashCategory }) {
-  const Icon = category?.key === "BAHAN" ? FiLayers : category?.group === "RUMAH" ? FiHome : FiBriefcase;
+  const Icon = category?.key === MATERIAL_KEY ? FiLayers : category?.group === "RUMAH" ? FiHome : FiBriefcase;
   return (
     <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-terracotta/10 text-xl text-terracotta">
       <Icon />
@@ -633,7 +635,7 @@ function CategoryManager({
                       {c.name}
                       {c.key && (
                         <span className="ml-2 text-xs font-normal text-ink/50">
-                          {c.key === "BAHAN" ? "bawaan · pembelian stok masuk sini" : "bawaan"}
+                          {c.key === MATERIAL_KEY ? "bawaan · pembelian stok masuk sini" : c.key === WAGE_KEY ? "bawaan · terisi dari Bayar upah di Absensi" : "bawaan"}
                         </span>
                       )}
                     </p>

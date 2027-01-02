@@ -13,6 +13,8 @@ export const GROUP_LABEL: Record<ExpenseGroup, string> = {
 };
 
 export const MATERIAL_KEY = "BAHAN";
+// Filled by "Bayar upah" in Absensi only, so wages are never entered twice.
+export const WAGE_KEY = "UPAH";
 
 export type CashCategory = {
   id: number;
@@ -50,6 +52,10 @@ export function sortCategories(list: CashCategory[]): CashCategory[] {
       a.name.localeCompare(b.name)
   );
 }
+
+// The categories to choose from for a new entry. An old entry keeps its own.
+export const entryCategories = (list: CashCategory[], current?: number): CashCategory[] =>
+  list.filter((c) => c.id === current || (!c.archived && c.key !== WAGE_KEY));
 
 export type MonthSummary = {
   total: number;

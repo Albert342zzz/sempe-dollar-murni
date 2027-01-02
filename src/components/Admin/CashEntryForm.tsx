@@ -9,6 +9,7 @@ import { formatRupiah } from "@/lib/flavors";
 import { formatQty } from "@/lib/materials";
 import {
   MATERIAL_KEY,
+  entryCategories,
   lineTotal,
   nameKey,
   type CashCategory,
@@ -53,7 +54,7 @@ export default function CashEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
-  const active = categories.filter((c) => !c.archived || c.id === entry?.categoryId);
+  const active = entryCategories(categories, entry?.categoryId);
   const [date, setDate] = useState(entry?.date ?? defaultDate);
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? active[0]?.id ?? 0);
   const [name, setName] = useState(entry?.name ?? "");

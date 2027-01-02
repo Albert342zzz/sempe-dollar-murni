@@ -27,6 +27,8 @@ import { applyOpening } from "@/lib/opening/apply";
 import { parseOpening } from "@/lib/opening/schema";
 import { receiptStamp } from "@/lib/nota";
 import { leftoverNow } from "@/lib/packing-data";
+import { perBatch, sharedPerBatch } from "@/lib/hpp";
+import { loadSharedCosts } from "@/lib/hpp-data";
 import { loadFlows } from "@/lib/kas-data";
 import { replayMovements, toMovement } from "@/lib/materials";
 import { loadProfitYear } from "@/lib/profit-data";
@@ -267,7 +269,7 @@ describe("stock and production", () => {
     const run = { date: TODAY, flavorId: "wijen", batches: 2, packed: [{ sizeId: size["250gr"], qty: 10 }], leftoverKg: 0.35, leftoverUsedKg: 0, outputKg: null };
     expect(await saveProduction(run)).toMatchObject(ok);
     const made = await prisma.production.findFirstOrThrow({ orderBy: { id: "desc" }, include: { movements: true, packed: true, leftovers: true } });
-    expect(made).toMatchObject({ materialCost: 20_000, otherCost: 10_000, costComplete: true, packed: [{ qty: 10 }] });
+    expect(made).toMatchObject({ materialCost: 20_000, otherCost: Math.round((5_000 + sharedPerBatch(await loadSharedCosts())) * 2), costComplete: true, packed: [{ qty: 10 }] });
     expect(made.movements.map((m) => Number(m.qty)).sort()).toEqual([0.1, 2]);
     expect((await leftoverNow()).get("wijen")).toBeCloseTo(before + 0.35, 3);
     expect(await saveProduction({ ...run, id: made.id, batches: 1 })).toMatchObject(ok);
@@ -336,6 +338,14 @@ describe("prices, cash and people", () => {
     const category = await prisma.expenseCategory.findFirstOrThrow({ where: { name: "Sewa Uji" } });
     await moveCategory(category.id, -1);
     expect(await saveExpense({ date: TODAY, categoryId: category.id, name: "Sewa", qty: 1.5, unitPrice: 100_000, amount: 150_000, note: "" })).toMatchObject(ok);
+    const wages = await prisma.expenseCategory.findUniqueOrThrow({ where: { key: "UPAH" } });
+    const wage = { date: TODAY, categoryId: wages.id, name: "Upah", qty: null, unitPrice: null, amount: 50_000, note: "" };
+    expect((await saveExpense(wage)).ok).toBe(false); // only from Absensi
+    const rent = await prisma.expense.findFirstOrThrow({ where: { categoryId: category.id } });
+    expect((await saveExpense({ ...wage, id: rent.id })).ok).toBe(false);
+    const old = await prisma.expense.create({ data: { date: new Date(TODAY), categoryId: wages.id, name: "Upah", amount: 40_000 } });
+    expect(await saveExpense({ ...wage, id: old.id })).toMatchObject(ok); // one typed before can still be corrected
+    await prisma.expense.delete({ where: { id: old.id } });
     expect(await saveOpening(900_000_000, "2026-01-01")).toMatchObject(ok);
     expect(await saveTransaction({ date: TODAY, type: "MASUK", amount: 50_000, label: "Pemasukan lain", note: "" })).toMatchObject(ok);
     expect(await adjustKas(TODAY, 1_234_567)).toMatchObject(ok);
@@ -384,9 +394,12 @@ describe("prices, cash and people", () => {
     expect((await updateMaterial(id, { name: "Kelapa Uji", category: "BAHAN", unit: "pcs", minStock: 0, pieceGrams: null })).ok).toBe(false);
     expect(await saveSharedCost({ name: "Gas Uji", amount: 20_000, batches: 4 })).toMatchObject(ok);
     expect((await saveSharedCost({ name: "gas uji", amount: 1_000, batches: 1 })).ok).toBe(false);
+    expect((await saveSharedCost({ name: "Upah karyawan", amount: 300_000, batches: 6 })).ok).toBe(false); // from Absensi
+    const wages = (await loadSharedCosts()).find((c) => c.wages);
+    expect(wages?.amount).toBeGreaterThan(0);
     expect(await saveProduction({ date: TODAY, flavorId: "cocopandan", batches: 2, outputKg: 20, leftoverKg: 20, leftoverUsedKg: 0, packed: [], requestKey: crypto.randomUUID() })).toMatchObject(ok);
     const run = await prisma.production.findFirstOrThrow({ where: { flavorId: "cocopandan" }, orderBy: { id: "desc" }, include: { movements: true } });
-    expect([run.materialCost, run.otherCost, run.movements.map((m) => Number(m.qty))]).toEqual([80_000, 10_000, [10]]); // 4 kg = 10 coconuts
+    expect([run.materialCost, run.otherCost, run.movements.map((m) => Number(m.qty))]).toEqual([80_000, Math.round((5_000 + perBatch(wages!)) * 2), [10]]); // 4 kg = 10 coconuts
   });
 
   it("keeps attendance, accounts and the season plan", async () => {

@@ -6,6 +6,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { inStockUnit, isWeight, needsPieceWeight, unitsFor, type Ingredient } from "@/lib/hpp";
+import { isWageName } from "@/lib/wage-cost";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type RecipeResult = { ok: boolean; error?: string };
@@ -186,6 +187,7 @@ export async function saveSharedCost(input: SharedCostInput): Promise<RecipeResu
   if (!(await isAdmin())) return DENIED;
   const name = String(input.name ?? "").trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) return { ok: false, error: "Isi nama biayanya, mis. Gas." };
+  if (isWageName(name)) return { ok: false, error: "Upah tidak diisi di sini. Hitungannya otomatis dari Absensi." };
   if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_COST) return { ok: false, error: "Jumlah uang tidak valid." };
   if (!Number.isFinite(input.batches) || input.batches < 0.1 || input.batches > 100_000) return { ok: false, error: "Jumlah resep tidak valid." };
   try {
