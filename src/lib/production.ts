@@ -64,9 +64,9 @@ export function batchUsage(
 }
 
 // Packaging that filling `packed` takes out of stock, from "Kemasan per Ukuran".
-// Unlike ingredients, a shortage never stops saving: the packages are already
-// filled, so the stock goes below zero until the purchase or a count is entered.
-// Packaging that was never counted has no stock to take from and is left out.
+// As with ingredients, a shortage never stops saving: the stock goes below zero
+// until the purchase or a count is entered. Unlike ingredients, packaging that
+// was never counted has no stock to take from and is left out.
 export function packagingUse(
   packed: Packed[],
   packaging: Map<number, Ingredient[]>, // size id -> items for one package

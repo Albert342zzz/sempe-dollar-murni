@@ -7,7 +7,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { saveOnce } from "@/lib/save-once";
-import { formatDay, formatQty, isIsoDate, replayMovements, toMovement, todayWib } from "@/lib/materials";
+import { isIsoDate, replayMovements, toMovement, todayWib } from "@/lib/materials";
 import { batchUsage, checkBatches, formatBatches, packagingUse, type StockMaterial } from "@/lib/production";
 import { loadSharedCosts } from "@/lib/hpp-data";
 import { sharedPerBatch } from "@/lib/hpp";
@@ -100,7 +100,9 @@ export async function saveProduction(input: ProductionInput): Promise<Production
           await tx.leftoverMovement.deleteMany({ where: { productionId: old.id } });
         }
 
-        // Stock and average price as of the production date.
+        // Stock and average price as of the production date. The run has already
+        // been made, so a shortage never stops saving: the stock goes below zero
+        // until the purchase or a count is entered.
         const materials = await tx.material.findMany({ where: { id: { in: ids } }, include: { movements: true } });
         const stock = new Map<number, StockMaterial>(
           materials.map((m) => {
@@ -137,19 +139,6 @@ export async function saveProduction(input: ProductionInput): Promise<Production
         await tx.leftoverMovement.createMany({
           data: leftoverRows(leftoverUsedKg, leftoverKg).map((qtyKg) => ({ date: data.date, flavorId: flavor.id, qtyKg, productionId: run.id })),
         });
-
-        // Ingredients may never go below zero, also not on later dates.
-        const short: string[] = [];
-        for (const m of materials.filter((m) => items.some((i) => i.materialId === m.id))) {
-          const rows = await tx.materialMovement.findMany({ where: { materialId: m.id } });
-          const { history, negativeOn } = replayMovements(rows.map(toMovement));
-          if (!negativeOn) continue;
-          const lowest = Math.min(...history.map((h) => h.balance));
-          short.push(`${m.name} kurang ${formatQty(-lowest)} ${m.unit} (pada ${formatDay(negativeOn)})`);
-        }
-        if (short.length) {
-          throw new UserError(`Stok tidak cukup: ${short.join("; ")}. Catat pembelian atau stok opname dulu.`);
-        }
       },
       { timeout: 20_000 }
     );

@@ -11,19 +11,18 @@ export const qtyWithPacks = (qty: number, unit: string, pack: Pack | null) => {
   return packs ? `${formatQty(qty)} ${unit} (${packs})` : `${formatQty(qty)} ${unit}`;
 };
 
-// `soft` (packaging): a shortage is only a reminder, saving goes on; and no
-// "0,05 rol" for a handful of labels.
-export function UsageRows({ rows, soft = false }: { rows: UsageRow[]; soft?: boolean }) {
+// A shortage is only a reminder, saving goes on. `packaging`: no "0,05 rol"
+// for a handful of labels.
+export function UsageRows({ rows, packaging = false }: { rows: UsageRow[]; packaging?: boolean }) {
   return (
     <ul className="divide-y divide-brown/10">
       {rows.map((r) => {
         const short = r.after < 0;
-        const tone = soft ? "text-amber-900" : "text-red-700";
         return (
-          <li key={r.materialId} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-base md:text-sm ${short ? (soft ? "bg-amber-50" : "bg-red-50") : ""}`}>
+          <li key={r.materialId} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-base md:text-sm ${short ? "bg-amber-50" : ""}`}>
             <span className="min-w-0 flex-1 font-medium text-ink">{r.name}</span>
-            <span className="tabular-nums text-ink">−{qtyWithPacks(r.qty, r.unit, soft && r.pack && r.qty < r.pack.size ? null : r.pack)}</span>
-            <span className={`w-full text-sm tabular-nums sm:w-auto md:text-xs ${short ? `font-medium ${tone}` : "text-ink/60"}`}>
+            <span className="tabular-nums text-ink">−{qtyWithPacks(r.qty, r.unit, packaging && r.pack && r.qty < r.pack.size ? null : r.pack)}</span>
+            <span className={`w-full text-sm tabular-nums sm:w-auto md:text-xs ${short ? "font-medium text-amber-900" : "text-ink/60"}`}>
               {short ? (
                 <>
                   stok {formatQty(Math.max(0, r.available))} {r.unit}, kurang {formatQty(-r.after)} {r.unit} ·{" "}
@@ -49,7 +48,7 @@ export function PackagingUsage({ use, sizeLabel }: { use: ReturnType<typeof pack
   return (
     <div className="overflow-hidden rounded-xl border border-brown/10 bg-cream">
       <p className="bg-cream-soft px-3 py-2 text-base font-medium text-ink md:text-sm">Kemasan yang dipotong dari stok</p>
-      {rows.length > 0 && <UsageRows rows={rows} soft />}
+      {rows.length > 0 && <UsageRows rows={rows} packaging />}
       {(uncounted.length > 0 || unsetSizes.length > 0) && (
         <div className="space-y-1 border-t border-brown/10 px-3 py-2 text-sm text-ink/70 md:text-xs">
           {uncounted.length > 0 && (

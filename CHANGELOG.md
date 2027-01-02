@@ -25,6 +25,11 @@ What changed in each version that went to production. How versions work:
 - Open admin pages update themselves within seconds when another admin saves
   something. A nota that someone else changed meanwhile is not overwritten
 
+## 1.2.1 — 2027-01-02
+
+- Catat Produksi can be saved when an ingredient is short. Its stock goes below
+  zero until the purchase or a stock count is entered; the form says which one
+
 ## 1.2.0 — 2027-01-01
 
 - A whole price list can be pasted at once on the Produk page, for the general
