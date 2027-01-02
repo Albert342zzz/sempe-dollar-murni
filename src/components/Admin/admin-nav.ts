@@ -33,6 +33,7 @@ import {
   FiCheckSquare,
   FiTarget,
   FiCpu,
+  FiAward,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { ONLINE_ORDERS } from "@/lib/features";
@@ -51,6 +52,7 @@ export const NAV: (NavItem | NavGroup)[] = [
       { icon: FiEdit3, label: "Nota", href: "/admin/sales" },
       { icon: FiCreditCard, label: "Piutang", href: "/admin/sales/piutang" },
       { icon: FiHome, label: "Toko", href: "/admin/sales/toko" },
+      { icon: FiAward, label: "Omset per Toko", href: "/admin/sales/omset" },
       { icon: FiFileText, label: "Laporan", href: "/admin/reports" },
       { icon: FiTrendingUp, label: "Analitik", href: "/admin/analytics" },
     ],

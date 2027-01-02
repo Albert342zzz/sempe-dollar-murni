@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FiEdit2, FiGitMerge, FiPlus, FiSave, FiSearch, FiTag, FiTrash2, FiX } from "react-icons/fi";
+import Link from "next/link";
+import { FiAward, FiEdit2, FiGitMerge, FiPlus, FiSave, FiSearch, FiTag, FiTrash2, FiX } from "react-icons/fi";
 import { formatRupiah } from "@/lib/flavors";
 import { deleteCustomer, mergeCustomer, saveCustomer, type LedgerState } from "@/app/admin/sales/ledger-actions";
 import { inputClass } from "@/components/Admin/MaterialForms";
@@ -279,7 +280,7 @@ function RowActions({
   const used = row.receipts > 0 || row.openings > 0;
   const small = buttonClass({ variant: "secondary", size: "sm", className: "sm:text-xs" });
   return (
-    <MoreActions label="Ubah, gabungkan, harga khusus" className="mt-2 border-t border-brown/10 pt-1 md:mt-3 md:border-0 md:pt-0">
+    <MoreActions label="Ubah, harga khusus, omset" className="mt-2 border-t border-brown/10 pt-1 md:mt-3 md:border-0 md:pt-0">
       <button type="button" onClick={onEdit} className={small}>
         <FiEdit2 /> Ubah
       </button>
@@ -289,6 +290,11 @@ function RowActions({
       <button type="button" onClick={onPrice} className={small}>
         <FiTag /> Harga khusus
       </button>
+      {row.receipts > 0 && (
+        <Link href={`/admin/sales/omset/${row.id}`} className={small}>
+          <FiAward /> Omset
+        </Link>
+      )}
       {!used && (
         <button
           type="button"

@@ -24,6 +24,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/sales": "Nota Penjualan",
   "/admin/sales/piutang": "Piutang",
   "/admin/sales/toko": "Daftar Toko",
+  "/admin/sales/omset": "Omset per Toko",
   "/admin/reports": "Laporan",
   "/admin/analytics": "Analitik Penjualan",
   "/admin/production": "Rencana Produksi",
