@@ -1,5 +1,6 @@
 import ExpenseMobile from "@/components/Admin/ExpenseMobile";
 import { entryCategories, sortCategories, suggestions } from "@/lib/cashbook";
+import { loadGasBatches } from "@/lib/hpp-data";
 import { todayWib } from "@/lib/materials";
 import { prisma } from "@/lib/prisma";
 import { isDateInMonth, maxEntryDate, monthOf } from "@/lib/sales-month";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 // ?baru=<token>: a fresh screen; ?d=2027-01-31: the date to start with.
 export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ baru?: string | string[]; d?: string | string[] }> }) {
   const { baru, d } = await searchParams;
-  const [categories, recent, materials] = await Promise.all([
+  const [categories, recent, materials, gasBatches] = await Promise.all([
     prisma.expenseCategory.findMany(),
     prisma.expense.findMany({
       orderBy: [{ date: "desc" }, { id: "desc" }],
@@ -18,6 +19,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
       select: { name: true, categoryId: true, unitPrice: true, amount: true },
     }),
     prisma.material.findMany({ where: { archived: false }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true } }),
+    loadGasBatches(),
   ]);
   const max = maxEntryDate();
   const asked = typeof d === "string" && isDateInMonth(d, monthOf(d)) && (!max || d <= max) ? d : todayWib();
@@ -29,6 +31,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
         categories={entryCategories(sortCategories(categories))}
         suggestions={suggestions(recent)}
         materials={materials}
+        gasBatches={gasBatches}
         defaultDate={asked}
         maxDate={max}
       />

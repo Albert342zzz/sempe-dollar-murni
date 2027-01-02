@@ -1,7 +1,8 @@
 import { loadCostHistory } from "@/lib/archive/costs-data";
-import { loadHppData, loadProductionCosts } from "@/lib/hpp-data";
+import { loadGasBatches, loadGasPrice, loadHppData, loadProductionCosts } from "@/lib/hpp-data";
 import { daysBefore, todayWib } from "@/lib/materials";
 import { nameKey, WAGE_KEY } from "@/lib/cashbook";
+import { isGasName } from "@/lib/gas-cost";
 import { isWageName } from "@/lib/wage-cost";
 import { prisma } from "@/lib/prisma";
 import RecipeManager from "@/components/Admin/RecipeManager";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 const HINT_DAYS = 30;
 
 // What was spent on the business in the last days, per name ("gas"), to fill in
-// a shared cost from what it really cost. Without wages: those come from Absensi.
+// a shared cost from what it really cost. Without wages and gas: those are automatic.
 async function costHints(today: string) {
   const since = new Date(`${daysBefore(today, HINT_DAYS)}T00:00:00Z`);
   const [expenses, materials, made] = await Promise.all([
@@ -22,7 +23,7 @@ async function costHints(today: string) {
   const ingredients = new Set(materials.map((m) => nameKey(m.name)));
   const spent = new Map<string, { name: string; amount: number }>();
   for (const e of expenses) {
-    if (e.category.key === WAGE_KEY || isWageName(e.name)) continue;
+    if (e.category.key === WAGE_KEY || isWageName(e.name) || isGasName(e.name)) continue;
     const key = nameKey(e.name);
     if (!ingredients.has(key)) spent.set(key, { name: spent.get(key)?.name ?? e.name, amount: (spent.get(key)?.amount ?? 0) + e.amount });
   }
@@ -37,12 +38,14 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const { tab } = await searchParams;
   const today = todayWib();
   const profitDays = 90;
-  const [data, runs, yearly, hints] = await Promise.all([
+  const [data, runs, yearly, hints, gasPrice, gasBatches] = await Promise.all([
     loadHppData(),
     loadProductionCosts(daysBefore(today, 365)),
     loadCostHistory(),
     costHints(today),
+    loadGasPrice(),
+    loadGasBatches(),
   ]);
 
-  return <RecipeManager data={data} costHints={hints} startTab={tab} runs={runs} yearly={yearly} alertSince={daysBefore(today, 30)} profitDays={profitDays} profitSince={daysBefore(today, profitDays)} />;
+  return <RecipeManager data={data} costHints={hints} gas={{ price: gasPrice, batches: gasBatches }} startTab={tab} runs={runs} yearly={yearly} alertSince={daysBefore(today, 30)} profitDays={profitDays} profitSince={daysBefore(today, profitDays)} />;
 }

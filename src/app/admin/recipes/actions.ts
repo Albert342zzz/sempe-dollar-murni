@@ -6,6 +6,7 @@ import { autoPushBooks } from "@/lib/book-sheets-sync";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/require-admin";
 import { inStockUnit, isWeight, needsPieceWeight, unitsFor, type Ingredient } from "@/lib/hpp";
+import { GAS_KEY, GAS_NAME, isGasName } from "@/lib/gas-cost";
 import { isWageName } from "@/lib/wage-cost";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -183,15 +184,35 @@ export async function savePackaging(
 
 export type SharedCostInput = { id?: number; name: string; amount: number; batches: number };
 
+const validBatches = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0.1 && n <= 100_000;
+
+// How many recipes one bottle of gas lasts. Its price comes from the cash book.
+export async function saveGasBatches(batches: number): Promise<RecipeResult> {
+  if (!(await isAdmin())) return DENIED;
+  if (!validBatches(batches)) return { ok: false, error: "Jumlah resep tidak valid." };
+  try {
+    await prisma.sharedCost.upsert({
+      where: { key: GAS_KEY },
+      create: { key: GAS_KEY, name: GAS_NAME, amount: 0, batches },
+      update: { batches },
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidate();
+  return { ok: true };
+}
+
 export async function saveSharedCost(input: SharedCostInput): Promise<RecipeResult> {
   if (!(await isAdmin())) return DENIED;
   const name = String(input.name ?? "").trim().replace(/\s+/g, " ");
-  if (!name || name.length > 60) return { ok: false, error: "Isi nama biayanya, mis. Gas." };
+  if (!name || name.length > 60) return { ok: false, error: "Isi nama biayanya, mis. Listrik." };
   if (isWageName(name)) return { ok: false, error: "Upah tidak diisi di sini. Hitungannya otomatis dari Absensi." };
+  if (isGasName(name)) return { ok: false, error: "Gas punya bagian sendiri. Harganya otomatis dari pembelian gas terakhir." };
   if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_COST) return { ok: false, error: "Jumlah uang tidak valid." };
-  if (!Number.isFinite(input.batches) || input.batches < 0.1 || input.batches > 100_000) return { ok: false, error: "Jumlah resep tidak valid." };
+  if (!validBatches(input.batches)) return { ok: false, error: "Jumlah resep tidak valid." };
   try {
-    const same = await prisma.sharedCost.findMany({ select: { id: true, name: true } });
+    const same = await prisma.sharedCost.findMany({ where: { key: null }, select: { id: true, name: true } });
     if (same.some((c) => c.id !== Number(input.id) && c.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: `"${name}" sudah ada di daftar.` };
     const data = { name, amount: input.amount, batches: input.batches };
     if (input.id) await prisma.sharedCost.update({ where: { id: Number(input.id) }, data });

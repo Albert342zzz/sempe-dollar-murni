@@ -6,6 +6,7 @@ import { FiCheck, FiPlus } from "react-icons/fi";
 import { saveExpense } from "@/app/admin/cashbook/actions";
 import { addMovement } from "@/app/admin/materials/actions";
 import { formatRupiah } from "@/lib/flavors";
+import { GAS_NAME, isGasPurchase } from "@/lib/gas-cost";
 import { formatQty } from "@/lib/materials";
 import {
   MATERIAL_KEY,
@@ -76,7 +77,11 @@ export default function CashEntryForm({
       : undefined;
   const stockMode = !!material && toStock;
 
-  const detail = more || !!material;
+  // The HPP needs the price of one bottle, so the number of bottles too.
+  const gas = isMaterialCategory && !material && isGasPurchase(name);
+  const unit = material?.unit ?? (gas ? "tabung" : null);
+
+  const detail = more || !!unit;
   const optional = detail ? "" : "max-md:hidden";
 
   const q = num(qty);
@@ -86,6 +91,9 @@ export default function CashEntryForm({
 
   const options = [
     ...(isMaterialCategory ? materials.map((m) => ({ value: m.name, label: `stok · ${m.unit}` })) : []),
+    ...(isMaterialCategory && ![...materials, ...suggestions.filter((s) => s.categoryId === categoryId)].some((x) => isGasPurchase(x.name))
+      ? [{ value: GAS_NAME, label: "per tabung" }]
+      : []),
     ...suggestions
       .filter((s) => s.categoryId === categoryId)
       .filter((s) => !(isMaterialCategory && materials.some((m) => nameKey(m.name) === nameKey(s.name))))
@@ -134,6 +142,7 @@ export default function CashEntryForm({
     if (stockMode && (q === null || q <= 0)) {
       return setError(`Isi jumlah ${material!.name} (dalam ${material!.unit}) supaya stoknya bertambah.`);
     }
+    if (gas && (q === null || q <= 0)) return setError("Isi jumlah tabung gasnya, supaya harga per tabungnya masuk HPP.");
     const label = name.trim();
     start(async () => {
       try {
@@ -228,7 +237,7 @@ export default function CashEntryForm({
           </datalist>
         </label>
         <label className={`max-md:order-6 sm:col-span-2 ${optional}`}>
-          <span className={labelClass}>Jumlah{material ? ` (${material.unit})` : ""}</span>
+          <span className={labelClass}>Jumlah{unit ? ` (${unit})` : ""}</span>
           <input
             type="number"
             min="0"

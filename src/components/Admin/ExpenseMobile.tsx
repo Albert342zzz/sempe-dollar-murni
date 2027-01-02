@@ -18,8 +18,10 @@ import Select from "@/components/Select";
 import Spinner from "@/components/Spinner";
 import { MATERIAL_KEY, type CashCategory, type Suggestion } from "@/lib/cashbook";
 import { formatRupiah } from "@/lib/flavors";
+import { GAS_NAME, bottlePrice, isGasPurchase } from "@/lib/gas-cost";
 import { formatQty } from "@/lib/materials";
 
+const GAS = "gas"; // its price per bottle goes into the HPP (lib/gas-cost)
 const OTHER = "other"; // bought for production, but not one of the stock materials
 const field =
   "min-h-14 w-full rounded-2xl border border-brown/15 bg-cream-soft px-4 text-lg text-ink outline-none placeholder:text-ink/45 focus:border-terracotta focus-visible:outline-0!";
@@ -27,18 +29,20 @@ const label = "mb-1.5 block px-1 text-lg font-semibold text-ink";
 const digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10);
 const decimal = (s: string) => Number(s.replace(",", "."));
 
-type Saved = { name: string; amount: number; stock: string | null };
+type Saved = { name: string; amount: number; stock: string | null; bottle: number | null };
 
 export default function ExpenseMobile({
   categories,
   suggestions,
   materials,
+  gasBatches,
   defaultDate,
   maxDate,
 }: {
   categories: CashCategory[]; // the ones in use
   suggestions: Suggestion[];
   materials: StockMaterial[];
+  gasBatches: number | null; // recipes per bottle, null until filled in
   defaultDate: string;
   maxDate: string | null;
 }) {
@@ -57,9 +61,13 @@ export default function ExpenseMobile({
   const [more, setMore] = useState(false);
 
   const category = categories.find((c) => c.id === categoryId);
-  const fromStock = category?.key === MATERIAL_KEY && materials.length > 0;
+  const fromStock = category?.key === MATERIAL_KEY;
   const material = fromStock ? materials.find((m) => String(m.id) === materialId) : undefined;
   const typeName = !!category && (!fromStock || materialId === OTHER);
+  const gas = fromStock && (materialId === GAS || (typeName && isGasPurchase(name)));
+  const unit = material?.unit ?? (gas ? "tabung" : null); // the quantity must be filled in
+  // Someone who keeps gas as a stock material buys it as that.
+  const offerGas = !materials.some((m) => isGasPurchase(m.name));
   const known = suggestions.filter((s) => s.categoryId === categoryId).slice(0, 4);
 
   function choose(id: number) {
@@ -94,11 +102,11 @@ export default function ExpenseMobile({
     if (pending) return;
     const total = Number(amount);
     const count = qty.trim() ? decimal(qty) : null;
-    const what = material ? material.name : name.trim();
+    const what = material ? material.name : gas ? GAS_NAME : name.trim();
     if (!category) return setError("Pilih dulu untuk apa.");
     if (!what) return setError(fromStock && !materialId ? "Pilih dulu bahannya." : "Isi dulu beli atau bayar apa.");
     if (count !== null && !(count > 0)) return setError("Jumlah barangnya belum benar.");
-    if (material && count === null) return setError(`Isi berapa ${material.unit} ${material.name} yang dibeli.`);
+    if (unit && count === null) return setError(`Isi berapa ${unit} ${what} yang dibeli.`);
     if (!(total > 0)) return setError("Isi berapa rupiah yang dibayar.");
     setError(null);
     start(async () => {
@@ -108,7 +116,7 @@ export default function ExpenseMobile({
           : await saveExpense({ date, categoryId: category.id, name: what, qty: count, unitPrice: null, amount: total, note: note.trim(), requestKey: request.key() });
         if (!res.ok) return setError(res.error ?? "Gagal menyimpan.");
         router.refresh();
-        setSaved({ name: what, amount: total, stock: material ? `Stok bertambah ${formatQty(count!)} ${material.unit}` : null });
+        setSaved({ name: what, amount: total, stock: material ? `Stok bertambah ${formatQty(count!)} ${material.unit}` : null, bottle: gas ? bottlePrice({ qty: count, unitPrice: null, amount: total }) : null });
         window.scrollTo({ top: 0 });
       } catch {
         setError("Koneksi bermasalah, belum tersimpan. Coba lagi.");
@@ -131,7 +139,20 @@ export default function ExpenseMobile({
           <p className="text-xl font-semibold text-ink [overflow-wrap:anywhere]">{saved.name}</p>
           <p className="mt-1 text-3xl font-bold text-ink tabular-nums [overflow-wrap:anywhere]">{formatRupiah(saved.amount)}</p>
           {saved.stock && <p className="mt-2 text-lg font-medium text-olive">{saved.stock}</p>}
+          {saved.bottle !== null && (
+            <p className="mt-2 text-lg font-medium text-olive">
+              {formatRupiah(saved.bottle)} per tabung. HPP memakai harga pembelian gas terakhir.
+            </p>
+          )}
         </section>
+        {saved.bottle !== null && !gasBatches && (
+          <div className="rounded-2xl bg-gold/15 p-4">
+            <p className="text-lg text-ink">Supaya harga ini masuk HPP, isi sekali saja: 1 tabung cukup untuk berapa resep.</p>
+            <Link href="/admin/recipes?tab=costs" className={buttonClass({ variant: "secondary", size: "lg", className: "mt-3" })}>
+              Isi jumlah resep
+            </Link>
+          </div>
+        )}
         <button type="button" onClick={again} className={buttonClass({ size: "lg" })}>
           <FiPlus /> Catat pengeluaran lagi
         </button>
@@ -185,7 +206,11 @@ export default function ExpenseMobile({
                 setMaterialId(v);
                 setError(null);
               }}
-              options={[...materials.map((m) => ({ value: String(m.id), label: m.name })), { value: OTHER, label: "Lainnya (tulis sendiri)" }]}
+              options={[
+                ...(offerGas ? [{ value: GAS, label: GAS_NAME }] : []),
+                ...materials.map((m) => ({ value: String(m.id), label: m.name })),
+                { value: OTHER, label: "Tidak ada di daftar (tulis sendiri)" },
+              ]}
             />
           </div>
         )}
@@ -216,12 +241,12 @@ export default function ExpenseMobile({
           </div>
         )}
 
-        {(material || typeName) && (
+        {(material || gas || typeName) && (
           <>
-            {(material || more) && (
+            {(unit || more) && (
               <div>
                 <label htmlFor="expense-qty" className={label}>
-                  {material ? `Berapa ${material.unit}?` : "Berapa banyak? (boleh kosong)"}
+                  {unit ? `Berapa ${unit}?` : "Berapa banyak? (boleh kosong)"}
                 </label>
                 <input id="expense-qty" value={qty} inputMode="decimal" autoComplete="off" onChange={(e) => setQty(e.target.value.replace(/[^\d.,]/g, "").slice(0, 10))} placeholder="0" className={field} />
               </div>
@@ -254,7 +279,7 @@ export default function ExpenseMobile({
               </div>
             ) : (
               <button type="button" onClick={() => setMore(true)} className="-mb-2 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl text-lg font-semibold text-ink/75 active:bg-cream-soft">
-                <FiPlus aria-hidden /> {material ? "Tambah catatan" : "Tambah jumlah atau catatan"}
+                <FiPlus aria-hidden /> {unit ? "Tambah catatan" : "Tambah jumlah atau catatan"}
               </button>
             )}
           </>
